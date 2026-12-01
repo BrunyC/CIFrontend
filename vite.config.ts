@@ -1,0 +1,22 @@
+import path from 'node:path'
+import tailwindcss from '@tailwindcss/vite'
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+
+// https://vite.dev/config/
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+  resolve: {
+    alias: {
+      '@': path.resolve(import.meta.dirname, './src'),
+    },
+  },
+  server: {
+    port: 5173,
+    // Em desenvolvimento, /api é repassado para o api-gateway. Assim o front e a
+    // API ficam na mesma origem: o cookie do refresh token funciona sem CORS.
+    proxy: {
+      '/api': 'http://localhost:3000',
+    },
+  },
+})

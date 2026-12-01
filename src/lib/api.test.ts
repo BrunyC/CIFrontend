@@ -1,0 +1,122 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { api, ApiError, getAccessToken, onSessionExpired, refreshAccessToken, setAccessToken } from './api'
+
+const json = (status: number, body?: unknown) =>
+  new Response(body === undefined ? null : JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+
+const fetchMock = vi.fn<typeof fetch>()
+
+beforeEach(() => {
+  fetchMock.mockReset()
+  vi.stubGlobal('fetch', fetchMock)
+  setAccessToken(null)
+})
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('refreshAccessToken', () => {
+  it('chamadas simultâneas fazem UMA única requisição de refresh', async () => {
+    let resolve!: (r: Response) => void
+    fetchMock.mockReturnValueOnce(new Promise((r) => (resolve = r)))
+
+    const calls = [refreshAccessToken(), refreshAccessToken(), refreshAccessToken()]
+    resolve(json(200, { accessToken: 'novo' }))
+
+    expect(await Promise.all(calls)).toEqual(['novo', 'novo', 'novo'])
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(getAccessToken()).toBe('novo')
+  })
+
+  it('libera um novo refresh depois que o anterior termina', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { accessToken: 'a' }))
+    fetchMock.mockResolvedValueOnce(json(200, { accessToken: 'b' }))
+
+    expect(await refreshAccessToken()).toBe('a')
+    expect(await refreshAccessToken()).toBe('b')
+  })
+
+  it('sessão inválida limpa o token', async () => {
+    setAccessToken('antigo')
+    fetchMock.mockResolvedValueOnce(json(401, { message: 'Sessão inválida' }))
+
+    expect(await refreshAccessToken()).toBeNull()
+    expect(getAccessToken()).toBeNull()
+  })
+})
+
+describe('api', () => {
+  it('envia o access token no header Authorization', async () => {
+    setAccessToken('tok')
+    fetchMock.mockResolvedValueOnce(json(200, { ok: true }))
+
+    await api('/auth/me')
+
+    const init = fetchMock.mock.calls[0][1]
+    expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer tok')
+  })
+
+  it('em 401 renova a sessão e repete a requisição com o novo token', async () => {
+    setAccessToken('expirado')
+    fetchMock
+      .mockResolvedValueOnce(json(401))
+      .mockResolvedValueOnce(json(200, { accessToken: 'renovado' }))
+      .mockResolvedValueOnce(json(200, { id: 1 }))
+
+    await expect(api('/auth/me')).resolves.toEqual({ id: 1 })
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/auth/refresh')
+    const retry = fetchMock.mock.calls[2][1]
+    expect((retry?.headers as Record<string, string>).Authorization).toBe('Bearer renovado')
+  })
+
+  it('várias requisições com 401 ao mesmo tempo compartilham um único refresh', async () => {
+    setAccessToken('expirado')
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/auth/refresh') return json(200, { accessToken: 'renovado' })
+      const auth = (init?.headers as Record<string, string>).Authorization
+      return auth === 'Bearer renovado' ? json(200, { url }) : json(401)
+    })
+
+    await Promise.all([api('/a'), api('/b'), api('/c')])
+
+    const refreshes = fetchMock.mock.calls.filter(([url]) => url === '/api/auth/refresh')
+    expect(refreshes).toHaveLength(1)
+  })
+
+  it('sem conseguir renovar, avisa que a sessão expirou', async () => {
+    const listener = vi.fn()
+    const unsubscribe = onSessionExpired(listener)
+    fetchMock.mockResolvedValueOnce(json(401)).mockResolvedValueOnce(json(401))
+
+    await expect(api('/auth/me')).rejects.toBeInstanceOf(ApiError)
+    expect(listener).toHaveBeenCalledTimes(1)
+    unsubscribe()
+  })
+
+  it('rotas públicas (auth: false) não tentam refresh', async () => {
+    fetchMock.mockResolvedValueOnce(json(401, { message: 'E-mail ou senha inválidos' }))
+
+    await expect(api('/auth/login', { method: 'POST', body: {}, auth: false })).rejects.toThrow(
+      'E-mail ou senha inválidos',
+    )
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('traduz 429 e erros de rede para mensagens amigáveis', async () => {
+    fetchMock.mockResolvedValueOnce(json(429))
+    await expect(api('/x', { auth: false })).rejects.toThrow('Muitas tentativas')
+
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await expect(api('/x', { auth: false })).rejects.toThrow('Não foi possível conectar')
+  })
+
+  it('expõe a lista de mensagens de validação (400)', async () => {
+    fetchMock.mockResolvedValueOnce(json(400, { message: ['Campo A inválido', 'Campo B inválido'] }))
+
+    const err = await api('/x', { auth: false }).catch((e: unknown) => e)
+    expect((err as ApiError).messages).toEqual(['Campo A inválido', 'Campo B inválido'])
+  })
+})

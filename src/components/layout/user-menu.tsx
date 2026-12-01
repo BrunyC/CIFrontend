@@ -1,0 +1,51 @@
+import { ChevronsUpDown, LogOut } from 'lucide-react'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { useAuth } from '@/features/auth/use-auth'
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/)
+  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts.at(-1)?.[0] ?? '') : '')).toUpperCase()
+}
+
+export function UserMenu() {
+  const { me, logout } = useAuth()
+  if (!me) return null
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger className="flex items-center gap-2 rounded-md p-1.5 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
+        <Avatar className="size-8">
+          <AvatarFallback className="bg-primary/10 text-xs font-medium text-primary">
+            {initials(me.user.name)}
+          </AvatarFallback>
+        </Avatar>
+        <span className="hidden flex-col text-sm leading-tight sm:flex">
+          <span className="font-medium">{me.user.name}</span>
+          <span className="text-xs text-muted-foreground">{me.tenant.name}</span>
+        </span>
+        <ChevronsUpDown className="hidden size-4 text-muted-foreground sm:block" aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        <DropdownMenuLabel className="font-normal">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-sm font-medium">{me.user.name}</span>
+            <span className="truncate text-xs text-muted-foreground">{me.user.email}</span>
+          </div>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => void logout()}>
+          <LogOut />
+          Sair
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}

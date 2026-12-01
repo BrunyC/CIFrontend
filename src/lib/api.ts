@@ -1,0 +1,135 @@
+/**
+ * Cliente HTTP da API (api-gateway).
+ *
+ * - O access token fica só em memória (nunca em localStorage).
+ * - O refresh token fica num cookie httpOnly que o navegador envia sozinho
+ *   para /api/auth/*. O JavaScript não tem acesso a ele.
+ * - Ao receber 401, tenta renovar a sessão UMA vez e repete a requisição.
+ */
+
+export class ApiError extends Error {
+  readonly status: number
+  readonly body: unknown
+
+  constructor(status: number, message: string, body?: unknown) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.body = body
+  }
+
+  /** Mensagens de validação devolvidas pela API (400). */
+  get messages(): string[] {
+    const msg = (this.body as { message?: unknown } | undefined)?.message
+    if (Array.isArray(msg)) return msg.filter((m): m is string => typeof m === 'string')
+    return [this.message]
+  }
+}
+
+const API_PREFIX = '/api'
+
+let accessToken: string | null = null
+let refreshInFlight: Promise<string | null> | null = null
+const sessionExpiredListeners = new Set<() => void>()
+
+export function setAccessToken(token: string | null): void {
+  accessToken = token
+}
+
+export function getAccessToken(): string | null {
+  return accessToken
+}
+
+/** Chamado quando a sessão expira e não pode ser renovada. */
+export function onSessionExpired(listener: () => void): () => void {
+  sessionExpiredListeners.add(listener)
+  return () => sessionExpiredListeners.delete(listener)
+}
+
+/**
+ * Renova o access token usando o cookie de refresh.
+ *
+ * Chamadas simultâneas compartilham a MESMA requisição. Isso é obrigatório:
+ * o backend invalida o refresh token a cada uso, e duas renovações em
+ * paralelo com o mesmo cookie seriam tratadas como roubo de sessão.
+ */
+export function refreshAccessToken(): Promise<string | null> {
+  refreshInFlight ??= (async () => {
+    try {
+      const res = await fetch(`${API_PREFIX}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'same-origin',
+      })
+      if (!res.ok) {
+        setAccessToken(null)
+        return null
+      }
+      const data = (await res.json()) as { accessToken: string }
+      setAccessToken(data.accessToken)
+      return data.accessToken
+    } catch {
+      // Falha de rede: não derruba a sessão, só não renova agora.
+      return null
+    } finally {
+      refreshInFlight = null
+    }
+  })()
+  return refreshInFlight
+}
+
+export interface ApiRequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  body?: unknown
+  /** Envia o access token e tenta renovar a sessão em caso de 401. Padrão: true. */
+  auth?: boolean
+  signal?: AbortSignal
+}
+
+export async function api<T>(path: string, opts: ApiRequestOptions = {}): Promise<T> {
+  const { method = 'GET', body, auth = true, signal } = opts
+
+  const send = (token: string | null) =>
+    fetch(`${API_PREFIX}${path}`, {
+      method,
+      signal,
+      credentials: 'same-origin',
+      headers: {
+        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+        ...(auth && token && { Authorization: `Bearer ${token}` }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+
+  let res: Response
+  try {
+    res = await send(accessToken)
+    if (res.status === 401 && auth) {
+      const renewed = await refreshAccessToken()
+      if (renewed) {
+        res = await send(renewed)
+      } else {
+        sessionExpiredListeners.forEach((listener) => listener())
+      }
+    }
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') throw err
+    throw new ApiError(0, 'Não foi possível conectar ao servidor. Verifique sua conexão.')
+  }
+
+  if (res.status === 204) return undefined as T
+
+  const data: unknown = await res.json().catch(() => undefined)
+  if (!res.ok) {
+    throw new ApiError(res.status, errorMessage(res.status, data), data)
+  }
+  return data as T
+}
+
+function errorMessage(status: number, data: unknown): string {
+  if (status === 429) return 'Muitas tentativas. Aguarde um minuto e tente novamente.'
+  if (status >= 500) return 'Erro no servidor. Tente novamente em instantes.'
+  const msg = (data as { message?: unknown } | undefined)?.message
+  if (typeof msg === 'string') return msg
+  if (Array.isArray(msg) && typeof msg[0] === 'string') return msg[0]
+  return 'Não foi possível concluir a operação.'
+}
