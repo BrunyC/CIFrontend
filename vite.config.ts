@@ -13,6 +13,9 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    // Permite abrir o app pelo túnel do ngrok (npm run tunnel no Backend),
+    // necessário para o callback do OAuth do Mercado Livre em desenvolvimento.
+    allowedHosts: ['.ngrok-free.dev', '.ngrok-free.app'],
     // Em desenvolvimento, /api é repassado para o api-gateway. Assim o front e a
     // API ficam na mesma origem: o cookie do refresh token funciona sem CORS.
     proxy: {

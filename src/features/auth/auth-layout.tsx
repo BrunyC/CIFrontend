@@ -3,7 +3,7 @@ import { Outlet } from 'react-router'
 import { Logo } from '@/components/brand/logo'
 
 const HIGHLIGHTS = [
-  'Pedidos do Mercado Livre, Shopee e ERP em uma única tela',
+  'Pedidos do Mercado Livre e Shopee em uma única tela',
   'Estoque sincronizado entre todos os canais de venda',
   'Caixa e repasses de cada marketplace sob controle',
 ]
