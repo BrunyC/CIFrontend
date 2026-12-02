@@ -92,6 +92,40 @@ export interface ProductInput {
   variants: VariantInput[]
 }
 
+/** Uma linha da planilha (texto cru, como está no CSV). */
+export interface ImportRow {
+  line: number
+  produto?: string
+  marca?: string
+  descricao?: string
+  sku?: string
+  atributo1?: string
+  valor1?: string
+  atributo2?: string
+  valor2?: string
+  atributo3?: string
+  valor3?: string
+  codigo_barras?: string
+  custo?: string
+  preco?: string
+}
+
+export type ImportRowStatus = 'create' | 'created' | 'skipped' | 'error'
+
+export interface ImportRowResult {
+  line: number
+  product: string
+  sku: string
+  status: ImportRowStatus
+  message?: string
+}
+
+export interface ImportReport {
+  dryRun: boolean
+  summary: { products: number; variants: number; skipped: number; errors: number }
+  rows: ImportRowResult[]
+}
+
 export interface ListProductsParams {
   search?: string
   status?: CatalogStatus
@@ -132,6 +166,12 @@ export const catalogApi = {
     api<ProductDetail>(`/catalog/products/${encodeURIComponent(id)}/unarchive`, {
       method: 'POST',
     }),
+
+  previewImport: (rows: ImportRow[]) =>
+    api<ImportReport>('/catalog/products/import/preview', { method: 'POST', body: { rows } }),
+
+  importProducts: (rows: ImportRow[]) =>
+    api<ImportReport>('/catalog/products/import', { method: 'POST', body: { rows } }),
 
   searchVariants: (search: string, signal?: AbortSignal) =>
     api<VariantOption[]>(`/catalog/variants${queryString({ search })}`, { signal }),

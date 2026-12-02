@@ -1,0 +1,9 @@
+﻿produto;marca;descricao;sku;atributo1;valor1;atributo2;valor2;atributo3;valor3;codigo_barras;custo;preco
+Caneca Branca 300ml;Minha Marca;Caneca de porcelana;CANECA-BRANCA-300;;;;;;;7891234567895;12,50;39,90
+Camiseta Básica;Minha Marca;Algodão 100%;CAM-AZUL-P;Cor;Azul;Tamanho;P;;;;15,00;49,90
+Camiseta Básica;Minha Marca;;CAM-AZUL-M;Cor;Azul;Tamanho;M;;;;15,00;49,90
+Camiseta Básica;Minha Marca;;CAM-PRETO-P;Cor;Preto;Tamanho;P;;;;16,00;54,90
+Camiseta Básica;Minha Marca;;CAM-PRETO-M;Cor;Preto;Tamanho;M;;;;16,00;54,90
+Ventilador de Mesa 30cm;Vento Bom;;VENT-30-110;Voltagem;110V;;;;;7899876543210;89,90;159,90
+Ventilador de Mesa 30cm;Vento Bom;;VENT-30-220;Voltagem;220V;;;;;7899876543227;89,90;159,90
+Chaveiro Personalizado;;;CHAVEIRO-01;;;;;;;;;9,90
