@@ -1,0 +1,369 @@
+import { z } from 'zod'
+import { centsToInput, parseMoneyInput } from '@/lib/money'
+import type {
+  ProductDetail,
+  ProductInput,
+  ProductKind,
+  VariantAttribute,
+  VariantInput,
+} from './catalog-api'
+
+/** Mesmos limites do backend (catalog). */
+export const MAX_ATTRIBUTES = 3
+export const MAX_VARIANTS = 200
+export const MAX_COMPONENTS = 20
+
+const SKU_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._\-/]*$/
+const BARCODE_PATTERN = /^(\d{8,14})?$/
+
+export interface AttributeDraft {
+  name: string
+  /** Valores separados por vírgula, ex.: "P, M, G". */
+  values: string
+}
+
+export interface VariantDraft {
+  id?: string
+  /** Identifica a combinação de valores (para manter os dados ao regerar). */
+  key: string
+  attributes: VariantAttribute[]
+  sku: string
+  barcode: string
+  costPrice: string
+  price: string
+}
+
+export interface ComponentDraft {
+  variantId: string
+  quantity: number
+  productName: string
+  sku: string
+  attributes: VariantAttribute[]
+  costPrice: number | null
+}
+
+export interface ProductFormValues {
+  name: string
+  brand: string
+  description: string
+  hasVariations: boolean
+  attributes: AttributeDraft[]
+  variants: VariantDraft[]
+  components: ComponentDraft[]
+}
+
+const moneyField = z
+  .string()
+  .refine((v) => parseMoneyInput(v) !== undefined, 'Valor inválido. Ex.: 49,90')
+
+const variantSchema = z.object({
+  id: z.string().optional(),
+  key: z.string(),
+  attributes: z.array(z.object({ name: z.string(), value: z.string() })),
+  sku: z
+    .string()
+    .trim()
+    .min(1, 'Informe o SKU')
+    .max(60, 'Máximo de 60 caracteres')
+    .regex(SKU_PATTERN, 'Use letras, números, ponto, hífen, barra ou sublinhado, sem espaços'),
+  barcode: z.string().trim().regex(BARCODE_PATTERN, 'Use de 8 a 14 dígitos'),
+  costPrice: moneyField,
+  price: moneyField,
+})
+
+const componentSchema = z.object({
+  variantId: z.string(),
+  quantity: z
+    .number({ error: 'Informe a quantidade' })
+    .int('Use um número inteiro')
+    .min(1, 'Mínimo 1')
+    .max(999, 'Máximo 999'),
+  productName: z.string(),
+  sku: z.string(),
+  attributes: z.array(z.object({ name: z.string(), value: z.string() })),
+  costPrice: z.number().nullable(),
+})
+
+export function productFormSchema(kind: ProductKind) {
+  return z
+    .object({
+      name: z.string().trim().min(2, 'Informe o nome do produto').max(150, 'Máximo de 150 caracteres'),
+      brand: z.string().trim().max(80, 'Máximo de 80 caracteres'),
+      description: z.string().max(5000, 'Máximo de 5000 caracteres'),
+      hasVariations: z.boolean(),
+      attributes: z.array(z.object({ name: z.string(), values: z.string() })),
+      variants: z.array(variantSchema).min(1, 'Informe ao menos uma variação'),
+      components: z.array(componentSchema),
+    })
+    .superRefine((data, ctx) => {
+      if (data.hasVariations) {
+        validateAttributes(data.attributes, ctx)
+        const names = data.attributes.map((a) => a.name.trim().toLowerCase()).join('|')
+        const generated = data.variants.every(
+          (v) => v.attributes.map((a) => a.name.trim().toLowerCase()).join('|') === names,
+        )
+        if (!generated) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['variants'],
+            message: 'Os atributos mudaram: clique em "Gerar variações" para atualizar a lista',
+          })
+        }
+      }
+
+      const seen = new Map<string, number>()
+      const rows = data.hasVariations ? data.variants : data.variants.slice(0, 1)
+      rows.forEach((v, i) => {
+        const sku = v.sku.trim().toUpperCase()
+        if (!sku) return
+        if (seen.has(sku)) {
+          ctx.addIssue({ code: 'custom', path: ['variants', i, 'sku'], message: 'SKU repetido' })
+        }
+        seen.set(sku, i)
+      })
+
+      if (kind === 'kit') {
+        if (data.components.length === 0) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['components'],
+            message: 'Adicione ao menos um produto ao kit',
+          })
+        }
+        if (data.components.length > MAX_COMPONENTS) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['components'],
+            message: `O kit pode ter no máximo ${MAX_COMPONENTS} itens`,
+          })
+        }
+      }
+    })
+}
+
+function validateAttributes(attributes: AttributeDraft[], ctx: z.RefinementCtx): void {
+  if (attributes.length === 0) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['attributes'],
+      message: 'Adicione ao menos um atributo (ex.: Cor, Tamanho)',
+    })
+    return
+  }
+  const names = new Set<string>()
+  attributes.forEach((a, i) => {
+    const name = a.name.trim()
+    if (!name || name.length > 30) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['attributes', i, 'name'],
+        message: 'Informe um nome de até 30 caracteres',
+      })
+    } else if (names.has(name.toLowerCase())) {
+      ctx.addIssue({ code: 'custom', path: ['attributes', i, 'name'], message: 'Atributo repetido' })
+    }
+    names.add(name.toLowerCase())
+
+    const values = splitValues(a.values)
+    if (values.length === 0) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['attributes', i, 'values'],
+        message: 'Informe ao menos um valor',
+      })
+    } else if (values.some((v) => v.length > 50)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['attributes', i, 'values'],
+        message: 'Cada valor pode ter até 50 caracteres',
+      })
+    }
+  })
+}
+
+/** "P, M,, g, m" -> ["P", "M", "g"] (sem vazios e sem repetidos, ignorando maiúsculas). */
+export function splitValues(values: string): string[] {
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const raw of values.split(',')) {
+    const value = raw.trim()
+    if (value && !seen.has(value.toLowerCase())) {
+      seen.add(value.toLowerCase())
+      result.push(value)
+    }
+  }
+  return result
+}
+
+export function variantKey(attributes: VariantAttribute[]): string {
+  return attributes.map((a) => a.value.trim().toLowerCase()).join('|')
+}
+
+/** "Camiseta Básica" -> "CAMISETA-BASICA". */
+export function slugify(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+/** SKU sugerido: nome do produto + valores da variação. */
+export function suggestSku(productName: string, values: string[]): string {
+  const base = slugify(productName).slice(0, 24).replace(/-+$/, '')
+  return [base, ...values.map(slugify)]
+    .filter(Boolean)
+    .join('-')
+    .slice(0, 60)
+    .replace(/-+$/, '')
+}
+
+export type GenerateResult =
+  | { ok: true; variants: VariantDraft[] }
+  | { ok: false; message: string }
+
+/**
+ * Gera uma variação para cada combinação dos valores dos atributos.
+ * Combinações que já existiam mantêm SKU, preços e id; as novas recebem
+ * um SKU sugerido e os preços da primeira variação existente.
+ */
+export function generateVariants(
+  productName: string,
+  attributes: AttributeDraft[],
+  existing: VariantDraft[],
+): GenerateResult {
+  const parsed = attributes.map((a) => ({ name: a.name.trim(), values: splitValues(a.values) }))
+  if (parsed.length === 0 || parsed.some((p) => !p.name || p.values.length === 0)) {
+    return { ok: false, message: 'Preencha o nome e os valores de cada atributo' }
+  }
+  const total = parsed.reduce((n, p) => n * p.values.length, 1)
+  if (total > MAX_VARIANTS) {
+    return {
+      ok: false,
+      message: `Essa combinação gera ${total} variações. O máximo é ${MAX_VARIANTS}.`,
+    }
+  }
+
+  const byKey = new Map(existing.map((v) => [v.key, v]))
+  const template = existing[0]
+  const combos = parsed.reduce<string[][]>(
+    (acc, p) => acc.flatMap((combo) => p.values.map((value) => [...combo, value])),
+    [[]],
+  )
+
+  return {
+    ok: true,
+    variants: combos.map((values) => {
+      const attrs = values.map((value, i) => ({ name: parsed[i].name, value }))
+      const key = variantKey(attrs)
+      const previous = byKey.get(key)
+      if (previous) return { ...previous, attributes: attrs }
+      return {
+        key,
+        attributes: attrs,
+        sku: suggestSku(productName, values),
+        barcode: '',
+        costPrice: template?.costPrice ?? '',
+        price: template?.price ?? '',
+      }
+    }),
+  }
+}
+
+export function emptyVariant(): VariantDraft {
+  return { key: '', attributes: [], sku: '', barcode: '', costPrice: '', price: '' }
+}
+
+export function emptyFormValues(): ProductFormValues {
+  return {
+    name: '',
+    brand: '',
+    description: '',
+    hasVariations: false,
+    attributes: [],
+    variants: [emptyVariant()],
+    components: [],
+  }
+}
+
+/** Produto da API -> valores do formulário (só variações ativas). */
+export function toFormValues(product: ProductDetail): ProductFormValues {
+  const active = product.variants.filter((v) => v.status === 'active')
+  const hasVariations = product.variationAttributes.length > 0
+
+  return {
+    name: product.name,
+    brand: product.brand ?? '',
+    description: product.description ?? '',
+    hasVariations,
+    attributes: product.variationAttributes.map((name) => ({
+      name,
+      values: [
+        ...new Set(
+          active.flatMap((v) => v.attributes.filter((a) => a.name === name).map((a) => a.value)),
+        ),
+      ].join(', '),
+    })),
+    variants: active.map((v) => ({
+      id: v.id,
+      key: variantKey(v.attributes),
+      attributes: v.attributes,
+      sku: v.sku,
+      barcode: v.barcode ?? '',
+      costPrice: centsToInput(v.costPrice),
+      price: centsToInput(v.price),
+    })),
+    // A tela edita kits de uma variação (o caso comum).
+    components:
+      product.kind === 'kit'
+        ? (active[0]?.components ?? []).map((c) => ({
+            variantId: c.variantId,
+            quantity: c.quantity,
+            productName: c.productName ?? 'Produto removido',
+            sku: c.sku ?? '—',
+            attributes: c.attributes,
+            costPrice: c.costPrice,
+          }))
+        : [],
+  }
+}
+
+/** Valores do formulário (já validados) -> corpo da API. */
+export function toProductInput(values: ProductFormValues, kind: ProductKind): ProductInput {
+  const rows = values.hasVariations ? values.variants : values.variants.slice(0, 1)
+  return {
+    name: values.name.trim(),
+    brand: values.brand.trim() || null,
+    description: values.description.trim() || null,
+    variationAttributes: values.hasVariations ? values.attributes.map((a) => a.name.trim()) : [],
+    variants: rows.map(
+      (v): VariantInput => ({
+        ...(v.id && { id: v.id }),
+        sku: v.sku.trim().toUpperCase(),
+        attributes: values.hasVariations ? v.attributes : [],
+        barcode: v.barcode.trim() || null,
+        costPrice: parseMoneyInput(v.costPrice) ?? null,
+        price: parseMoneyInput(v.price) ?? null,
+        components:
+          kind === 'kit'
+            ? values.components.map((c) => ({ variantId: c.variantId, quantity: c.quantity }))
+            : [],
+      }),
+    ),
+  }
+}
+
+/** Custo do kit pela soma dos componentes. `null` se algum componente não tem custo. */
+export function kitCost(components: ComponentDraft[]): number | null {
+  let total = 0
+  for (const c of components) {
+    if (c.costPrice == null) return null
+    total += c.costPrice * c.quantity
+  }
+  return components.length > 0 ? total : null
+}
+
+export function describeAttributes(attributes: VariantAttribute[]): string {
+  return attributes.map((a) => a.value).join(' / ')
+}

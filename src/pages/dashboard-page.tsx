@@ -1,4 +1,5 @@
-import { Building2, CircleCheck, Plug, Store } from 'lucide-react'
+import { ArrowRight, Building2, CircleCheck, Plug, Store, Tag } from 'lucide-react'
+import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAuth } from '@/features/auth/use-auth'
@@ -9,6 +10,8 @@ interface OnboardingStep {
   description: string
   icon: typeof Store
   done?: boolean
+  /** Etapa já disponível: botão leva para a tela. */
+  action?: { label: string; to: string }
 }
 
 const STEPS: OnboardingStep[] = [
@@ -17,6 +20,12 @@ const STEPS: OnboardingStep[] = [
     description: 'Sua loja já está cadastrada na plataforma.',
     icon: CircleCheck,
     done: true,
+  },
+  {
+    title: 'Cadastrar seus produtos',
+    description: 'Use os mesmos SKUs dos anúncios para ligar pedidos e estoque.',
+    icon: Tag,
+    action: { label: 'Cadastrar', to: '/produtos' },
   },
   {
     title: 'Conectar o Mercado Livre',
@@ -57,7 +66,7 @@ export function DashboardPage() {
         </CardHeader>
         <CardContent>
           <ol className="divide-y">
-            {STEPS.map(({ title, description, icon: Icon, done }) => (
+            {STEPS.map(({ title, description, icon: Icon, done, action }) => (
               <li key={title} className="flex items-center gap-4 py-4 first:pt-0 last:pb-0">
                 <span
                   className={cn(
@@ -73,6 +82,13 @@ export function DashboardPage() {
                 </div>
                 {done ? (
                   <span className="text-sm font-medium text-primary">Concluído</span>
+                ) : action ? (
+                  <Button variant="outline" size="sm" asChild>
+                    <Link to={action.to}>
+                      {action.label}
+                      <ArrowRight />
+                    </Link>
+                  </Button>
                 ) : (
                   <Button variant="outline" size="sm" disabled>
                     <Plug />
