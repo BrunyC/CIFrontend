@@ -19,7 +19,7 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
           >
             <Icon className="size-4" aria-hidden />
             {label}
-            <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+            <span className="ml-auto rounded-full bg-warning/30 px-2 py-0.5 text-[10px] font-medium text-warning-foreground">
               Em breve
             </span>
           </span>
@@ -31,15 +31,20 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
             onClick={onNavigate}
             className={({ isActive }) =>
               cn(
-                'flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+                'relative flex items-center gap-3 rounded-md border border-transparent px-3 py-2 text-sm font-medium transition-colors',
                 isActive
-                  ? 'bg-primary/10 text-primary'
-                  : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                  ? // Sem fundo: borda verde, texto escuro, ícone verde e marcador amarelo.
+                    'border-primary/60 font-semibold text-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-1 before:rounded-full before:bg-warning'
+                  : 'text-muted-foreground hover:bg-accent/50 hover:text-accent-foreground',
               )
             }
           >
-            <Icon className="size-4" aria-hidden />
-            {label}
+            {({ isActive }) => (
+              <>
+                <Icon className={cn('size-4', isActive && 'text-primary')} aria-hidden />
+                {label}
+              </>
+            )}
           </NavLink>
         ),
       )}
