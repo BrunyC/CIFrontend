@@ -206,6 +206,10 @@ function UploadStep({ reading, onFile }: { reading: boolean; onFile: (file: File
             <li>Linhas com o mesmo nome de produto viram um produto com variações.</li>
             <li>Produto simples: deixe atributos e valores vazios.</li>
             <li>Valores em reais, ex.: 49,90.</li>
+            <li>
+              Anúncio: modelo, condição (novo, usado, recondicionado), garantia ("90 dias",
+              "12 meses" ou "sem garantia") e embalagem (peso em kg e medidas em cm).
+            </li>
             <li>SKUs já cadastrados são ignorados.</li>
             <li>
               Fotos: coluna <strong className="text-foreground">imagens</strong> com os links,

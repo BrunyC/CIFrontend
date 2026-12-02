@@ -1,6 +1,23 @@
 import { api } from '@/lib/api'
 
 export type ProductKind = 'standard' | 'kit'
+export type ProductCondition = 'new' | 'used' | 'refurbished'
+export type WarrantyType = 'none' | 'seller' | 'factory'
+export type WarrantyUnit = 'days' | 'months' | 'years'
+
+export interface Warranty {
+  type: WarrantyType
+  duration: number | null
+  unit: WarrantyUnit | null
+}
+
+/** Embalagem pronta para envio (gramas e centímetros). */
+export interface PackageDimensions {
+  weightGrams: number
+  lengthCm: number
+  widthCm: number
+  heightCm: number
+}
 export type CatalogStatus = 'active' | 'archived'
 
 export interface VariantAttribute {
@@ -68,6 +85,10 @@ export interface ProductDetail {
   name: string
   description: string | null
   brand: string | null
+  model: string | null
+  condition: ProductCondition
+  warranty: Warranty
+  package: PackageDimensions | null
   kind: ProductKind
   status: CatalogStatus
   variationAttributes: string[]
@@ -103,6 +124,10 @@ export interface ProductInput {
   name: string
   brand: string | null
   description: string | null
+  model: string | null
+  condition: ProductCondition
+  warranty: Warranty
+  package: PackageDimensions | null
   variationAttributes: string[]
   images: Array<{ key: string; width: number | null; height: number | null }>
   variants: VariantInput[]
@@ -132,6 +157,14 @@ export interface ImportRow {
   preco?: string
   /** Links das fotos separados por "|". */
   imagens?: string
+  modelo?: string
+  condicao?: string
+  garantia?: string
+  tipo_garantia?: string
+  peso_kg?: string
+  comprimento_cm?: string
+  largura_cm?: string
+  altura_cm?: string
 }
 
 export type ImportRowStatus = 'create' | 'created' | 'skipped' | 'error'
