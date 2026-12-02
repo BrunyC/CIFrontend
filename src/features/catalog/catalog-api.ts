@@ -19,7 +19,16 @@ export interface ProductSummary {
   /** Centavos. */
   priceMin: number | null
   priceMax: number | null
+  /** Foto principal (miniatura). */
+  imageUrl: string | null
   updatedAt: string
+}
+
+export interface ImageView {
+  key: string
+  url: string
+  width: number | null
+  height: number | null
 }
 
 export interface Page<T> {
@@ -38,6 +47,7 @@ export interface ComponentView {
   attributes: VariantAttribute[]
   status: CatalogStatus | null
   costPrice: number | null
+  imageUrl: string | null
 }
 
 export interface VariantView {
@@ -49,6 +59,8 @@ export interface VariantView {
   costPrice: number | null
   price: number | null
   components: ComponentView[]
+  /** Fotos da variação (chaves de imagens da galeria do produto). */
+  imageKeys: string[]
 }
 
 export interface ProductDetail {
@@ -59,6 +71,7 @@ export interface ProductDetail {
   kind: ProductKind
   status: CatalogStatus
   variationAttributes: string[]
+  images: ImageView[]
   variants: VariantView[]
   version: number
   createdAt: string
@@ -72,6 +85,7 @@ export interface VariantOption {
   sku: string
   attributes: VariantAttribute[]
   costPrice: number | null
+  imageUrl: string | null
 }
 
 export interface VariantInput {
@@ -82,6 +96,7 @@ export interface VariantInput {
   costPrice: number | null
   price: number | null
   components: Array<{ variantId: string; quantity: number }>
+  imageKeys: string[]
 }
 
 export interface ProductInput {
@@ -89,7 +104,14 @@ export interface ProductInput {
   brand: string | null
   description: string | null
   variationAttributes: string[]
+  images: Array<{ key: string; width: number | null; height: number | null }>
   variants: VariantInput[]
+}
+
+export interface UploadTicket {
+  key: string
+  url: string
+  upload: { url: string; fields: Record<string, string> }
 }
 
 /** Uma linha da planilha (texto cru, como está no CSV). */
@@ -108,6 +130,8 @@ export interface ImportRow {
   codigo_barras?: string
   custo?: string
   preco?: string
+  /** Links das fotos separados por "|". */
+  imagens?: string
 }
 
 export type ImportRowStatus = 'create' | 'created' | 'skipped' | 'error'
@@ -118,12 +142,25 @@ export interface ImportRowResult {
   sku: string
   status: ImportRowStatus
   message?: string
+  /** Quantidade de fotos (links) desta linha. */
+  images?: number
 }
 
 export interface ImportReport {
   dryRun: boolean
-  summary: { products: number; variants: number; skipped: number; errors: number }
+  summary: { products: number; variants: number; skipped: number; errors: number; images: number }
+  /** Presente quando há fotos sendo baixadas em segundo plano. */
+  imageImportId?: string
   rows: ImportRowResult[]
+}
+
+export interface ImageImportStatus {
+  finished: boolean
+  total: number
+  done: number
+  failed: number
+  pending: number
+  failures: Array<{ product: string; lines: number[]; url: string; error: string }>
 }
 
 export interface ListProductsParams {
@@ -172,6 +209,15 @@ export const catalogApi = {
 
   importProducts: (rows: ImportRow[]) =>
     api<ImportReport>('/catalog/products/import', { method: 'POST', body: { rows } }),
+
+  imageImportStatus: (importId: string, signal?: AbortSignal) =>
+    api<ImageImportStatus>(`/catalog/products/import/${encodeURIComponent(importId)}/images`, {
+      signal,
+    }),
+
+  /** Autoriza o envio de uma imagem direto ao armazenamento. */
+  createUpload: (contentType: string) =>
+    api<UploadTicket>('/catalog/media/uploads', { method: 'POST', body: { contentType } }),
 
   searchVariants: (search: string, signal?: AbortSignal) =>
     api<VariantOption[]>(`/catalog/variants${queryString({ search })}`, { signal }),

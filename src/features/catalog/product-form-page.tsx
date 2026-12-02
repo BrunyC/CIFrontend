@@ -34,6 +34,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { ApiError } from '@/lib/api'
 import { catalogApi, type ProductDetail, type ProductKind } from './catalog-api'
+import { ImageGallerySection } from './image-gallery-section'
 import { KitComponentsSection } from './kit-components-section'
 import {
   emptyFormValues,
@@ -94,6 +95,7 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
     defaultValues: product ? toFormValues(product) : emptyFormValues(),
   })
   const [staleVersion, setStaleVersion] = useState(false)
+  const [uploading, setUploading] = useState(0)
   const rootError = form.formState.errors.root?.message
   const isKit = kind === 'kit'
 
@@ -229,6 +231,8 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
         </CardContent>
       </Card>
 
+      <ImageGallerySection form={form} onUploadingChange={setUploading} />
+
       {isKit ? (
         <>
           <KitComponentsSection form={form} />
@@ -250,9 +254,14 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
           <Button type="button" variant="outline" onClick={() => navigate('/produtos')}>
             {product ? 'Voltar' : 'Cancelar'}
           </Button>
-          <Button type="submit" disabled={form.formState.isSubmitting || staleVersion}>
-            {form.formState.isSubmitting && <LoaderCircle className="animate-spin" />}
-            {product ? 'Salvar alterações' : 'Cadastrar'}
+          <Button
+            type="submit"
+            disabled={form.formState.isSubmitting || staleVersion || uploading > 0}
+          >
+            {(form.formState.isSubmitting || uploading > 0) && (
+              <LoaderCircle className="animate-spin" />
+            )}
+            {uploading > 0 ? 'Enviando fotos...' : product ? 'Salvar alterações' : 'Cadastrar'}
           </Button>
         </div>
       </div>

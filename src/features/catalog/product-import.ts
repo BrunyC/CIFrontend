@@ -21,6 +21,7 @@ const COLUMNS: Column[] = [
   'codigo_barras',
   'custo',
   'preco',
+  'imagens',
 ]
 
 /** Nomes alternativos aceitos no cabeçalho (já normalizados). */
@@ -32,6 +33,14 @@ const ALIASES: Record<string, Column> = {
   gtin: 'codigo_barras',
   preco_de_venda: 'preco',
   custo_unitario: 'custo',
+  fotos: 'imagens',
+  imagem: 'imagens',
+  foto: 'imagens',
+  url_imagem: 'imagens',
+  url_imagens: 'imagens',
+  urls_imagens: 'imagens',
+  url_das_imagens: 'imagens',
+  links_das_fotos: 'imagens',
 }
 
 /** "Código de barras" -> "codigo_de_barras". */

@@ -20,6 +20,12 @@ export default defineConfig({
     // API ficam na mesma origem: o cookie do refresh token funciona sem CORS.
     proxy: {
       '/api': 'http://localhost:3000',
+      // Imagens dos produtos: armazenamento S3 local (SeaweedFS do docker-compose).
+      // Envio e exibição passam pela mesma origem do app (funciona também pelo ngrok).
+      '/storage': {
+        target: 'http://localhost:8333',
+        rewrite: (path) => path.replace(/^\/storage/, ''),
+      },
     },
   },
 })

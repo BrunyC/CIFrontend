@@ -23,6 +23,7 @@ import {
   MAX_ATTRIBUTES,
   type ProductFormValues,
 } from './product-form'
+import { VariantImagePicker } from './variant-image-picker'
 
 interface Props {
   form: UseFormReturn<ProductFormValues>
@@ -283,6 +284,7 @@ function VariationsEditor({ form }: Props) {
               <TableHeader>
                 <TableRow>
                   <TableHead>Variação</TableHead>
+                  <TableHead>Fotos</TableHead>
                   <TableHead className="min-w-48">SKU</TableHead>
                   <TableHead className="min-w-36">Código de barras</TableHead>
                   <TableHead className="min-w-32">Custo</TableHead>
@@ -295,6 +297,13 @@ function VariationsEditor({ form }: Props) {
                   <TableRow key={item.fieldId} className="align-top">
                     <TableCell className="pt-4 font-medium whitespace-nowrap">
                       {describeAttributes(item.attributes)}
+                    </TableCell>
+                    <TableCell>
+                      <VariantImagePicker
+                        form={form}
+                        index={index}
+                        label={describeAttributes(item.attributes)}
+                      />
                     </TableCell>
                     {(['sku', 'barcode', 'costPrice', 'price'] as const).map((name) => (
                       <TableCell key={name}>

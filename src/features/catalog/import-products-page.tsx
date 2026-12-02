@@ -36,6 +36,7 @@ import {
   type ImportRowResult,
   type ImportRowStatus,
 } from './catalog-api'
+import { ImageImportProgress } from './image-import-progress'
 import { MAX_IMPORT_ROWS, parseProductSheet, TEMPLATE_URL } from './product-import'
 import { catalogKeys } from './use-catalog'
 
@@ -166,6 +167,9 @@ export function ImportProductsPage() {
                 ' Veja abaixo as linhas que não foram importadas.'}
             </AlertDescription>
           </Alert>
+          {stage.report.imageImportId && (
+            <ImageImportProgress importId={stage.report.imageImportId} />
+          )}
           <ReportView title={`Resultado de ${stage.fileName}`} report={stage.report} />
           <div className="flex flex-wrap justify-end gap-2">
             <Button variant="outline" onClick={reset}>
@@ -203,6 +207,11 @@ function UploadStep({ reading, onFile }: { reading: boolean; onFile: (file: File
             <li>Produto simples: deixe atributos e valores vazios.</li>
             <li>Valores em reais, ex.: 49,90.</li>
             <li>SKUs já cadastrados são ignorados.</li>
+            <li>
+              Fotos: coluna <strong className="text-foreground">imagens</strong> com os links,
+              separados por <code>|</code>. Cada linha leva as fotos daquela variação; os links
+              são baixados depois da importação.
+            </li>
             <li>Kits são cadastrados pela tela, não pela planilha.</li>
             <li>Até {MAX_IMPORT_ROWS.toLocaleString('pt-BR')} linhas por arquivo.</li>
           </ul>
@@ -301,9 +310,10 @@ function ReportView({
         {description && <CardDescription>{description}</CardDescription>}
       </CardHeader>
       <CardContent className="space-y-6">
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           <Stat label={report.dryRun ? 'Produtos a criar' : 'Produtos criados'} value={summary.products} />
           <Stat label={report.dryRun ? 'SKUs a criar' : 'SKUs criados'} value={summary.variants} />
+          <Stat label={report.dryRun ? 'Fotos a baixar' : 'Fotos em download'} value={summary.images} />
           <Stat label="Ignorados (SKU existente)" value={summary.skipped} tone="warning" />
           <Stat label="Com erro" value={summary.errors} tone="danger" />
         </dl>
@@ -343,7 +353,8 @@ function ReportView({
                       <Badge className={STATUS[r.status].className}>{STATUS[r.status].label}</Badge>
                     </TableCell>
                     <TableCell className="text-sm whitespace-normal text-muted-foreground">
-                      {r.message ?? ''}
+                      {r.message ??
+                        (r.images ? `${plural(r.images, 'foto', 'fotos')} para baixar` : '')}
                     </TableCell>
                   </TableRow>
                 ))}
