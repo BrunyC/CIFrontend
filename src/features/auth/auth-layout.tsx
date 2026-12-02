@@ -1,5 +1,6 @@
 import { CircleCheck } from 'lucide-react'
 import { Outlet } from 'react-router'
+import { BrandStripe } from '@/components/brand/brand-stripe'
 import { Logo } from '@/components/brand/logo'
 
 const HIGHLIGHTS = [
@@ -12,6 +13,7 @@ const HIGHLIGHTS = [
 export function AuthLayout() {
   return (
     <div className="grid min-h-svh lg:grid-cols-2">
+      <BrandStripe className="fixed inset-x-0 top-0 z-30" />
       <aside className="relative hidden flex-col justify-between overflow-hidden bg-primary p-10 text-primary-foreground lg:flex">
         <div
           aria-hidden

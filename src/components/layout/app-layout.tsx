@@ -1,6 +1,7 @@
 import { Menu } from 'lucide-react'
 import { useState } from 'react'
 import { Outlet } from 'react-router'
+import { BrandStripe } from '@/components/brand/brand-stripe'
 import { Logo } from '@/components/brand/logo'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
@@ -13,6 +14,7 @@ export function AppLayout() {
 
   return (
     <div className="min-h-svh bg-muted/40">
+      <BrandStripe className="fixed inset-x-0 top-0 z-30" />
       <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r bg-background lg:flex">
         <div className="flex h-16 items-center border-b px-5">
           <Logo />
@@ -36,7 +38,7 @@ export function AppLayout() {
       </Sheet>
 
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-10 flex h-16 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur sm:px-6">
+        <header className="sticky top-1 z-10 flex h-16 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur sm:px-6">
           <Button
             variant="ghost"
             size="icon"

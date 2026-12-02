@@ -59,7 +59,7 @@
  *
  * - Verde (primary/success): ação principal, item ativo, foco, sucesso.
  * - Azul (secondary/info): elementos secundários, badges, links, avisos informativos.
- * - Amarelo (warning): destaque e atenção. Nunca use amarelo como cor de texto
+ * - Amarelo (warning/accent): destaque, atenção, hover/seleção em menus e listas. Nunca use amarelo como cor de texto
  *   sobre fundo claro: use bg-warning/20 + text-warning-foreground.
  * - Vermelho (destructive): somente erros e ações destrutivas.
  */
@@ -76,8 +76,8 @@
     --secondary-foreground: oklch(0.38 0.13 258);
     --muted: oklch(0.97 0.005 250);
     --muted-foreground: oklch(0.52 0.02 255);
-    --accent: oklch(0.96 0.025 155); /* verde claro (hover) */
-    --accent-foreground: oklch(0.32 0.08 155);
+    --accent: oklch(0.97 0.06 95); /* amarelo claro (hover/seleção) */
+    --accent-foreground: oklch(0.25 0.03 255);
     --destructive: oklch(0.577 0.245 27.325);
     --success: oklch(0.49 0.13 150);
     --success-foreground: oklch(0.99 0.01 150);
@@ -98,8 +98,8 @@
     --sidebar-foreground: oklch(0.2 0.02 255);
     --sidebar-primary: oklch(0.49 0.13 155);
     --sidebar-primary-foreground: oklch(0.99 0.01 155);
-    --sidebar-accent: oklch(0.96 0.025 155);
-    --sidebar-accent-foreground: oklch(0.32 0.08 155);
+    --sidebar-accent: oklch(0.97 0.06 95);
+    --sidebar-accent-foreground: oklch(0.25 0.03 255);
     --sidebar-border: oklch(0.92 0.01 250);
     --sidebar-ring: oklch(0.62 0.14 155);
 }
@@ -117,8 +117,8 @@
     --secondary-foreground: oklch(0.9 0.04 250);
     --muted: oklch(0.27 0.02 255);
     --muted-foreground: oklch(0.72 0.02 255);
-    --accent: oklch(0.29 0.05 155);
-    --accent-foreground: oklch(0.95 0.03 155);
+    --accent: oklch(0.32 0.06 92);
+    --accent-foreground: oklch(0.97 0.005 250);
     --destructive: oklch(0.704 0.191 22.216);
     --success: oklch(0.72 0.15 150);
     --success-foreground: oklch(0.18 0.04 150);
@@ -138,8 +138,8 @@
     --sidebar-foreground: oklch(0.97 0.005 250);
     --sidebar-primary: oklch(0.7 0.15 155);
     --sidebar-primary-foreground: oklch(0.18 0.04 155);
-    --sidebar-accent: oklch(0.29 0.05 155);
-    --sidebar-accent-foreground: oklch(0.95 0.03 155);
+    --sidebar-accent: oklch(0.32 0.06 92);
+    --sidebar-accent-foreground: oklch(0.97 0.005 250);
     --sidebar-border: oklch(1 0 0 / 10%);
     --sidebar-ring: oklch(0.7 0.15 155);
 }
