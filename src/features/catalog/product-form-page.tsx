@@ -1,0 +1,331 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useQueryClient } from '@tanstack/react-query'
+import {
+  Archive,
+  ArchiveRestore,
+  ArrowLeft,
+  CircleAlert,
+  LoaderCircle,
+  RefreshCw,
+} from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Controller, useForm } from 'react-hook-form'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { toast } from 'sonner'
+import { PageHeader } from '@/components/page-header'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Textarea } from '@/components/ui/textarea'
+import { ApiError } from '@/lib/api'
+import { catalogApi, type ProductDetail, type ProductKind } from './catalog-api'
+import { KitComponentsSection } from './kit-components-section'
+import {
+  emptyFormValues,
+  productFormSchema,
+  toFormValues,
+  toProductInput,
+  type ProductFormValues,
+} from './product-form'
+import { catalogKeys, useProduct } from './use-catalog'
+import { SingleVariantFields, VariantsSection } from './variants-section'
+
+const backLink = (
+  <Link
+    to="/produtos"
+    className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+  >
+    <ArrowLeft className="size-4" />
+    Produtos
+  </Link>
+)
+
+/** /produtos/novo (?tipo=kit) e /produtos/:id. */
+export function ProductFormPage() {
+  const { id } = useParams()
+  const [params] = useSearchParams()
+  const query = useProduct(id)
+
+  if (id && query.isPending) return <FormSkeleton />
+  if (id && query.isError) {
+    const notFound = query.error instanceof ApiError && query.error.status === 404
+    return (
+      <div className="space-y-6">
+        <PageHeader eyebrow={backLink} title={notFound ? 'Produto não encontrado' : 'Erro'} />
+        <Alert variant="destructive">
+          <CircleAlert />
+          <AlertDescription>
+            {notFound
+              ? 'Este produto não existe ou pertence a outra loja.'
+              : 'Não foi possível carregar o produto.'}
+          </AlertDescription>
+        </Alert>
+      </div>
+    )
+  }
+
+  const product = query.data
+  const kind: ProductKind = product?.kind ?? (params.get('tipo') === 'kit' ? 'kit' : 'standard')
+  // A chave recria o formulário quando outra versão do produto é carregada.
+  return <ProductForm key={product ? `${product.id}:${product.version}` : kind} kind={kind} product={product} />
+}
+
+function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDetail }) {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const schema = useMemo(() => productFormSchema(kind), [kind])
+  const form = useForm<ProductFormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: product ? toFormValues(product) : emptyFormValues(),
+  })
+  const [staleVersion, setStaleVersion] = useState(false)
+  const rootError = form.formState.errors.root?.message
+  const isKit = kind === 'kit'
+
+  function cache(saved: ProductDetail) {
+    queryClient.setQueryData(catalogKeys.detail(saved.id), saved)
+    void queryClient.invalidateQueries({ queryKey: catalogKeys.lists() })
+    void queryClient.invalidateQueries({ queryKey: [...catalogKeys.all, 'variant-options'] })
+  }
+
+  async function onSubmit(values: ProductFormValues) {
+    const input = toProductInput(values, kind)
+    try {
+      if (product) {
+        cache(await catalogApi.update(product.id, { ...input, version: product.version }))
+        toast.success('Alterações salvas')
+      } else {
+        const created = await catalogApi.create({ ...input, kind })
+        cache(created)
+        toast.success(isKit ? 'Kit cadastrado' : 'Produto cadastrado')
+        navigate(`/produtos/${created.id}`, { replace: true })
+      }
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409 && product && /alterado/.test(err.message)) {
+        setStaleVersion(true)
+        return
+      }
+      form.setError('root', {
+        message: err instanceof ApiError ? err.messages.join(' ') : 'Não foi possível salvar.',
+      })
+    }
+  }
+
+  async function reload() {
+    if (!product) return
+    await queryClient.invalidateQueries({ queryKey: catalogKeys.detail(product.id) })
+  }
+
+  const title = product ? product.name : isKit ? 'Novo kit' : 'Novo produto'
+
+  return (
+    <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-6 pb-24">
+      <PageHeader
+        eyebrow={backLink}
+        title={
+          <span className="flex flex-wrap items-center gap-2">
+            {title}
+            {isKit && <Badge variant="secondary">Kit</Badge>}
+            {product?.status === 'archived' && <Badge variant="outline">Arquivado</Badge>}
+          </span>
+        }
+        description={
+          product
+            ? undefined
+            : isKit
+              ? 'Um kit junta outros produtos, ex.: "Kit 3 camisetas" ou "Caneca + colher".'
+              : 'Cadastre o produto com o mesmo SKU usado nos seus anúncios.'
+        }
+        actions={product && <ArchiveButton product={product} onChanged={cache} />}
+      />
+
+      {staleVersion && (
+        <Alert>
+          <RefreshCw />
+          <AlertTitle>Este produto foi alterado em outro lugar</AlertTitle>
+          <AlertDescription className="space-y-3">
+            <p>Recarregue para ver a versão mais nova. Suas alterações nesta tela serão perdidas.</p>
+            <Button type="button" size="sm" variant="outline" onClick={reload}>
+              Recarregar produto
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {rootError && (
+        <Alert variant="destructive">
+          <CircleAlert />
+          <AlertDescription>{rootError}</AlertDescription>
+        </Alert>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Informações</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <FieldGroup className="grid gap-4 sm:grid-cols-2">
+            <Controller
+              name="name"
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid} className="sm:col-span-2">
+                  <FieldLabel htmlFor="name">Nome</FieldLabel>
+                  <Input
+                    {...field}
+                    id="name"
+                    placeholder={isKit ? 'Kit 3 Camisetas Básicas' : 'Camiseta Básica'}
+                    aria-invalid={fieldState.invalid}
+                    autoFocus={!product}
+                  />
+                  <FieldError errors={[fieldState.error]} />
+                </Field>
+              )}
+            />
+            <Controller
+              name="brand"
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel htmlFor="brand">Marca</FieldLabel>
+                  <Input {...field} id="brand" placeholder="Opcional" aria-invalid={fieldState.invalid} />
+                  <FieldError errors={[fieldState.error]} />
+                </Field>
+              )}
+            />
+            <Controller
+              name="description"
+              control={form.control}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid} className="sm:col-span-2">
+                  <FieldLabel htmlFor="description">Descrição</FieldLabel>
+                  <Textarea
+                    {...field}
+                    id="description"
+                    rows={3}
+                    placeholder="Opcional. Uso interno; os anúncios de cada canal têm a própria descrição."
+                    aria-invalid={fieldState.invalid}
+                  />
+                  <FieldError errors={[fieldState.error]} />
+                </Field>
+              )}
+            />
+          </FieldGroup>
+        </CardContent>
+      </Card>
+
+      {isKit ? (
+        <>
+          <KitComponentsSection form={form} />
+          <Card>
+            <CardHeader>
+              <CardTitle>Código e preço do kit</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <SingleVariantFields form={form} showCost={false} />
+            </CardContent>
+          </Card>
+        </>
+      ) : (
+        <VariantsSection form={form} />
+      )}
+
+      <div className="fixed inset-x-0 bottom-0 z-10 border-t bg-background/95 backdrop-blur lg:left-64">
+        <div className="mx-auto flex max-w-6xl justify-end gap-2 px-4 py-3 sm:px-6 lg:px-8">
+          <Button type="button" variant="outline" onClick={() => navigate('/produtos')}>
+            {product ? 'Voltar' : 'Cancelar'}
+          </Button>
+          <Button type="submit" disabled={form.formState.isSubmitting || staleVersion}>
+            {form.formState.isSubmitting && <LoaderCircle className="animate-spin" />}
+            {product ? 'Salvar alterações' : 'Cadastrar'}
+          </Button>
+        </div>
+      </div>
+    </form>
+  )
+}
+
+function ArchiveButton({
+  product,
+  onChanged,
+}: {
+  product: ProductDetail
+  onChanged: (saved: ProductDetail) => void
+}) {
+  const [pending, setPending] = useState(false)
+  const archived = product.status === 'archived'
+
+  async function run() {
+    setPending(true)
+    try {
+      const saved = archived
+        ? await catalogApi.unarchive(product.id)
+        : await catalogApi.archive(product.id)
+      onChanged(saved)
+      toast.success(archived ? 'Produto reativado' : 'Produto arquivado')
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Não foi possível concluir.')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  if (archived) {
+    return (
+      <Button type="button" variant="outline" onClick={run} disabled={pending}>
+        {pending ? <LoaderCircle className="animate-spin" /> : <ArchiveRestore />}
+        Reativar
+      </Button>
+    )
+  }
+
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button type="button" variant="outline" disabled={pending}>
+          {pending ? <LoaderCircle className="animate-spin" /> : <Archive />}
+          Arquivar
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Arquivar "{product.name}"?</AlertDialogTitle>
+          <AlertDialogDescription>
+            O produto sai da lista de ativos e deixa de ser sincronizado com os canais. O histórico é
+            mantido e você pode reativá-lo quando quiser.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+          <AlertDialogAction onClick={run}>Arquivar</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+function FormSkeleton() {
+  return (
+    <div className="space-y-6">
+      <Skeleton className="h-4 w-24" />
+      <Skeleton className="h-8 w-64" />
+      <Skeleton className="h-48 w-full" />
+      <Skeleton className="h-64 w-full" />
+    </div>
+  )
+}

@@ -1,4 +1,4 @@
-import { LayoutDashboard, Package, Plug, ShoppingCart, Wallet, type LucideIcon } from 'lucide-react'
+import { LayoutDashboard, Package, Plug, ShoppingCart, Tag, Wallet, type LucideIcon } from 'lucide-react'
 
 export interface NavItem {
   label: string
@@ -11,6 +11,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { label: 'Visão geral', to: '/', icon: LayoutDashboard },
   { label: 'Pedidos', to: '/pedidos', icon: ShoppingCart, soon: true },
+  { label: 'Produtos', to: '/produtos', icon: Tag },
   { label: 'Estoque', to: '/estoque', icon: Package, soon: true },
   { label: 'Financeiro', to: '/financeiro', icon: Wallet, soon: true },
   { label: 'Integrações', to: '/integracoes', icon: Plug, soon: true },

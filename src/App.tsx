@@ -7,6 +7,8 @@ import { AuthProvider } from '@/features/auth/auth-context'
 import { LoginPage } from '@/features/auth/login-page'
 import { RegisterPage } from '@/features/auth/register-page'
 import { GuestOnly, RequireAuth } from '@/features/auth/route-guards'
+import { ProductFormPage } from '@/features/catalog/product-form-page'
+import { ProductsPage } from '@/features/catalog/products-page'
 import { ApiError } from '@/lib/api'
 import { DashboardPage } from '@/pages/dashboard-page'
 import { NotFoundPage } from '@/pages/not-found-page'
@@ -39,6 +41,9 @@ export default function App() {
             <Route element={<RequireAuth />}>
               <Route element={<AppLayout />}>
                 <Route index element={<DashboardPage />} />
+                <Route path="/produtos" element={<ProductsPage />} />
+                <Route path="/produtos/novo" element={<ProductFormPage />} />
+                <Route path="/produtos/:id" element={<ProductFormPage />} />
               </Route>
             </Route>
 
