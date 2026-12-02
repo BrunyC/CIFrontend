@@ -54,14 +54,15 @@ describe('product-form', () => {
           barcode: '7891234567895',
           costPrice: '15,00',
           price: '49,90',
+          imageKeys: ['k1'],
         },
       ]
       const result = generateVariants('Camiseta', attrs, existing)
       if (!result.ok) throw new Error(result.message)
       const kept = result.variants.find((v) => v.key === 'azul|p')
-      expect(kept).toMatchObject({ id: 'v1', sku: 'MEU-SKU', barcode: '7891234567895' })
+      expect(kept).toMatchObject({ id: 'v1', sku: 'MEU-SKU', barcode: '7891234567895', imageKeys: ['k1'] })
       const created = result.variants.find((v) => v.key === 'preto|m')
-      expect(created).toMatchObject({ sku: 'CAMISETA-PRETO-M', price: '49,90', costPrice: '15,00' })
+      expect(created).toMatchObject({ sku: 'CAMISETA-PRETO-M', price: '49,90', costPrice: '15,00', imageKeys: [] })
       expect(created?.id).toBeUndefined()
     })
 
@@ -87,7 +88,9 @@ describe('product-form', () => {
     const valid = (): ProductFormValues => ({
       ...emptyFormValues(),
       name: 'Caneca',
-      variants: [{ key: '', attributes: [], sku: 'CAN-1', barcode: '', costPrice: '10', price: '' }],
+      variants: [
+        { key: '', attributes: [], sku: 'CAN-1', barcode: '', costPrice: '10', price: '', imageKeys: [] },
+      ],
     })
 
     it('aceita produto simples válido', () => {
@@ -134,6 +137,7 @@ describe('product-form', () => {
           barcode: '',
           costPrice: '',
           price: '',
+          imageKeys: [],
         })),
       }
       const result = productFormSchema('standard').safeParse(values)
@@ -150,7 +154,15 @@ describe('product-form', () => {
         name: ' Caneca ',
         brand: '',
         variants: [
-          { key: '', attributes: [], sku: 'can-1', barcode: '', costPrice: '12,50', price: '39,9' },
+          {
+            key: '',
+            attributes: [],
+            sku: 'can-1',
+            barcode: '',
+            costPrice: '12,50',
+            price: '39,9',
+            imageKeys: ['ignorada'],
+          },
         ],
       },
       'standard',
@@ -160,6 +172,7 @@ describe('product-form', () => {
       brand: null,
       description: null,
       variationAttributes: [],
+      images: [],
       variants: [
         {
           sku: 'CAN-1',
@@ -168,6 +181,7 @@ describe('product-form', () => {
           costPrice: 1250,
           price: 3990,
           components: [],
+          imageKeys: [],
         },
       ],
     })
@@ -182,13 +196,14 @@ describe('product-form', () => {
       kind: 'standard',
       status: 'active',
       variationAttributes: ['Cor'],
+      images: [],
       version: 3,
       createdAt: '',
       updatedAt: '',
       variants: [
-        { id: 'a', sku: 'A', status: 'active', attributes: [{ name: 'Cor', value: 'Azul' }], barcode: null, costPrice: 1500, price: null, components: [] },
-        { id: 'b', sku: 'B', status: 'archived', attributes: [{ name: 'Cor', value: 'Verde' }], barcode: null, costPrice: null, price: null, components: [] },
-        { id: 'c', sku: 'C', status: 'active', attributes: [{ name: 'Cor', value: 'Preto' }], barcode: null, costPrice: null, price: 4990, components: [] },
+        { id: 'a', sku: 'A', status: 'active', attributes: [{ name: 'Cor', value: 'Azul' }], barcode: null, costPrice: 1500, price: null, components: [], imageKeys: [] },
+        { id: 'b', sku: 'B', status: 'archived', attributes: [{ name: 'Cor', value: 'Verde' }], barcode: null, costPrice: null, price: null, components: [], imageKeys: [] },
+        { id: 'c', sku: 'C', status: 'active', attributes: [{ name: 'Cor', value: 'Preto' }], barcode: null, costPrice: null, price: 4990, components: [], imageKeys: [] },
       ],
     }
     const values = toFormValues(product)
@@ -205,6 +220,7 @@ describe('product-form', () => {
       sku: '',
       attributes: [],
       costPrice,
+      imageUrl: null,
     })
     expect(kitCost([c(1500, 3), c(200, 1)])).toBe(4700)
     expect(kitCost([c(1500, 3), c(null, 1)])).toBeNull()

@@ -12,6 +12,7 @@ import type {
 export const MAX_ATTRIBUTES = 3
 export const MAX_VARIANTS = 200
 export const MAX_COMPONENTS = 20
+export const MAX_IMAGES = 12
 
 const SKU_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._\-/]*$/
 const BARCODE_PATTERN = /^(\d{8,14})?$/
@@ -20,6 +21,14 @@ export interface AttributeDraft {
   name: string
   /** Valores separados por vírgula, ex.: "P, M, G". */
   values: string
+}
+
+export interface ImageDraft {
+  key: string
+  /** URL para exibir (vinda da API ou do envio). */
+  url: string
+  width: number | null
+  height: number | null
 }
 
 export interface VariantDraft {
@@ -31,6 +40,8 @@ export interface VariantDraft {
   barcode: string
   costPrice: string
   price: string
+  /** Fotos desta variação, escolhidas da galeria do produto. */
+  imageKeys: string[]
 }
 
 export interface ComponentDraft {
@@ -40,6 +51,7 @@ export interface ComponentDraft {
   sku: string
   attributes: VariantAttribute[]
   costPrice: number | null
+  imageUrl: string | null
 }
 
 export interface ProductFormValues {
@@ -48,6 +60,8 @@ export interface ProductFormValues {
   description: string
   hasVariations: boolean
   attributes: AttributeDraft[]
+  /** Galeria do produto; a primeira é a foto principal. */
+  images: ImageDraft[]
   variants: VariantDraft[]
   components: ComponentDraft[]
 }
@@ -69,6 +83,7 @@ const variantSchema = z.object({
   barcode: z.string().trim().regex(BARCODE_PATTERN, 'Use de 8 a 14 dígitos'),
   costPrice: moneyField,
   price: moneyField,
+  imageKeys: z.array(z.string()),
 })
 
 const componentSchema = z.object({
@@ -82,6 +97,7 @@ const componentSchema = z.object({
   sku: z.string(),
   attributes: z.array(z.object({ name: z.string(), value: z.string() })),
   costPrice: z.number().nullable(),
+  imageUrl: z.string().nullable(),
 })
 
 export function productFormSchema(kind: ProductKind) {
@@ -92,6 +108,16 @@ export function productFormSchema(kind: ProductKind) {
       description: z.string().max(5000, 'Máximo de 5000 caracteres'),
       hasVariations: z.boolean(),
       attributes: z.array(z.object({ name: z.string(), values: z.string() })),
+      images: z
+        .array(
+          z.object({
+            key: z.string(),
+            url: z.string(),
+            width: z.number().nullable(),
+            height: z.number().nullable(),
+          }),
+        )
+        .max(MAX_IMAGES, `Use no máximo ${MAX_IMAGES} fotos`),
       variants: z.array(variantSchema).min(1, 'Informe ao menos uma variação'),
       components: z.array(componentSchema),
     })
@@ -266,13 +292,22 @@ export function generateVariants(
         barcode: '',
         costPrice: template?.costPrice ?? '',
         price: template?.price ?? '',
+        imageKeys: [],
       }
     }),
   }
 }
 
 export function emptyVariant(): VariantDraft {
-  return { key: '', attributes: [], sku: '', barcode: '', costPrice: '', price: '' }
+  return {
+    key: '',
+    attributes: [],
+    sku: '',
+    barcode: '',
+    costPrice: '',
+    price: '',
+    imageKeys: [],
+  }
 }
 
 export function emptyFormValues(): ProductFormValues {
@@ -282,6 +317,7 @@ export function emptyFormValues(): ProductFormValues {
     description: '',
     hasVariations: false,
     attributes: [],
+    images: [],
     variants: [emptyVariant()],
     components: [],
   }
@@ -305,6 +341,7 @@ export function toFormValues(product: ProductDetail): ProductFormValues {
         ),
       ].join(', '),
     })),
+    images: product.images.map((i) => ({ ...i })),
     variants: active.map((v) => ({
       id: v.id,
       key: variantKey(v.attributes),
@@ -313,6 +350,7 @@ export function toFormValues(product: ProductDetail): ProductFormValues {
       barcode: v.barcode ?? '',
       costPrice: centsToInput(v.costPrice),
       price: centsToInput(v.price),
+      imageKeys: v.imageKeys,
     })),
     // A tela edita kits de uma variação (o caso comum).
     components:
@@ -324,6 +362,7 @@ export function toFormValues(product: ProductDetail): ProductFormValues {
             sku: c.sku ?? '—',
             attributes: c.attributes,
             costPrice: c.costPrice,
+            imageUrl: c.imageUrl,
           }))
         : [],
   }
@@ -337,6 +376,7 @@ export function toProductInput(values: ProductFormValues, kind: ProductKind): Pr
     brand: values.brand.trim() || null,
     description: values.description.trim() || null,
     variationAttributes: values.hasVariations ? values.attributes.map((a) => a.name.trim()) : [],
+    images: values.images.map(({ key, width, height }) => ({ key, width, height })),
     variants: rows.map(
       (v): VariantInput => ({
         ...(v.id && { id: v.id }),
@@ -349,6 +389,8 @@ export function toProductInput(values: ProductFormValues, kind: ProductKind): Pr
           kind === 'kit'
             ? values.components.map((c) => ({ variantId: c.variantId, quantity: c.quantity }))
             : [],
+        // Produto simples usa a galeria inteira; só variações escolhem fotos.
+        imageKeys: values.hasVariations ? v.imageKeys : [],
       }),
     ),
   }

@@ -1,6 +1,7 @@
 import { LoaderCircle, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Controller, useFieldArray, useWatch, type UseFormReturn } from 'react-hook-form'
+import { ProductThumbnail } from '@/components/product-thumbnail'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -25,12 +26,7 @@ import {
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { formatMoney } from '@/lib/money'
 import type { VariantOption } from './catalog-api'
-import {
-  describeAttributes,
-  kitCost,
-  MAX_COMPONENTS,
-  type ProductFormValues,
-} from './product-form'
+import { describeAttributes, kitCost, MAX_COMPONENTS, type ProductFormValues } from './product-form'
 import { useVariantOptions } from './use-catalog'
 
 interface Props {
@@ -66,6 +62,7 @@ export function KitComponentsSection({ form }: Props) {
       sku: option.sku,
       attributes: option.attributes,
       costPrice: option.costPrice,
+      imageUrl: option.imageUrl,
     })
     form.clearErrors('components')
   }
@@ -94,16 +91,25 @@ export function KitComponentsSection({ form }: Props) {
                 {components.fields.map((item, index) => (
                   <TableRow key={item.fieldId} className="align-top">
                     <TableCell className="pt-3">
-                      <p className="font-medium">
-                        {item.productName}
-                        {item.attributes.length > 0 && (
-                          <span className="font-normal text-muted-foreground">
-                            {' '}
-                            · {describeAttributes(item.attributes)}
-                          </span>
-                        )}
-                      </p>
-                      <p className="font-mono text-xs text-muted-foreground">{item.sku}</p>
+                      <div className="flex items-start gap-3">
+                        <ProductThumbnail
+                          url={item.imageUrl}
+                          alt={item.productName}
+                          className="size-9"
+                        />
+                        <div className="min-w-0">
+                          <p className="font-medium">
+                            {item.productName}
+                            {item.attributes.length > 0 && (
+                              <span className="font-normal text-muted-foreground">
+                                {' '}
+                                · {describeAttributes(item.attributes)}
+                              </span>
+                            )}
+                          </p>
+                          <p className="font-mono text-xs text-muted-foreground">{item.sku}</p>
+                        </div>
+                      </div>
                     </TableCell>
                     <TableCell>
                       <Controller
@@ -155,10 +161,7 @@ export function KitComponentsSection({ form }: Props) {
         {errorMessage && <p className="text-sm text-destructive">{errorMessage}</p>}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <ComponentPicker
-            onSelect={add}
-            disabled={components.fields.length >= MAX_COMPONENTS}
-          />
+          <ComponentPicker onSelect={add} disabled={components.fields.length >= MAX_COMPONENTS} />
           {components.fields.length > 0 && (
             <p className="text-sm">
               Custo do kit:{' '}
@@ -222,20 +225,23 @@ function ComponentPicker({
                       setOpen(false)
                       setSearch('')
                     }}
-                    className="flex-col items-start gap-0.5"
+                    className="items-start gap-3"
                   >
-                    <span>
-                      {option.productName}
-                      {option.attributes.length > 0 && (
-                        <span className="text-muted-foreground">
-                          {' '}
-                          · {describeAttributes(option.attributes)}
-                        </span>
-                      )}
-                    </span>
-                    <span className="font-mono text-xs text-muted-foreground">
-                      {option.sku}
-                      {option.costPrice != null && ` · custo ${formatMoney(option.costPrice)}`}
+                    <ProductThumbnail url={option.imageUrl} alt="" className="size-9" />
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span>
+                        {option.productName}
+                        {option.attributes.length > 0 && (
+                          <span className="text-muted-foreground">
+                            {' '}
+                            · {describeAttributes(option.attributes)}
+                          </span>
+                        )}
+                      </span>
+                      <span className="font-mono text-xs text-muted-foreground">
+                        {option.sku}
+                        {option.costPrice != null && ` · custo ${formatMoney(option.costPrice)}`}
+                      </span>
                     </span>
                   </CommandItem>
                 ))}

@@ -11,6 +11,7 @@ import {
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/page-header'
+import { ProductThumbnail } from '@/components/product-thumbnail'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -230,18 +231,25 @@ function ProductsTable({ products, stale }: { products: ProductSummary[]; stale:
                 className="cursor-pointer"
                 onClick={() => navigate(`/produtos/${p.id}`)}
               >
-                <TableCell className="max-w-72 pl-6">
-                  <div className="flex items-center gap-2">
-                    <Link
-                      to={`/produtos/${p.id}`}
-                      className="truncate font-medium hover:underline"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {p.name}
-                    </Link>
-                    {p.kind === 'kit' && <Badge variant="secondary">Kit</Badge>}
+                <TableCell className="max-w-80 pl-6">
+                  <div className="flex items-center gap-3">
+                    <ProductThumbnail url={p.imageUrl} alt={p.name} />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <Link
+                          to={`/produtos/${p.id}`}
+                          className="truncate font-medium hover:underline"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {p.name}
+                        </Link>
+                        {p.kind === 'kit' && <Badge variant="secondary">Kit</Badge>}
+                      </div>
+                      {p.brand && (
+                        <p className="truncate text-sm text-muted-foreground">{p.brand}</p>
+                      )}
+                    </div>
                   </div>
-                  {p.brand && <p className="truncate text-sm text-muted-foreground">{p.brand}</p>}
                 </TableCell>
                 <TableCell className="font-mono text-xs">
                   {p.skus[0] ?? '—'}
