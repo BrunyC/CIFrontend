@@ -1,4 +1,13 @@
-import { ChevronLeft, ChevronRight, Layers, Package, Plus, Search, TriangleAlert } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Layers,
+  Package,
+  Plus,
+  Search,
+  TriangleAlert,
+  Upload,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/page-header'
@@ -82,6 +91,12 @@ export function ProductsPage() {
         description="Cadastre seus produtos, variações e kits. O SKU liga cada produto aos anúncios dos canais."
         actions={
           <>
+            <Button variant="outline" asChild>
+              <Link to="/produtos/importar">
+                <Upload />
+                Importar planilha
+              </Link>
+            </Button>
             <Button variant="outline" asChild>
               <Link to="/produtos/novo?tipo=kit">
                 <Layers />
@@ -277,12 +292,20 @@ function EmptyCatalog() {
             baixam o estoque certo automaticamente.
           </p>
         </div>
-        <Button asChild>
-          <Link to="/produtos/novo">
-            <Plus />
-            Cadastrar primeiro produto
-          </Link>
-        </Button>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button variant="outline" asChild>
+            <Link to="/produtos/importar">
+              <Upload />
+              Importar planilha
+            </Link>
+          </Button>
+          <Button asChild>
+            <Link to="/produtos/novo">
+              <Plus />
+              Cadastrar primeiro produto
+            </Link>
+          </Button>
+        </div>
       </CardContent>
     </Card>
   )
