@@ -155,7 +155,7 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
       />
 
       {staleVersion && (
-        <Alert>
+        <Alert variant="warning">
           <RefreshCw />
           <AlertTitle>Este produto foi alterado em outro lugar</AlertTitle>
           <AlertDescription className="space-y-3">

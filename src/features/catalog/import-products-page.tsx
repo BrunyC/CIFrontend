@@ -125,7 +125,7 @@ export function ImportProductsPage() {
       {(stage.name === 'preview' || stage.name === 'importing') && (
         <>
           {stage.ignoredColumns.length > 0 && (
-            <Alert>
+            <Alert variant="info">
               <Info />
               <AlertDescription>
                 Colunas ignoradas: {stage.ignoredColumns.join(', ')}.
@@ -156,7 +156,7 @@ export function ImportProductsPage() {
 
       {stage.name === 'done' && (
         <>
-          <Alert>
+          <Alert variant="success">
             <CircleCheck />
             <AlertTitle>Importação concluída</AlertTitle>
             <AlertDescription>
@@ -276,8 +276,8 @@ type Filter = 'all' | 'error' | 'skipped' | 'ok'
 
 const STATUS: Record<ImportRowStatus, { label: string; className: string }> = {
   create: { label: 'Será criado', className: 'bg-primary/10 text-primary' },
-  created: { label: 'Criado', className: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' },
-  skipped: { label: 'Ignorado', className: 'bg-amber-500/10 text-amber-700 dark:text-amber-400' },
+  created: { label: 'Criado', className: 'bg-success/10 text-success' },
+  skipped: { label: 'Ignorado', className: 'bg-warning/25 text-warning-foreground' },
   error: { label: 'Erro', className: 'bg-destructive/10 text-destructive' },
 }
 
@@ -371,7 +371,7 @@ function Stat({
       <dd
         className={cn(
           'text-2xl font-semibold tabular-nums',
-          value > 0 && tone === 'warning' && 'text-amber-600 dark:text-amber-400',
+          value > 0 && tone === 'warning' && 'text-warning-foreground',
           value > 0 && tone === 'danger' && 'text-destructive',
         )}
       >

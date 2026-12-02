@@ -71,7 +71,11 @@ export function DashboardPage() {
                 <span
                   className={cn(
                     'flex size-10 shrink-0 items-center justify-center rounded-full',
-                    done ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground',
+                    done
+                      ? 'bg-success/10 text-success'
+                      : action
+                        ? 'bg-info/10 text-info'
+                        : 'bg-muted text-muted-foreground',
                   )}
                 >
                   <Icon className="size-5" aria-hidden />
@@ -81,7 +85,7 @@ export function DashboardPage() {
                   <p className="text-sm text-muted-foreground">{description}</p>
                 </div>
                 {done ? (
-                  <span className="text-sm font-medium text-primary">Concluído</span>
+                  <span className="text-sm font-medium text-success">Concluído</span>
                 ) : action ? (
                   <Button variant="outline" size="sm" asChild>
                     <Link to={action.to}>
