@@ -36,6 +36,7 @@ import { ApiError } from '@/lib/api'
 import { catalogApi, type ProductDetail, type ProductKind } from './catalog-api'
 import { ImageGallerySection } from './image-gallery-section'
 import { KitComponentsSection } from './kit-components-section'
+import { ListingDetailsSection, PackageSection } from './master-data-sections'
 import {
   emptyFormValues,
   productFormSchema,
@@ -219,8 +220,8 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
                   <Textarea
                     {...field}
                     id="description"
-                    rows={3}
-                    placeholder="Opcional. Uso interno; os anúncios de cada canal têm a própria descrição."
+                    rows={5}
+                    placeholder="Descrição completa do produto: materiais, medidas, o que vem na caixa... É usada nos anúncios dos canais."
                     aria-invalid={fieldState.invalid}
                   />
                   <FieldError errors={[fieldState.error]} />
@@ -248,6 +249,9 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
       ) : (
         <VariantsSection form={form} />
       )}
+
+      <ListingDetailsSection form={form} />
+      <PackageSection form={form} />
 
       <div className="fixed inset-x-0 bottom-0 z-10 border-t bg-background/95 backdrop-blur lg:left-64">
         <div className="mx-auto flex max-w-6xl justify-end gap-2 px-4 py-3 sm:px-6 lg:px-8">

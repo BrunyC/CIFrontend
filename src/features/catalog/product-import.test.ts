@@ -19,6 +19,15 @@ describe('parseProductSheet', () => {
       valor2: 'P',
       custo: '15,00',
       preco: '49,90',
+      condicao: 'novo',
+      garantia: '30 dias',
+      tipo_garantia: 'vendedor',
+      peso_kg: '0,2',
+      comprimento_cm: '30',
+      largura_cm: '20',
+      altura_cm: '3',
+      imagens:
+        'https://www.example.com/fotos/camiseta-azul-frente.jpg|https://www.example.com/fotos/camiseta-azul-costas.jpg',
     })
   })
 
@@ -47,6 +56,21 @@ describe('parseProductSheet', () => {
 
   it('recusa planilha sem produtos', () => {
     expect(() => parseProductSheet('produto;sku\n')).toThrow(/não tem linhas/)
+  })
+
+  it('aceita nomes alternativos das colunas de anúncio', () => {
+    const { rows } = parseProductSheet(
+      'produto;sku;Peso;Comprimento;Largura;Altura;Condição;Tipo de garantia;Prazo de garantia\nCaneca;C1;0,4;10;10;10;novo;fábrica;1 ano',
+    )
+    expect(rows[0]).toMatchObject({
+      peso_kg: '0,4',
+      comprimento_cm: '10',
+      largura_cm: '10',
+      altura_cm: '10',
+      condicao: 'novo',
+      tipo_garantia: 'fábrica',
+      garantia: '1 ano',
+    })
   })
 
   it('normalizeHeader', () => {

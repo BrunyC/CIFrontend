@@ -171,6 +171,10 @@ describe('product-form', () => {
       name: 'Caneca',
       brand: null,
       description: null,
+      model: null,
+      condition: 'new',
+      warranty: { type: 'none', duration: null, unit: null },
+      package: null,
       variationAttributes: [],
       images: [],
       variants: [
@@ -193,6 +197,10 @@ describe('product-form', () => {
       name: 'Camiseta',
       description: null,
       brand: null,
+      model: 'M1',
+      condition: 'used',
+      warranty: { type: 'factory', duration: 12, unit: 'months' },
+      package: { weightGrams: 450, lengthCm: 15, widthCm: 12, heightCm: 10 },
       kind: 'standard',
       status: 'active',
       variationAttributes: ['Cor'],
@@ -210,6 +218,15 @@ describe('product-form', () => {
     expect(values.attributes).toEqual([{ name: 'Cor', values: 'Azul, Preto' }])
     expect(values.variants.map((v) => v.id)).toEqual(['a', 'c'])
     expect(values.variants[0].costPrice).toBe('15,00')
+    expect(values).toMatchObject({
+      model: 'M1',
+      condition: 'used',
+      warrantyType: 'factory',
+      warrantyDuration: '12',
+      warrantyUnit: 'months',
+      weightKg: '0,45',
+      lengthCm: '15',
+    })
   })
 
   it('kitCost soma custo x quantidade e é null se faltar custo', () => {
@@ -224,5 +241,71 @@ describe('product-form', () => {
     })
     expect(kitCost([c(1500, 3), c(200, 1)])).toBe(4700)
     expect(kitCost([c(1500, 3), c(null, 1)])).toBeNull()
+  })
+})
+
+describe('dados mestres', () => {
+  const base = (): ProductFormValues => ({
+    ...emptyFormValues(),
+    name: 'Caneca',
+    variants: [
+      { key: '', attributes: [], sku: 'C1', barcode: '', costPrice: '', price: '', imageKeys: [] },
+    ],
+  })
+
+  it('converte peso em kg para gramas e garantia em número', () => {
+    const input = toProductInput(
+      {
+        ...base(),
+        model: ' CB-300 ',
+        warrantyType: 'seller',
+        warrantyDuration: '90',
+        warrantyUnit: 'days',
+        weightKg: '0,455',
+        lengthCm: '15',
+        widthCm: '12',
+        heightCm: '10',
+      },
+      'standard',
+    )
+    expect(input).toMatchObject({
+      model: 'CB-300',
+      warranty: { type: 'seller', duration: 90, unit: 'days' },
+      package: { weightGrams: 455, lengthCm: 15, widthCm: 12, heightCm: 10 },
+    })
+  })
+
+  it('sem garantia ignora o prazo digitado', () => {
+    const input = toProductInput({ ...base(), warrantyType: 'none', warrantyDuration: '30' }, 'standard')
+    expect(input.warranty).toEqual({ type: 'none', duration: null, unit: null })
+  })
+
+  const issues = (values: ProductFormValues) =>
+    productFormSchema('standard')
+      .safeParse(values)
+      .error?.issues.map((i) => `${i.path.join('.')}: ${i.message}`) ?? []
+
+  it('garantia exige prazo dentro do limite da unidade', () => {
+    expect(issues({ ...base(), warrantyType: 'seller', warrantyDuration: '' })).toEqual([
+      'warrantyDuration: Informe de 1 a 1095 dias',
+    ])
+    expect(
+      issues({ ...base(), warrantyType: 'seller', warrantyDuration: '11', warrantyUnit: 'years' }),
+    ).toEqual(['warrantyDuration: Informe de 1 a 10 anos'])
+  })
+
+  it('embalagem é tudo ou nada, com limites', () => {
+    expect(issues({ ...base(), weightKg: '0,3' })).toEqual([
+      'lengthCm: Preencha também este campo',
+      'widthCm: Preencha também este campo',
+      'heightCm: Preencha também este campo',
+    ])
+    expect(
+      issues({ ...base(), weightKg: '250', lengthCm: '10,5', widthCm: '10', heightCm: '600' }),
+    ).toEqual([
+      'weightKg: Use kg, de 0,001 a 200',
+      'lengthCm: Número inteiro de 1 a 500',
+      'heightCm: Número inteiro de 1 a 500',
+    ])
   })
 })

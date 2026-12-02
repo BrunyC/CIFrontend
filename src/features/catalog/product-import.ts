@@ -22,6 +22,14 @@ const COLUMNS: Column[] = [
   'custo',
   'preco',
   'imagens',
+  'modelo',
+  'condicao',
+  'garantia',
+  'tipo_garantia',
+  'peso_kg',
+  'comprimento_cm',
+  'largura_cm',
+  'altura_cm',
 ]
 
 /** Nomes alternativos aceitos no cabeçalho (já normalizados). */
@@ -41,6 +49,14 @@ const ALIASES: Record<string, Column> = {
   urls_imagens: 'imagens',
   url_das_imagens: 'imagens',
   links_das_fotos: 'imagens',
+  peso: 'peso_kg',
+  peso_em_kg: 'peso_kg',
+  comprimento: 'comprimento_cm',
+  largura: 'largura_cm',
+  altura: 'altura_cm',
+  tipo_de_garantia: 'tipo_garantia',
+  prazo_de_garantia: 'garantia',
+  prazo_garantia: 'garantia',
 }
 
 /** "Código de barras" -> "codigo_de_barras". */

@@ -1,11 +1,17 @@
 import { z } from 'zod'
 import { centsToInput, parseMoneyInput } from '@/lib/money'
+import { formatDecimalInput, parseDecimalInput } from '@/lib/number'
 import type {
+  PackageDimensions,
+  ProductCondition,
   ProductDetail,
   ProductInput,
   ProductKind,
   VariantAttribute,
   VariantInput,
+  Warranty,
+  WarrantyType,
+  WarrantyUnit,
 } from './catalog-api'
 
 /** Mesmos limites do backend (catalog). */
@@ -13,6 +19,10 @@ export const MAX_ATTRIBUTES = 3
 export const MAX_VARIANTS = 200
 export const MAX_COMPONENTS = 20
 export const MAX_IMAGES = 12
+export const MAX_DESCRIPTION = 20_000
+export const MAX_MODEL = 60
+export const WARRANTY_MAX: Record<WarrantyUnit, number> = { days: 1095, months: 120, years: 10 }
+const UNIT_LABEL: Record<WarrantyUnit, string> = { days: 'dias', months: 'meses', years: 'anos' }
 
 const SKU_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._\-/]*$/
 const BARCODE_PATTERN = /^(\d{8,14})?$/
@@ -58,6 +68,17 @@ export interface ProductFormValues {
   name: string
   brand: string
   description: string
+  model: string
+  condition: ProductCondition
+  warrantyType: WarrantyType
+  /** Texto do campo; convertido para inteiro ao salvar. */
+  warrantyDuration: string
+  warrantyUnit: WarrantyUnit
+  /** Peso em kg como digitado ("0,45"); vira gramas ao salvar. */
+  weightKg: string
+  lengthCm: string
+  widthCm: string
+  heightCm: string
   hasVariations: boolean
   attributes: AttributeDraft[]
   /** Galeria do produto; a primeira é a foto principal. */
@@ -105,7 +126,16 @@ export function productFormSchema(kind: ProductKind) {
     .object({
       name: z.string().trim().min(2, 'Informe o nome do produto').max(150, 'Máximo de 150 caracteres'),
       brand: z.string().trim().max(80, 'Máximo de 80 caracteres'),
-      description: z.string().max(5000, 'Máximo de 5000 caracteres'),
+      description: z.string().max(MAX_DESCRIPTION, 'Máximo de 20.000 caracteres'),
+      model: z.string().trim().max(MAX_MODEL, `Máximo de ${MAX_MODEL} caracteres`),
+      condition: z.enum(['new', 'used', 'refurbished']),
+      warrantyType: z.enum(['none', 'seller', 'factory']),
+      warrantyDuration: z.string(),
+      warrantyUnit: z.enum(['days', 'months', 'years']),
+      weightKg: z.string(),
+      lengthCm: z.string(),
+      widthCm: z.string(),
+      heightCm: z.string(),
       hasVariations: z.boolean(),
       attributes: z.array(z.object({ name: z.string(), values: z.string() })),
       images: z
@@ -122,6 +152,8 @@ export function productFormSchema(kind: ProductKind) {
       components: z.array(componentSchema),
     })
     .superRefine((data, ctx) => {
+      validateWarranty(data, ctx)
+      validatePackage(data, ctx)
       if (data.hasVariations) {
         validateAttributes(data.attributes, ctx)
         const names = data.attributes.map((a) => a.name.trim().toLowerCase()).join('|')
@@ -165,6 +197,50 @@ export function productFormSchema(kind: ProductKind) {
         }
       }
     })
+}
+
+function validateWarranty(
+  data: Pick<ProductFormValues, 'warrantyType' | 'warrantyDuration' | 'warrantyUnit'>,
+  ctx: z.RefinementCtx,
+): void {
+  if (data.warrantyType === 'none') return
+  const max = WARRANTY_MAX[data.warrantyUnit]
+  const value = data.warrantyDuration.trim()
+  if (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > max) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['warrantyDuration'],
+      message: `Informe de 1 a ${max} ${UNIT_LABEL[data.warrantyUnit]}`,
+    })
+  }
+}
+
+const PACKAGE_FIELDS = ['weightKg', 'lengthCm', 'widthCm', 'heightCm'] as const
+
+/** Embalagem: tudo ou nada; peso de 0,001 a 200 kg; medidas inteiras de 1 a 500 cm. */
+function validatePackage(
+  data: Pick<ProductFormValues, (typeof PACKAGE_FIELDS)[number]>,
+  ctx: z.RefinementCtx,
+): void {
+  const filled = PACKAGE_FIELDS.filter((f) => data[f].trim())
+  if (filled.length === 0) return
+  for (const field of PACKAGE_FIELDS) {
+    if (!data[field].trim()) {
+      ctx.addIssue({ code: 'custom', path: [field], message: 'Preencha também este campo' })
+    }
+  }
+  if (data.weightKg.trim()) {
+    const kg = parseDecimalInput(data.weightKg)
+    if (kg == null || kg < 0.001 || kg > 200) {
+      ctx.addIssue({ code: 'custom', path: ['weightKg'], message: 'Use kg, de 0,001 a 200' })
+    }
+  }
+  for (const field of ['lengthCm', 'widthCm', 'heightCm'] as const) {
+    const value = data[field].trim()
+    if (value && (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > 500)) {
+      ctx.addIssue({ code: 'custom', path: [field], message: 'Número inteiro de 1 a 500' })
+    }
+  }
 }
 
 function validateAttributes(attributes: AttributeDraft[], ctx: z.RefinementCtx): void {
@@ -315,6 +391,15 @@ export function emptyFormValues(): ProductFormValues {
     name: '',
     brand: '',
     description: '',
+    model: '',
+    condition: 'new',
+    warrantyType: 'none',
+    warrantyDuration: '',
+    warrantyUnit: 'days',
+    weightKg: '',
+    lengthCm: '',
+    widthCm: '',
+    heightCm: '',
     hasVariations: false,
     attributes: [],
     images: [],
@@ -332,6 +417,15 @@ export function toFormValues(product: ProductDetail): ProductFormValues {
     name: product.name,
     brand: product.brand ?? '',
     description: product.description ?? '',
+    model: product.model ?? '',
+    condition: product.condition,
+    warrantyType: product.warranty.type,
+    warrantyDuration: product.warranty.duration ? String(product.warranty.duration) : '',
+    warrantyUnit: product.warranty.unit ?? 'days',
+    weightKg: product.package ? formatDecimalInput(product.package.weightGrams / 1000) : '',
+    lengthCm: product.package ? String(product.package.lengthCm) : '',
+    widthCm: product.package ? String(product.package.widthCm) : '',
+    heightCm: product.package ? String(product.package.heightCm) : '',
     hasVariations,
     attributes: product.variationAttributes.map((name) => ({
       name,
@@ -375,6 +469,10 @@ export function toProductInput(values: ProductFormValues, kind: ProductKind): Pr
     name: values.name.trim(),
     brand: values.brand.trim() || null,
     description: values.description.trim() || null,
+    model: values.model.trim() || null,
+    condition: values.condition,
+    warranty: toWarranty(values),
+    package: toPackage(values),
     variationAttributes: values.hasVariations ? values.attributes.map((a) => a.name.trim()) : [],
     images: values.images.map(({ key, width, height }) => ({ key, width, height })),
     variants: rows.map(
@@ -393,6 +491,27 @@ export function toProductInput(values: ProductFormValues, kind: ProductKind): Pr
         imageKeys: values.hasVariations ? v.imageKeys : [],
       }),
     ),
+  }
+}
+
+function toWarranty(values: ProductFormValues): Warranty {
+  return values.warrantyType === 'none'
+    ? { type: 'none', duration: null, unit: null }
+    : {
+        type: values.warrantyType,
+        duration: Number(values.warrantyDuration.trim()),
+        unit: values.warrantyUnit,
+      }
+}
+
+/** Peso em kg -> gramas. Tudo vazio -> null (validação garante tudo ou nada). */
+function toPackage(values: ProductFormValues): PackageDimensions | null {
+  if (!values.weightKg.trim()) return null
+  return {
+    weightGrams: Math.round((parseDecimalInput(values.weightKg) ?? 0) * 1000),
+    lengthCm: Number(values.lengthCm),
+    widthCm: Number(values.widthCm),
+    heightCm: Number(values.heightCm),
   }
 }
 
