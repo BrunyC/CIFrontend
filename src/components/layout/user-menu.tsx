@@ -23,7 +23,7 @@ export function UserMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger className="flex items-center gap-2 rounded-md p-1.5 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
         <Avatar className="size-8">
-          <AvatarFallback className="bg-primary/10 text-xs font-medium text-primary">
+          <AvatarFallback className="bg-primary text-xs font-medium text-primary-foreground">
             {initials(me.user.name)}
           </AvatarFallback>
         </Avatar>

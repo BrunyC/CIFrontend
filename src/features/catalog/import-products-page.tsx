@@ -275,8 +275,8 @@ function UploadStep({ reading, onFile }: { reading: boolean; onFile: (file: File
 type Filter = 'all' | 'error' | 'skipped' | 'ok'
 
 const STATUS: Record<ImportRowStatus, { label: string; className: string }> = {
-  create: { label: 'Será criado', className: 'bg-primary/10 text-primary' },
-  created: { label: 'Criado', className: 'bg-success/10 text-success' },
+  create: { label: 'Será criado', className: 'bg-secondary text-secondary-foreground' },
+  created: { label: 'Criado', className: 'bg-success text-success-foreground' },
   skipped: { label: 'Ignorado', className: 'bg-warning/25 text-warning-foreground' },
   error: { label: 'Erro', className: 'bg-destructive/10 text-destructive' },
 }

@@ -88,7 +88,7 @@ function ModeOption({
   return (
     <Label
       htmlFor={`mode-${value}`}
-      className="flex cursor-pointer items-start gap-3 rounded-lg border p-4 has-data-[state=checked]:border-primary has-data-[state=checked]:bg-primary/5"
+      className="flex cursor-pointer items-start gap-3 rounded-lg border bg-card p-4 transition-colors hover:bg-muted/50 has-data-[state=checked]:border-primary has-data-[state=checked]:ring-1 has-data-[state=checked]:ring-primary"
     >
       <RadioGroupItem value={value} id={`mode-${value}`} className="mt-0.5" />
       <span className="space-y-1">
