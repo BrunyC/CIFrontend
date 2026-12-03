@@ -48,6 +48,8 @@ import {
   type ProductFormValues,
 } from './product-form'
 import { catalogKeys, useProduct } from './use-catalog'
+import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
+import { leaveWithoutPrompt } from '@/lib/unsaved-changes'
 import { SingleVariantFields, VariantsSection } from './variants-section'
 
 const backLink = (
@@ -131,7 +133,7 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
         cache(saved)
         toast.success(isKit ? 'Kit cadastrado' : 'Produto cadastrado')
         // Abre o produto salvo; ao anunciar, o "voltar" do rascunho leva a ele.
-        navigate(`/produtos/${saved.id}`, { replace: true })
+        navigate(`/produtos/${saved.id}`, leaveWithoutPrompt({ replace: true }))
       }
       if (announce) await createListing(saved.id)
     } catch (err) {
@@ -156,7 +158,7 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
       const listing = await listingsApi.create(productId)
       queryClient.setQueryData(listingKeys.detail(listing.id), listing)
       void queryClient.invalidateQueries({ queryKey: listingKeys.byProduct(productId) })
-      navigate(`/anuncios/${listing.id}`)
+      navigate(`/anuncios/${listing.id}`, leaveWithoutPrompt())
     } catch (err) {
       toast.error(
         err instanceof ApiError
@@ -208,6 +210,8 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
         }
         actions={product && <ArchiveButton product={product} onChanged={cache} />}
       />
+
+      <UnsavedChangesGuard when={form.formState.isDirty} />
 
       {staleVersion && (
         <Alert variant="warning">

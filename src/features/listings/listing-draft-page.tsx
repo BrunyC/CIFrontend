@@ -7,6 +7,8 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { MoneyInput } from '@/components/money-input'
 import { PageHeader } from '@/components/page-header'
+import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
+import { leaveWithoutPrompt } from '@/lib/unsaved-changes'
 import { ProductThumbnail } from '@/components/product-thumbnail'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
@@ -252,7 +254,7 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
       await listingsApi.remove(listing.id)
       void queryClient.invalidateQueries({ queryKey: listingKeys.byProduct(listing.productId) })
       toast.success('Rascunho excluído')
-      navigate(`/produtos/${listing.productId}`, { replace: true })
+      navigate(`/produtos/${listing.productId}`, leaveWithoutPrompt({ replace: true }))
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Não foi possível excluir.')
     }
@@ -260,6 +262,7 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
 
   return (
     <div className="space-y-6 pb-24">
+      <UnsavedChangesGuard when={dirty} />
       <PageHeader
         eyebrow={
           <span className="inline-flex flex-wrap items-center gap-1 text-sm text-muted-foreground">

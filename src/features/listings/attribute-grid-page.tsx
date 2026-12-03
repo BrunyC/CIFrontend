@@ -18,6 +18,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/page-header'
+import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
 import { ProductThumbnail } from '@/components/product-thumbnail'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -179,14 +180,6 @@ export function AttributeGridPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só quando chegam as categorias
   }, [categoryId, categories.length])
 
-  // Avisa antes de fechar a aba com alterações não salvas.
-  useEffect(() => {
-    if (dirty.total === 0) return
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
-    window.addEventListener('beforeunload', warn)
-    return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty.total])
-
   const columns = category.data ? gridColumns(category.data, extraColumns) : []
   const optionalColumns =
     category.data?.attributes.filter((a) => !a.required && !extraColumns.includes(a.id)) ?? []
@@ -316,6 +309,7 @@ export function AttributeGridPage() {
 
   return (
     <div className="space-y-6 pb-20">
+      <UnsavedChangesGuard when={dirty.total > 0} />
       <PageHeader
         eyebrow={
           <Link
