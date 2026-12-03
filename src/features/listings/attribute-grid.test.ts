@@ -12,7 +12,9 @@ import {
   pendingColumns,
   setCell,
   setField,
+  setVariantPrices,
   toGridItems,
+  variantPriceValue,
   type GridEdits,
 } from './attribute-grid'
 import type { CategoryAttribute, CategoryView, ListingRow } from './listings-api'
@@ -51,6 +53,7 @@ const row = (id: string, over: Partial<ListingRow> = {}): ListingRow => ({
   blockerCount: 1,
   attributes: [],
   variationMapping: [],
+  variants: [],
   version: 3,
   ...over,
 })
@@ -210,5 +213,33 @@ describe('otherBlockers', () => {
       pending('attribute:BRAND', 'photos', 'package', 'title', 'price', 'category'),
     )
     expect(otherBlockers(r)).toEqual(['Falta category'])
+  })
+})
+
+describe('preço por variação na grade', () => {
+  const r = row('a', {
+    variants: [
+      { id: 'v1', sku: 'A-P', label: 'P', price: 4990 },
+      { id: 'v2', sku: 'A-M', label: 'M', price: null },
+    ],
+  })
+
+  it('mostra o salvo, edita várias de uma vez e desfaz ao voltar', () => {
+    expect(variantPriceValue(r, {}, 'v1')).toBe('49,90')
+    let edits = setVariantPrices({}, r, { v1: '54,90', v2: '54,90' })
+    expect(variantPriceValue(r, edits, 'v2')).toBe('54,90')
+    expect(countEdits(edits, {}).total).toBe(2)
+    edits = setVariantPrices(edits, r, { v1: '49,90', v2: '' })
+    expect(edits).toEqual({})
+  })
+
+  it('envia só as variações alteradas, em centavos; inválido vira erro da linha', () => {
+    const ok = toGridItems(setVariantPrices({}, r, { v2: '59,90' }))
+    expect(ok.items).toEqual([
+      { id: 'a', version: 3, attributes: [], variationPrices: [{ variantId: 'v2', price: 5990 }] },
+    ])
+    const bad = toGridItems(setVariantPrices({}, r, { v2: 'abc' }))
+    expect(bad.items).toEqual([])
+    expect(bad.errors.a).toMatch(/variação inválido/)
   })
 })

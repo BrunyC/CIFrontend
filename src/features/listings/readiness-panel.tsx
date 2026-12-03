@@ -1,4 +1,5 @@
 import { CircleCheck, CircleX, TriangleAlert } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { Readiness, ReadinessIssue } from './listings-api'
@@ -11,10 +12,12 @@ interface Props {
   onFix?: (code: string) => (() => void) | undefined
   /** Para pendências corrigidas só no cadastro do produto (ex.: código de barras). */
   productLink?: string
+  /** Ação própria de uma pendência (ex.: botão "Reativar produto"); substitui o "Corrigir". */
+  action?: (code: string) => ReactNode
 }
 
 /** Checklist do que falta para o anúncio poder ser publicado. */
-export function ReadinessPanel({ readiness, stale, onFix, productLink }: Props) {
+export function ReadinessPanel({ readiness, stale, onFix, productLink, action }: Props) {
   return (
     <Card>
       <CardHeader>
@@ -43,7 +46,13 @@ export function ReadinessPanel({ readiness, stale, onFix, productLink }: Props) 
         {readiness.blockers.length > 0 && (
           <ul className="space-y-2">
             {readiness.blockers.map((issue) => (
-              <Issue key={issue.code} issue={issue} onFix={onFix} productLink={productLink}>
+              <Issue
+                key={issue.code}
+                issue={issue}
+                onFix={onFix}
+                productLink={productLink}
+                action={action?.(issue.code)}
+              >
                 <CircleX className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
               </Issue>
             ))}
@@ -73,12 +82,14 @@ function Issue({
   issue,
   onFix,
   productLink,
+  action,
   children,
 }: {
   issue: ReadinessIssue
   onFix: Props['onFix']
   productLink?: string
-  children: React.ReactNode
+  action?: ReactNode
+  children: ReactNode
 }) {
   const fix = onFix?.(issue.code)
   return (
@@ -86,7 +97,9 @@ function Issue({
       {children}
       <span>
         {issue.message}{' '}
-        {fix ? (
+        {action ? (
+          <span className="mt-2 block">{action}</span>
+        ) : fix ? (
           <button
             type="button"
             onClick={fix}

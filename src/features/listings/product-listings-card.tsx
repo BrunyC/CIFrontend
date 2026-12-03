@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ApiError } from '@/lib/api'
-import { formatMoney } from '@/lib/money'
+import { listingPriceLabel } from './listing-draft'
 import { listingKeys, listingsApi } from './listings-api'
 import { ReadinessBadge } from './readiness-badge'
 
@@ -110,7 +110,7 @@ export function ProductListingsCard({
                       {l.categoryName && ` · ${l.categoryName}`}
                     </span>
                   </span>
-                  <span className="text-sm whitespace-nowrap">{formatMoney(l.price)}</span>
+                  <span className="text-sm whitespace-nowrap">{listingPriceLabel(l)}</span>
                   <ReadinessBadge
                     ready={l.readiness?.ready ?? l.ready}
                     count={l.readiness?.blockers.length ?? l.blockerCount}
