@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { BrowserRouter, Route, Routes } from 'react-router'
+import { createBrowserRouter, createRoutesFromElements, Route } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
 import { AppLayout } from '@/components/layout/app-layout'
 import { Toaster } from '@/components/ui/sonner'
 import { AuthLayout } from '@/features/auth/auth-layout'
@@ -30,37 +31,42 @@ const queryClient = new QueryClient({
   },
 })
 
+// Roteador "de dados": necessário para o aviso de alterações não salvas (useBlocker).
+const router = createBrowserRouter(
+  createRoutesFromElements(
+    <>
+      <Route element={<GuestOnly />}>
+        <Route element={<AuthLayout />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/cadastro" element={<RegisterPage />} />
+        </Route>
+      </Route>
+
+      <Route element={<RequireAuth />}>
+        <Route element={<AppLayout />}>
+          <Route index element={<DashboardPage />} />
+          <Route path="/produtos" element={<ProductsPage />} />
+          <Route path="/produtos/novo" element={<ProductFormPage />} />
+          <Route path="/produtos/importar" element={<ImportProductsPage />} />
+          <Route path="/produtos/:id" element={<ProductFormPage />} />
+          <Route path="/anuncios" element={<ListingsPage />} />
+          <Route path="/anuncios/grade" element={<AttributeGridPage />} />
+          <Route path="/anuncios/lote/:jobId" element={<BulkJobPage />} />
+          <Route path="/anuncios/:id" element={<ListingDraftPage />} />
+        </Route>
+      </Route>
+
+      <Route path="*" element={<NotFoundPage />} />
+    </>,
+  ),
+)
+
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <AuthProvider>
-          <Routes>
-            <Route element={<GuestOnly />}>
-              <Route element={<AuthLayout />}>
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="/cadastro" element={<RegisterPage />} />
-              </Route>
-            </Route>
-
-            <Route element={<RequireAuth />}>
-              <Route element={<AppLayout />}>
-                <Route index element={<DashboardPage />} />
-                <Route path="/produtos" element={<ProductsPage />} />
-                <Route path="/produtos/novo" element={<ProductFormPage />} />
-                <Route path="/produtos/importar" element={<ImportProductsPage />} />
-                <Route path="/produtos/:id" element={<ProductFormPage />} />
-                <Route path="/anuncios" element={<ListingsPage />} />
-                <Route path="/anuncios/grade" element={<AttributeGridPage />} />
-                <Route path="/anuncios/lote/:jobId" element={<BulkJobPage />} />
-                <Route path="/anuncios/:id" element={<ListingDraftPage />} />
-              </Route>
-            </Route>
-
-            <Route path="*" element={<NotFoundPage />} />
-          </Routes>
-        </AuthProvider>
-      </BrowserRouter>
+      <AuthProvider>
+        <RouterProvider router={router} />
+      </AuthProvider>
       <Toaster richColors position="top-right" />
     </QueryClientProvider>
   )
