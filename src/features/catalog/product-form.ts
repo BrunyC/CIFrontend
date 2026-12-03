@@ -124,7 +124,11 @@ const componentSchema = z.object({
 export function productFormSchema(kind: ProductKind) {
   return z
     .object({
-      name: z.string().trim().min(2, 'Informe o nome do produto').max(150, 'Máximo de 150 caracteres'),
+      name: z
+        .string()
+        .trim()
+        .min(2, 'Informe o nome do produto')
+        .max(150, 'Máximo de 150 caracteres'),
       brand: z.string().trim().max(80, 'Máximo de 80 caracteres'),
       description: z.string().max(MAX_DESCRIPTION, 'Máximo de 20.000 caracteres'),
       model: z.string().trim().max(MAX_MODEL, `Máximo de ${MAX_MODEL} caracteres`),
@@ -262,7 +266,11 @@ function validateAttributes(attributes: AttributeDraft[], ctx: z.RefinementCtx):
         message: 'Informe um nome de até 30 caracteres',
       })
     } else if (names.has(name.toLowerCase())) {
-      ctx.addIssue({ code: 'custom', path: ['attributes', i, 'name'], message: 'Atributo repetido' })
+      ctx.addIssue({
+        code: 'custom',
+        path: ['attributes', i, 'name'],
+        message: 'Atributo repetido',
+      })
     }
     names.add(name.toLowerCase())
 
@@ -314,16 +322,10 @@ export function slugify(text: string): string {
 /** SKU sugerido: nome do produto + valores da variação. */
 export function suggestSku(productName: string, values: string[]): string {
   const base = slugify(productName).slice(0, 24).replace(/-+$/, '')
-  return [base, ...values.map(slugify)]
-    .filter(Boolean)
-    .join('-')
-    .slice(0, 60)
-    .replace(/-+$/, '')
+  return [base, ...values.map(slugify)].filter(Boolean).join('-').slice(0, 60).replace(/-+$/, '')
 }
 
-export type GenerateResult =
-  | { ok: true; variants: VariantDraft[] }
-  | { ok: false; message: string }
+export type GenerateResult = { ok: true; variants: VariantDraft[] } | { ok: false; message: string }
 
 /**
  * Gera uma variação para cada combinação dos valores dos atributos.
@@ -475,22 +477,20 @@ export function toProductInput(values: ProductFormValues, kind: ProductKind): Pr
     package: toPackage(values),
     variationAttributes: values.hasVariations ? values.attributes.map((a) => a.name.trim()) : [],
     images: values.images.map(({ key, width, height }) => ({ key, width, height })),
-    variants: rows.map(
-      (v): VariantInput => ({
-        ...(v.id && { id: v.id }),
-        sku: v.sku.trim().toUpperCase(),
-        attributes: values.hasVariations ? v.attributes : [],
-        barcode: v.barcode.trim() || null,
-        costPrice: parseMoneyInput(v.costPrice) ?? null,
-        price: parseMoneyInput(v.price) ?? null,
-        components:
-          kind === 'kit'
-            ? values.components.map((c) => ({ variantId: c.variantId, quantity: c.quantity }))
-            : [],
-        // Produto simples usa a galeria inteira; só variações escolhem fotos.
-        imageKeys: values.hasVariations ? v.imageKeys : [],
-      }),
-    ),
+    variants: rows.map((v): VariantInput => ({
+      ...(v.id && { id: v.id }),
+      sku: v.sku.trim().toUpperCase(),
+      attributes: values.hasVariations ? v.attributes : [],
+      barcode: v.barcode.trim() || null,
+      costPrice: parseMoneyInput(v.costPrice) ?? null,
+      price: parseMoneyInput(v.price) ?? null,
+      components:
+        kind === 'kit'
+          ? values.components.map((c) => ({ variantId: c.variantId, quantity: c.quantity }))
+          : [],
+      // Produto simples usa a galeria inteira; só variações escolhem fotos.
+      imageKeys: values.hasVariations ? v.imageKeys : [],
+    })),
   }
 }
 

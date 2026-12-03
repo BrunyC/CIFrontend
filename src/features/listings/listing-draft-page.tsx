@@ -137,7 +137,10 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
     staleTime: 10 * 60_000,
   }).data
 
-  const savedListing = useMemo(() => JSON.stringify(toUpdateInput(toDraftState(listing), 0)), [listing])
+  const savedListing = useMemo(
+    () => JSON.stringify(toUpdateInput(toDraftState(listing), 0)),
+    [listing],
+  )
   const listingDirty = JSON.stringify(toUpdateInput(draft, 0)) !== savedListing
   const productDirty = productForm.formState.isDirty
   const dirty = listingDirty || productDirty
@@ -152,7 +155,8 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
   function goTo(code: string) {
     const section = sectionFor(code)
     if (section === 'secao-ficha') setShowOptional(true)
-    if (section) document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (section)
+      document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
   /** Salva primeiro o produto (se mudou) e depois o anúncio, para o checklist ver o produto novo. */
@@ -334,7 +338,11 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
                     htmlFor={`type-${type.value}`}
                     className="flex cursor-pointer items-start gap-3 rounded-lg border bg-card p-4 has-data-[state=checked]:border-primary has-data-[state=checked]:ring-1 has-data-[state=checked]:ring-primary"
                   >
-                    <RadioGroupItem value={type.value} id={`type-${type.value}`} className="mt-0.5" />
+                    <RadioGroupItem
+                      value={type.value}
+                      id={`type-${type.value}`}
+                      className="mt-0.5"
+                    />
                     <span className="space-y-1">
                       <span className="block font-medium">{type.label}</span>
                       <span className="block text-sm font-normal text-muted-foreground">
@@ -416,8 +424,8 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
               <CardHeader>
                 <CardTitle>Ficha técnica</CardTitle>
                 <CardDescription>
-                  Atributos da categoria "{category.name}". Os marcados com * são obrigatórios;
-                  os demais ajudam o anúncio a aparecer nos filtros de busca.
+                  Atributos da categoria "{category.name}". Os marcados com * são obrigatórios; os
+                  demais ajudam o anúncio a aparecer nos filtros de busca.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
@@ -500,9 +508,7 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
                 className="aspect-square size-auto w-full rounded-lg"
               />
               <p className="line-clamp-2 font-medium">{draft.title || 'Sem título'}</p>
-              <p className="text-2xl font-semibold">
-                {priceCents ? formatMoney(priceCents) : '—'}
-              </p>
+              <p className="text-2xl font-semibold">{priceCents ? formatMoney(priceCents) : '—'}</p>
               <div className="flex flex-wrap gap-2">
                 <Badge variant="secondary">
                   {LISTING_TYPES.find((t) => t.value === draft.listingType)?.label}
@@ -527,7 +533,12 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
             {(saving || uploading > 0) && <LoaderCircle className="animate-spin" />}
             {uploading > 0 ? 'Enviando fotos...' : 'Salvar'}
           </Button>
-          <Button type="button" variant="outline" disabled title="Disponível após a aprovação do app">
+          <Button
+            type="button"
+            variant="outline"
+            disabled
+            title="Disponível após a aprovação do app"
+          >
             <Rocket />
             Publicar
           </Button>

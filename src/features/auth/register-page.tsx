@@ -41,7 +41,12 @@ interface TextFieldConfig {
 }
 
 const TEXT_FIELDS: TextFieldConfig[] = [
-  { name: 'companyName', label: 'Nome da loja', autoComplete: 'organization', placeholder: 'Minha Loja' },
+  {
+    name: 'companyName',
+    label: 'Nome da loja',
+    autoComplete: 'organization',
+    placeholder: 'Minha Loja',
+  },
   { name: 'name', label: 'Seu nome', autoComplete: 'name', placeholder: 'Maria Silva' },
   {
     name: 'email',
@@ -139,7 +144,9 @@ export function RegisterPage() {
                   autoComplete="new-password"
                   aria-invalid={fieldState.invalid}
                 />
-                {!fieldState.invalid && <FieldDescription>Mínimo de 8 caracteres.</FieldDescription>}
+                {!fieldState.invalid && (
+                  <FieldDescription>Mínimo de 8 caracteres.</FieldDescription>
+                )}
                 <FieldError errors={[fieldState.error]} />
               </Field>
             )}

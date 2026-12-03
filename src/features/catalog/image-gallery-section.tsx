@@ -49,7 +49,10 @@ export function ImageGallerySection({ form, onUploadingChange }: Props) {
       file,
       id: crypto.randomUUID(),
     }))
-    setPending((p) => [...p, ...batch.map(({ id, file }) => ({ id, name: file.name, progress: 0 }))])
+    setPending((p) => [
+      ...p,
+      ...batch.map(({ id, file }) => ({ id, name: file.name, progress: 0 })),
+    ])
 
     // Um envio por vez: mantém a ordem escolhida e não sobrecarrega a conexão.
     for (const { id, file } of batch) {
@@ -109,11 +112,7 @@ export function ImageGallerySection({ form, onUploadingChange }: Props) {
                 index === 0 && 'ring-2 ring-primary ring-offset-2 ring-offset-background',
               )}
             >
-              <img
-                src={image.url}
-                alt={`Foto ${index + 1}`}
-                className="size-full object-cover"
-              />
+              <img src={image.url} alt={`Foto ${index + 1}`} className="size-full object-cover" />
               {index === 0 && (
                 <Badge className="absolute top-1.5 left-1.5 shadow-sm">
                   <Star />

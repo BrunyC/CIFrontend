@@ -1,4 +1,13 @@
-import { LayoutDashboard, Megaphone, Package, Plug, ShoppingCart, Tag, Wallet, type LucideIcon } from 'lucide-react'
+import {
+  LayoutDashboard,
+  Megaphone,
+  Package,
+  Plug,
+  ShoppingCart,
+  Tag,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react'
 
 export interface NavItem {
   label: string

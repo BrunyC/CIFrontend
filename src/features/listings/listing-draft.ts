@@ -69,7 +69,12 @@ export function splitAttributes(
 }
 
 /** "30 cm" -> { number: "30", unit: "cm" }. */
-export function splitNumberUnit(value: string | null, defaultUnit: string): { number: string; unit: string } {
+export function splitNumberUnit(
+  value: string | null,
+  defaultUnit: string,
+): { number: string; unit: string } {
   const match = /^(\S+)\s+(\S+)$/.exec(value?.trim() ?? '')
-  return match ? { number: match[1], unit: match[2] } : { number: value?.trim() ?? '', unit: defaultUnit }
+  return match
+    ? { number: match[1], unit: match[2] }
+    : { number: value?.trim() ?? '', unit: defaultUnit }
 }

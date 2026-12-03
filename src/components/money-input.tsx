@@ -1,5 +1,10 @@
 import type { ComponentProps } from 'react'
-import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/ui/input-group'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from '@/components/ui/input-group'
 
 /** Campo de valor em reais. O texto digitado é convertido com `parseMoneyInput`. */
 export function MoneyInput(props: Omit<ComponentProps<typeof InputGroupInput>, 'type'>) {

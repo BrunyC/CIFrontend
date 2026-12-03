@@ -87,7 +87,13 @@ export function ProductFormPage() {
   const product = query.data
   const kind: ProductKind = product?.kind ?? (params.get('tipo') === 'kit' ? 'kit' : 'standard')
   // A chave recria o formulário quando outra versão do produto é carregada.
-  return <ProductForm key={product ? `${product.id}:${product.version}` : kind} kind={kind} product={product} />
+  return (
+    <ProductForm
+      key={product ? `${product.id}:${product.version}` : kind}
+      kind={kind}
+      product={product}
+    />
+  )
 }
 
 function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDetail }) {
@@ -127,7 +133,12 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
       }
       if (announce) await createListing(saved.id)
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409 && product && /alterado/.test(err.message)) {
+      if (
+        err instanceof ApiError &&
+        err.status === 409 &&
+        product &&
+        /alterado/.test(err.message)
+      ) {
         setStaleVersion(true)
         return
       }
@@ -146,7 +157,9 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
       navigate(`/anuncios/${listing.id}`)
     } catch (err) {
       toast.error(
-        err instanceof ApiError ? err.message : 'Não foi possível criar o anúncio no Mercado Livre.',
+        err instanceof ApiError
+          ? err.message
+          : 'Não foi possível criar o anúncio no Mercado Livre.',
       )
     } finally {
       setAnnouncing(false)
@@ -170,7 +183,11 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
   const title = product ? product.name : isKit ? 'Novo kit' : 'Novo produto'
 
   return (
-    <form onSubmit={form.handleSubmit((values) => onSubmit(values))} noValidate className="space-y-6 pb-24">
+    <form
+      onSubmit={form.handleSubmit((values) => onSubmit(values))}
+      noValidate
+      className="space-y-6 pb-24"
+    >
       <PageHeader
         eyebrow={backLink}
         title={
@@ -195,7 +212,9 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
           <RefreshCw />
           <AlertTitle>Este produto foi alterado em outro lugar</AlertTitle>
           <AlertDescription className="space-y-3">
-            <p>Recarregue para ver a versão mais nova. Suas alterações nesta tela serão perdidas.</p>
+            <p>
+              Recarregue para ver a versão mais nova. Suas alterações nesta tela serão perdidas.
+            </p>
             <Button type="button" size="sm" variant="outline" onClick={reload}>
               Recarregar produto
             </Button>
@@ -239,7 +258,12 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel htmlFor="brand">Marca</FieldLabel>
-                  <Input {...field} id="brand" placeholder="Opcional" aria-invalid={fieldState.invalid} />
+                  <Input
+                    {...field}
+                    id="brand"
+                    placeholder="Opcional"
+                    aria-invalid={fieldState.invalid}
+                  />
                   <FieldError errors={[fieldState.error]} />
                 </Field>
               )}
@@ -380,8 +404,8 @@ function ArchiveButton({
         <AlertDialogHeader>
           <AlertDialogTitle>Arquivar "{product.name}"?</AlertDialogTitle>
           <AlertDialogDescription>
-            O produto sai da lista de ativos e deixa de ser sincronizado com os canais. O histórico é
-            mantido e você pode reativá-lo quando quiser.
+            O produto sai da lista de ativos e deixa de ser sincronizado com os canais. O histórico
+            é mantido e você pode reativá-lo quando quiser.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

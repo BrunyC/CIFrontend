@@ -19,7 +19,9 @@ describe('product-form', () => {
   })
 
   it('suggestSku remove acentos e símbolos', () => {
-    expect(suggestSku('Camiseta Básica!', ['Azul Claro', 'GG'])).toBe('CAMISETA-BASICA-AZUL-CLARO-GG')
+    expect(suggestSku('Camiseta Básica!', ['Azul Claro', 'GG'])).toBe(
+      'CAMISETA-BASICA-AZUL-CLARO-GG',
+    )
   })
 
   describe('generateVariants', () => {
@@ -60,9 +62,19 @@ describe('product-form', () => {
       const result = generateVariants('Camiseta', attrs, existing)
       if (!result.ok) throw new Error(result.message)
       const kept = result.variants.find((v) => v.key === 'azul|p')
-      expect(kept).toMatchObject({ id: 'v1', sku: 'MEU-SKU', barcode: '7891234567895', imageKeys: ['k1'] })
+      expect(kept).toMatchObject({
+        id: 'v1',
+        sku: 'MEU-SKU',
+        barcode: '7891234567895',
+        imageKeys: ['k1'],
+      })
       const created = result.variants.find((v) => v.key === 'preto|m')
-      expect(created).toMatchObject({ sku: 'CAMISETA-PRETO-M', price: '49,90', costPrice: '15,00', imageKeys: [] })
+      expect(created).toMatchObject({
+        sku: 'CAMISETA-PRETO-M',
+        price: '49,90',
+        costPrice: '15,00',
+        imageKeys: [],
+      })
       expect(created?.id).toBeUndefined()
     })
 
@@ -89,7 +101,15 @@ describe('product-form', () => {
       ...emptyFormValues(),
       name: 'Caneca',
       variants: [
-        { key: '', attributes: [], sku: 'CAN-1', barcode: '', costPrice: '10', price: '', imageKeys: [] },
+        {
+          key: '',
+          attributes: [],
+          sku: 'CAN-1',
+          barcode: '',
+          costPrice: '10',
+          price: '',
+          imageKeys: [],
+        },
       ],
     })
 
@@ -209,9 +229,39 @@ describe('product-form', () => {
       createdAt: '',
       updatedAt: '',
       variants: [
-        { id: 'a', sku: 'A', status: 'active', attributes: [{ name: 'Cor', value: 'Azul' }], barcode: null, costPrice: 1500, price: null, components: [], imageKeys: [] },
-        { id: 'b', sku: 'B', status: 'archived', attributes: [{ name: 'Cor', value: 'Verde' }], barcode: null, costPrice: null, price: null, components: [], imageKeys: [] },
-        { id: 'c', sku: 'C', status: 'active', attributes: [{ name: 'Cor', value: 'Preto' }], barcode: null, costPrice: null, price: 4990, components: [], imageKeys: [] },
+        {
+          id: 'a',
+          sku: 'A',
+          status: 'active',
+          attributes: [{ name: 'Cor', value: 'Azul' }],
+          barcode: null,
+          costPrice: 1500,
+          price: null,
+          components: [],
+          imageKeys: [],
+        },
+        {
+          id: 'b',
+          sku: 'B',
+          status: 'archived',
+          attributes: [{ name: 'Cor', value: 'Verde' }],
+          barcode: null,
+          costPrice: null,
+          price: null,
+          components: [],
+          imageKeys: [],
+        },
+        {
+          id: 'c',
+          sku: 'C',
+          status: 'active',
+          attributes: [{ name: 'Cor', value: 'Preto' }],
+          barcode: null,
+          costPrice: null,
+          price: 4990,
+          components: [],
+          imageKeys: [],
+        },
       ],
     }
     const values = toFormValues(product)
@@ -276,7 +326,10 @@ describe('dados mestres', () => {
   })
 
   it('sem garantia ignora o prazo digitado', () => {
-    const input = toProductInput({ ...base(), warrantyType: 'none', warrantyDuration: '30' }, 'standard')
+    const input = toProductInput(
+      { ...base(), warrantyType: 'none', warrantyDuration: '30' },
+      'standard',
+    )
     expect(input.warranty).toEqual({ type: 'none', duration: null, unit: null })
   })
 
