@@ -16,13 +16,16 @@ interface Props {
   attribute: CategoryAttribute
   value: ListingAttributeValue | undefined
   onChange: (value: ListingAttributeValue) => void
+  /** Pendente para publicar: borda vermelha no campo. */
+  invalid?: boolean
 }
 
 /**
  * Campo de um atributo do Mercado Livre. O formato depende do tipo:
  * lista fechada (select), texto com sugestões, número ou número com unidade.
  */
-export function AttributeField({ attribute, value, onChange }: Props) {
+export function AttributeField({ attribute, value, onChange, invalid }: Props) {
+  const ariaInvalid = invalid || undefined
   const id = `attr-${attribute.id}`
   const set = (valueId: string | null, valueName: string | null) =>
     onChange({ id: attribute.id, valueId, valueName })
@@ -40,7 +43,7 @@ export function AttributeField({ attribute, value, onChange }: Props) {
       {closedList ? (
         <div className="flex gap-1">
           <Select value={value?.valueId ?? ''} onValueChange={(v) => set(v, null)}>
-            <SelectTrigger id={id} className="w-full">
+            <SelectTrigger id={id} className="w-full" aria-invalid={ariaInvalid}>
               <SelectValue placeholder="Selecione" />
             </SelectTrigger>
             <SelectContent className="max-h-72">
@@ -64,7 +67,13 @@ export function AttributeField({ attribute, value, onChange }: Props) {
           )}
         </div>
       ) : attribute.valueType === 'number_unit' ? (
-        <NumberUnitInput id={id} attribute={attribute} value={value} onChange={set} />
+        <NumberUnitInput
+          id={id}
+          attribute={attribute}
+          value={value}
+          onChange={set}
+          invalid={ariaInvalid}
+        />
       ) : (
         <>
           <Input
@@ -73,6 +82,7 @@ export function AttributeField({ attribute, value, onChange }: Props) {
             onChange={(e) => set(null, e.target.value)}
             inputMode={attribute.valueType === 'number' ? 'decimal' : undefined}
             maxLength={attribute.maxLength ?? undefined}
+            aria-invalid={ariaInvalid}
             list={attribute.values.length > 0 ? `${id}-options` : undefined}
             placeholder={attribute.values.length > 0 ? 'Digite ou escolha uma sugestão' : undefined}
           />
@@ -96,11 +106,13 @@ function NumberUnitInput({
   attribute,
   value,
   onChange,
+  invalid,
 }: {
   id: string
   attribute: CategoryAttribute
   value: ListingAttributeValue | undefined
   onChange: (valueId: string | null, valueName: string | null) => void
+  invalid?: boolean
 }) {
   const defaultUnit = attribute.defaultUnit ?? attribute.allowedUnits[0] ?? ''
   const { number, unit } = splitNumberUnit(value?.valueName ?? null, defaultUnit)
@@ -114,6 +126,7 @@ function NumberUnitInput({
         onChange={(e) => update(e.target.value, unit)}
         inputMode="decimal"
         className="flex-1"
+        aria-invalid={invalid}
       />
       {attribute.allowedUnits.length > 0 && (
         <Select value={unit} onValueChange={(u) => update(number, u)}>

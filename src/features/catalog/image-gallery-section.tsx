@@ -15,6 +15,8 @@ interface Props {
   form: UseFormReturn<ProductFormValues>
   /** Avisa quantos envios estão em andamento (o formulário não salva enquanto houver). */
   onUploadingChange: (count: number) => void
+  /** O anúncio exige foto: sem nenhuma, o espaço de envio fica com borda vermelha. */
+  missing?: boolean
 }
 
 interface PendingUpload {
@@ -24,13 +26,14 @@ interface PendingUpload {
 }
 
 /** Seção "Fotos": galeria do produto. A primeira foto é a principal. */
-export function ImageGallerySection({ form, onUploadingChange }: Props) {
+export function ImageGallerySection({ form, onUploadingChange, missing }: Props) {
   const images = useFieldArray({ control: form.control, name: 'images', keyName: 'fieldId' })
   const [pending, setPending] = useState<PendingUpload[]>([])
   const inputId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
   const free = MAX_IMAGES - images.fields.length - pending.length
+  const highlight = missing && images.fields.length === 0 && pending.length === 0
 
   useEffect(() => {
     onUploadingChange(pending.length)
@@ -198,6 +201,7 @@ export function ImageGallerySection({ form, onUploadingChange }: Props) {
                 }}
                 className={cn(
                   'flex aspect-square cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-2 text-center text-sm text-muted-foreground transition-colors hover:border-info/60 hover:text-foreground',
+                  highlight && 'border-destructive/60 bg-destructive/5',
                   dragging && 'border-primary bg-primary/5',
                 )}
               >

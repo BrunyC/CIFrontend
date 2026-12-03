@@ -8,6 +8,7 @@ import { LoginPage } from '@/features/auth/login-page'
 import { RegisterPage } from '@/features/auth/register-page'
 import { GuestOnly, RequireAuth } from '@/features/auth/route-guards'
 import { ImportProductsPage } from '@/features/catalog/import-products-page'
+import { AttributeGridPage } from '@/features/listings/attribute-grid-page'
 import { BulkJobPage } from '@/features/listings/bulk-job-page'
 import { ListingDraftPage } from '@/features/listings/listing-draft-page'
 import { ListingsPage } from '@/features/listings/listings-page'
@@ -50,6 +51,7 @@ export default function App() {
                 <Route path="/produtos/importar" element={<ImportProductsPage />} />
                 <Route path="/produtos/:id" element={<ProductFormPage />} />
                 <Route path="/anuncios" element={<ListingsPage />} />
+                <Route path="/anuncios/grade" element={<AttributeGridPage />} />
                 <Route path="/anuncios/lote/:jobId" element={<BulkJobPage />} />
                 <Route path="/anuncios/:id" element={<ListingDraftPage />} />
               </Route>

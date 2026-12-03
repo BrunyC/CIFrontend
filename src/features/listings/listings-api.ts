@@ -83,6 +83,9 @@ export interface ListingRow extends ListingSummary {
   /** Última situação conhecida. */
   ready: boolean
   blockerCount: number
+  attributes: ListingAttributeValue[]
+  variationMapping: VariationMapping[]
+  version: number
 }
 
 export type ListingSituation = 'ready' | 'pending'
@@ -142,6 +145,32 @@ export interface BulkUpdateResult {
   failed: Array<{ id: string; title: string | null; message: string }>
 }
 
+/** Alterações de um rascunho na grade (só o que mudou). */
+export interface GridItemInput {
+  id: string
+  version: number
+  /** Só os alterados; sem valor apaga o atributo. */
+  attributes: ListingAttributeValue[]
+  title?: string
+  /** Centavos. */
+  price?: number
+}
+
+export interface BulkEditResult {
+  updated: Array<{
+    id: string
+    version: number
+    title: string
+    price: number | null
+    attributes: ListingAttributeValue[]
+    readiness: Readiness
+  }>
+  failed: Array<{ id: string; title: string | null; message: string }>
+}
+
+/** Máximo de rascunhos salvos de uma vez pela grade. */
+export const MAX_GRID_ITEMS = 100
+
 /** Maior lote aceito pelo servidor. */
 export const MAX_BULK = 500
 
@@ -172,6 +201,7 @@ export const listingKeys = {
   list: (query: ListingsQuery) => ['meli-listings', 'list', query] as const,
   byProduct: (productId: string) => ['meli-listings', 'product', productId] as const,
   detail: (id: string) => ['meli-listing', id] as const,
+  category: (id: string) => ['meli-category', id] as const,
   bulkJob: (id: string) => ['meli-listing-bulk', id] as const,
 }
 
@@ -201,6 +231,12 @@ export const listingsApi = {
 
   bulkUpdate: (input: BulkUpdateInput) =>
     api<BulkUpdateResult>('/mercadolivre/listings/bulk-update', { method: 'POST', body: input }),
+
+  bulkEdit: (items: GridItemInput[]) =>
+    api<BulkEditResult>('/mercadolivre/listings/bulk-edit', {
+      method: 'POST',
+      body: { items },
+    }),
 
   get: (id: string, signal?: AbortSignal) =>
     api<ListingView>(`/mercadolivre/listings/${enc(id)}`, { signal }),

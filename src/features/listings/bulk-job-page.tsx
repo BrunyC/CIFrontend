@@ -152,7 +152,7 @@ function ProgressCard({ job }: { job: BulkJob }) {
                   <Link to={`/anuncios?lote=${job.id}`}>Ver todos do lote</Link>
                 </Button>
                 <Button asChild>
-                  <Link to={`/anuncios?lote=${job.id}&situacao=pendentes`}>
+                  <Link to={`/anuncios/grade?lote=${job.id}&situacao=pendentes`}>
                     Completar os rascunhos com pendências
                     <ArrowRight />
                   </Link>

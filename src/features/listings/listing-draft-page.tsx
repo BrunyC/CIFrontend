@@ -50,6 +50,7 @@ import {
 } from '@/features/catalog/product-form'
 import { catalogKeys, useProduct } from '@/features/catalog/use-catalog'
 import { AttributeField } from './attribute-field'
+import { isEmpty as isEmptyValue } from './attribute-grid'
 import { CategoryPicker } from './category-picker'
 import { splitAttributes, toDraftState, toUpdateInput, type DraftState } from './listing-draft'
 import { LISTING_TYPES, listingKeys, listingsApi, type ListingView } from './listings-api'
@@ -150,7 +151,17 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
   const { required, optional } = splitAttributes(category?.attributes ?? [], draft.variationMapping)
   const priceCents = parseMoneyInput(draft.price)
   const gallery = useWatch({ control: productForm.control, name: 'images' })
+  const condition = useWatch({ control: productForm.control, name: 'condition' })
   const cover = gallery[0]?.url
+
+  // Campos com pendência no checklist salvo ganham borda vermelha até serem
+  // preenchidos na tela (antes mesmo de salvar).
+  const blocked = new Set(listing.readiness.blockers.map((b) => b.code))
+  const titleInvalid =
+    draft.title.length > maxTitle || (blocked.has('title') && !draft.title.trim())
+  const priceInvalid = priceCents === undefined || (blocked.has('price') && !priceCents)
+  const attributeInvalid = (id: string) =>
+    blocked.has(`attribute:${id}`) && isEmptyValue(draft.attributes[id])
 
   function goTo(code: string) {
     const section = sectionFor(code)
@@ -269,7 +280,7 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
                   id="title"
                   value={draft.title}
                   onChange={(e) => update({ title: e.target.value })}
-                  aria-invalid={draft.title.length > maxTitle}
+                  aria-invalid={titleInvalid}
                 />
                 <FieldDescription
                   className={draft.title.length > maxTitle ? 'text-destructive' : undefined}
@@ -283,6 +294,7 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
                 <CategoryPicker
                   path={categoryPath}
                   title={draft.title}
+                  invalid={blocked.has('category') && !draft.categoryId}
                   onSelect={(categoryId, path) => {
                     setCategoryPath(path)
                     update({ categoryId, variationMapping: {} })
@@ -293,7 +305,11 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
           </Card>
 
           <div id="secao-fotos" className="scroll-mt-24">
-            <ImageGallerySection form={productForm} onUploadingChange={setUploading} />
+            <ImageGallerySection
+              form={productForm}
+              onUploadingChange={setUploading}
+              missing={blocked.has('photos')}
+            />
           </div>
 
           <Card id="secao-descricao" className="scroll-mt-24">
@@ -359,7 +375,7 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
                     id="price"
                     value={draft.price}
                     onChange={(e) => update({ price: e.target.value })}
-                    aria-invalid={priceCents === undefined}
+                    aria-invalid={priceInvalid}
                   />
                   <FieldDescription>
                     Pode ser diferente do preço de referência do produto.
@@ -399,7 +415,14 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
                         }
                         disabled={!category}
                       >
-                        <SelectTrigger id={`map-${name}`} className="w-full">
+                        <SelectTrigger
+                          id={`map-${name}`}
+                          className="w-full"
+                          aria-invalid={
+                            (blocked.has('variation_mapping') && !draft.variationMapping[name]) ||
+                            undefined
+                          }
+                        >
                           <SelectValue
                             placeholder={category ? 'Selecione' : 'Escolha a categoria primeiro'}
                           />
@@ -444,6 +467,7 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
                       key={attr.id}
                       attribute={attr}
                       value={draft.attributes[attr.id]}
+                      invalid={attributeInvalid(attr.id)}
                       onChange={(value) =>
                         update({ attributes: { ...draft.attributes, [attr.id]: value } })
                       }
@@ -483,10 +507,13 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
           )}
 
           <div id="secao-detalhes" className="scroll-mt-24">
-            <ListingDetailsSection form={productForm} />
+            <ListingDetailsSection
+              form={productForm}
+              conditionInvalid={blocked.has('condition') && condition === product.condition}
+            />
           </div>
           <div id="secao-embalagem" className="scroll-mt-24">
-            <PackageSection form={productForm} />
+            <PackageSection form={productForm} missing={blocked.has('package')} />
           </div>
         </div>
 
