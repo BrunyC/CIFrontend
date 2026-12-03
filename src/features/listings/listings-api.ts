@@ -104,7 +104,21 @@ export interface ListingRow extends ListingSummary {
   variationMapping: VariationMapping[]
   /** Vazio se o produto não tem variações. */
   variants: VariantPrice[]
+  /** O que mudou no produto desde a última cópia para o rascunho. */
+  productChanges: ProductChange[]
   version: number
+}
+
+/** Alteração do produto ainda não levada ao rascunho ("Atualizar rascunho"). */
+export interface ProductChange {
+  field: 'name' | 'brand' | 'model' | 'price' | 'variants' | 'variation_attributes'
+  /** Ex.: "Preço de 110V: R$ 159,90 → R$ 179,90". */
+  message: string
+}
+
+export interface SyncFromProductResult {
+  updated: number
+  unchanged: number
 }
 
 export type ListingSituation = 'ready' | 'pending'
@@ -201,6 +215,7 @@ export interface ListingView extends ListingSummary {
   attributes: ListingAttributeValue[]
   variationMapping: VariationMapping[]
   variants: VariantPrice[]
+  productChanges: ProductChange[]
   version: number
   category: CategoryView | null
   readiness: Readiness
@@ -272,6 +287,13 @@ export const listingsApi = {
 
   update: (id: string, input: UpdateListingInput) =>
     api<ListingView>(`/mercadolivre/listings/${enc(id)}`, { method: 'PUT', body: input }),
+
+  /** "Atualizar rascunho": leva aos rascunhos do produto o que mudou nele. */
+  syncFromProduct: (productId: string) =>
+    api<SyncFromProductResult>('/mercadolivre/listings/sync-from-product', {
+      method: 'POST',
+      body: { productId },
+    }),
 
   remove: (id: string) => api<void>(`/mercadolivre/listings/${enc(id)}`, { method: 'DELETE' }),
 

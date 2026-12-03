@@ -114,6 +114,8 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
     queryClient.setQueryData(catalogKeys.detail(saved.id), saved)
     void queryClient.invalidateQueries({ queryKey: catalogKeys.lists() })
     void queryClient.invalidateQueries({ queryKey: [...catalogKeys.all, 'variant-options'] })
+    // Os rascunhos mostram o que mudou no produto ("Atualizar rascunho").
+    void queryClient.invalidateQueries({ queryKey: listingKeys.byProduct(saved.id) })
   }
 
   async function onSubmit(values: ProductFormValues, announce = false) {
@@ -311,7 +313,11 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
       <PackageSection form={form} />
 
       {product && (
-        <ProductListingsCard productId={product.id} archived={product.status === 'archived'} />
+        <ProductListingsCard
+          productId={product.id}
+          archived={product.status === 'archived'}
+          dirty={form.formState.isDirty}
+        />
       )}
 
       <div className="fixed inset-x-0 bottom-0 z-10 border-t bg-background/95 backdrop-blur lg:left-64">
