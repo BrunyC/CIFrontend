@@ -8,6 +8,7 @@ import { LoginPage } from '@/features/auth/login-page'
 import { RegisterPage } from '@/features/auth/register-page'
 import { GuestOnly, RequireAuth } from '@/features/auth/route-guards'
 import { ImportProductsPage } from '@/features/catalog/import-products-page'
+import { ListingDraftPage } from '@/features/listings/listing-draft-page'
 import { ProductFormPage } from '@/features/catalog/product-form-page'
 import { ProductsPage } from '@/features/catalog/products-page'
 import { ApiError } from '@/lib/api'
@@ -46,6 +47,7 @@ export default function App() {
                 <Route path="/produtos/novo" element={<ProductFormPage />} />
                 <Route path="/produtos/importar" element={<ImportProductsPage />} />
                 <Route path="/produtos/:id" element={<ProductFormPage />} />
+                <Route path="/anuncios/:id" element={<ListingDraftPage />} />
               </Route>
             </Route>
 

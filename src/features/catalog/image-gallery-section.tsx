@@ -198,7 +198,7 @@ export function ImageGallerySection({ form, onUploadingChange }: Props) {
                   void addFiles([...e.dataTransfer.files])
                 }}
                 className={cn(
-                  'flex aspect-square cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-2 text-center text-sm text-muted-foreground transition-colors hover:border-primary/60 hover:text-foreground',
+                  'flex aspect-square cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-2 text-center text-sm text-muted-foreground transition-colors hover:border-info/60 hover:text-foreground',
                   dragging && 'border-primary bg-primary/5',
                 )}
               >

@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   Archive,
+  Megaphone,
   ArchiveRestore,
   ArrowLeft,
   CircleAlert,
@@ -37,6 +38,8 @@ import { catalogApi, type ProductDetail, type ProductKind } from './catalog-api'
 import { ImageGallerySection } from './image-gallery-section'
 import { KitComponentsSection } from './kit-components-section'
 import { ListingDetailsSection, PackageSection } from './master-data-sections'
+import { ProductListingsCard } from '@/features/listings/product-listings-card'
+import { listingKeys, listingsApi } from '@/features/listings/listings-api'
 import {
   emptyFormValues,
   productFormSchema,
@@ -97,6 +100,7 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
   })
   const [staleVersion, setStaleVersion] = useState(false)
   const [uploading, setUploading] = useState(0)
+  const [announcing, setAnnouncing] = useState(false)
   const rootError = form.formState.errors.root?.message
   const isKit = kind === 'kit'
 
@@ -106,18 +110,22 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
     void queryClient.invalidateQueries({ queryKey: [...catalogKeys.all, 'variant-options'] })
   }
 
-  async function onSubmit(values: ProductFormValues) {
+  async function onSubmit(values: ProductFormValues, announce = false) {
     const input = toProductInput(values, kind)
     try {
+      let saved: ProductDetail
       if (product) {
-        cache(await catalogApi.update(product.id, { ...input, version: product.version }))
+        saved = await catalogApi.update(product.id, { ...input, version: product.version })
+        cache(saved)
         toast.success('Alterações salvas')
       } else {
-        const created = await catalogApi.create({ ...input, kind })
-        cache(created)
+        saved = await catalogApi.create({ ...input, kind })
+        cache(saved)
         toast.success(isKit ? 'Kit cadastrado' : 'Produto cadastrado')
-        navigate(`/produtos/${created.id}`, { replace: true })
+        // Abre o produto salvo; ao anunciar, o "voltar" do rascunho leva a ele.
+        navigate(`/produtos/${saved.id}`, { replace: true })
       }
+      if (announce) await createListing(saved.id)
     } catch (err) {
       if (err instanceof ApiError && err.status === 409 && product && /alterado/.test(err.message)) {
         setStaleVersion(true)
@@ -129,6 +137,31 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
     }
   }
 
+  async function createListing(productId: string) {
+    setAnnouncing(true)
+    try {
+      const listing = await listingsApi.create(productId)
+      queryClient.setQueryData(listingKeys.detail(listing.id), listing)
+      void queryClient.invalidateQueries({ queryKey: listingKeys.byProduct(productId) })
+      navigate(`/anuncios/${listing.id}`)
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.message : 'Não foi possível criar o anúncio no Mercado Livre.',
+      )
+    } finally {
+      setAnnouncing(false)
+    }
+  }
+
+  /** "Anunciar": salva antes se houver alterações (ou se o produto é novo). */
+  function announce() {
+    if (!product || form.formState.isDirty) {
+      void form.handleSubmit((values) => onSubmit(values, true))()
+    } else {
+      void createListing(product.id)
+    }
+  }
+
   async function reload() {
     if (!product) return
     await queryClient.invalidateQueries({ queryKey: catalogKeys.detail(product.id) })
@@ -137,7 +170,7 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
   const title = product ? product.name : isKit ? 'Novo kit' : 'Novo produto'
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-6 pb-24">
+    <form onSubmit={form.handleSubmit((values) => onSubmit(values))} noValidate className="space-y-6 pb-24">
       <PageHeader
         eyebrow={backLink}
         title={
@@ -253,10 +286,38 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
       <ListingDetailsSection form={form} />
       <PackageSection form={form} />
 
+      {product && (
+        <ProductListingsCard productId={product.id} archived={product.status === 'archived'} />
+      )}
+
       <div className="fixed inset-x-0 bottom-0 z-10 border-t bg-background/95 backdrop-blur lg:left-64">
-        <div className="mx-auto flex max-w-6xl justify-end gap-2 px-4 py-3 sm:px-6 lg:px-8">
-          <Button type="button" variant="outline" onClick={() => navigate('/produtos')}>
+        <div className="mx-auto flex max-w-6xl flex-wrap justify-end gap-2 px-4 py-3 sm:px-6 lg:px-8">
+          <Button type="button" variant="ghost" onClick={() => navigate('/produtos')}>
             {product ? 'Voltar' : 'Cancelar'}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={announce}
+            disabled={
+              announcing ||
+              form.formState.isSubmitting ||
+              staleVersion ||
+              uploading > 0 ||
+              product?.status === 'archived'
+            }
+            title={
+              product?.status === 'archived'
+                ? 'Reative o produto para anunciar'
+                : 'Cria o rascunho do anúncio a partir deste produto'
+            }
+          >
+            {announcing ? <LoaderCircle className="animate-spin" /> : <Megaphone />}
+            {!product
+              ? 'Cadastrar e anunciar no ML'
+              : form.formState.isDirty
+                ? 'Salvar e anunciar no ML'
+                : 'Anunciar no ML'}
           </Button>
           <Button
             type="submit"
