@@ -1,23 +1,33 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronRight, LoaderCircle, Megaphone, Plus } from 'lucide-react'
+import { ArrowRight, ChevronRight, LoaderCircle, Megaphone, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ApiError } from '@/lib/api'
 import { formatMoney } from '@/lib/money'
 import { listingKeys, listingsApi } from './listings-api'
+import { ReadinessBadge } from './readiness-badge'
 
-/** Card "Anúncios" no cadastro do produto: lista e cria anúncios do Mercado Livre. */
-export function ProductListingsCard({ productId, archived }: { productId: string; archived: boolean }) {
+/**
+ * Card "Anúncios" no cadastro do produto: lista e cria rascunhos de anúncio do
+ * Mercado Livre. Se o produto já tem rascunho, o botão principal leva a ele, para
+ * não criar duplicados sem querer; criar outro (ex.: Clássico e Premium) continua possível.
+ */
+export function ProductListingsCard({
+  productId,
+  archived,
+}: {
+  productId: string
+  archived: boolean
+}) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [creating, setCreating] = useState(false)
   const listings = useQuery({
     queryKey: listingKeys.byProduct(productId),
-    queryFn: ({ signal }) => listingsApi.list(productId, signal),
+    queryFn: ({ signal }) => listingsApi.list({ productId, pageSize: 100 }, signal),
   })
 
   async function create() {
@@ -28,11 +38,24 @@ export function ProductListingsCard({ productId, archived }: { productId: string
       void queryClient.invalidateQueries({ queryKey: listingKeys.byProduct(productId) })
       navigate(`/anuncios/${listing.id}`)
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Não foi possível criar o anúncio.')
+      toast.error(err instanceof ApiError ? err.message : 'Não foi possível criar o rascunho.')
     } finally {
       setCreating(false)
     }
   }
+
+  const drafts = listings.data?.items ?? []
+  const createButton = (primary: boolean) => (
+    <Button
+      type="button"
+      variant={primary ? 'default' : 'outline'}
+      onClick={create}
+      disabled={creating || archived || listings.isPending}
+    >
+      {creating ? <LoaderCircle className="animate-spin" /> : <Plus />}
+      {primary ? 'Criar rascunho no ML' : 'Criar outro rascunho'}
+    </Button>
+  )
 
   return (
     <Card>
@@ -44,24 +67,37 @@ export function ProductListingsCard({ productId, archived }: { productId: string
             Premium).
           </CardDescription>
         </div>
-        <Button type="button" onClick={create} disabled={creating || archived}>
-          {creating ? <LoaderCircle className="animate-spin" /> : <Plus />}
-          Anunciar no Mercado Livre
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {drafts.length === 0 ? (
+            createButton(true)
+          ) : (
+            <>
+              {createButton(false)}
+              {drafts.length === 1 && (
+                <Button asChild>
+                  <Link to={`/anuncios/${drafts[0].id}`}>
+                    Ver rascunho
+                    <ArrowRight />
+                  </Link>
+                </Button>
+              )}
+            </>
+          )}
+        </div>
       </CardHeader>
       <CardContent>
         {listings.isPending ? (
           <p className="text-sm text-muted-foreground">Carregando...</p>
         ) : listings.isError ? (
           <p className="text-sm text-destructive">Não foi possível carregar os anúncios.</p>
-        ) : listings.data.length === 0 ? (
+        ) : listings.data.items.length === 0 ? (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <Megaphone className="size-4" />
             Nenhum anúncio ainda.
           </p>
         ) : (
           <ul className="divide-y rounded-lg border">
-            {listings.data.map((l) => (
+            {listings.data.items.map((l) => (
               <li key={l.id}>
                 <Link
                   to={`/anuncios/${l.id}`}
@@ -75,7 +111,10 @@ export function ProductListingsCard({ productId, archived }: { productId: string
                     </span>
                   </span>
                   <span className="text-sm whitespace-nowrap">{formatMoney(l.price)}</span>
-                  <Badge variant="outline">Rascunho</Badge>
+                  <ReadinessBadge
+                    ready={l.readiness?.ready ?? l.ready}
+                    count={l.readiness?.blockers.length ?? l.blockerCount}
+                  />
                   <ChevronRight className="size-4 text-muted-foreground" />
                 </Link>
               </li>

@@ -63,18 +63,90 @@ export interface ListingSummary {
   productId: string
   status: 'draft'
   title: string
+  categoryId: string | null
   categoryName: string | null
   listingType: ListingType
   listingTypeName: string
   /** Centavos. */
   price: number | null
+  freeShipping: boolean
   updatedAt: string
 }
 
+/** Linha da lista de anúncios. */
+export interface ListingRow extends ListingSummary {
+  productName: string | null
+  imageUrl: string | null
+  sku: string | null
+  /** Situação verificada agora; null se o catálogo ou o ML não responderam. */
+  readiness: Readiness | null
+  /** Última situação conhecida. */
+  ready: boolean
+  blockerCount: number
+}
+
+export type ListingSituation = 'ready' | 'pending'
+
+export interface ListingsQuery {
+  productId?: string
+  search?: string
+  categoryId?: string
+  situation?: ListingSituation
+  bulkJobId?: string
+  page?: number
+  pageSize?: number
+}
+
+export interface ListingsPage {
+  items: ListingRow[]
+  total: number
+  page: number
+  pageSize: number
+  counts: { all: number; ready: number; pending: number }
+  categories: Array<{ id: string; name: string; count: number }>
+}
+
+export type BulkItemStatus = 'pending' | 'created' | 'skipped' | 'failed'
+
+export interface BulkJob {
+  id: string
+  finished: boolean
+  total: number
+  created: number
+  skipped: number
+  failed: number
+  pending: number
+  /** Rascunhos do lote prontos para publicar. */
+  ready: number
+  /** Rascunhos do lote com campos a completar. */
+  incomplete: number
+  items: Array<{
+    productId: string
+    status: BulkItemStatus
+    listingId: string | null
+    title: string | null
+    message: string | null
+  }>
+  createdAt: string
+}
+
+export interface BulkUpdateInput {
+  ids: string[]
+  listingType?: ListingType
+  freeShipping?: boolean
+  categoryId?: string
+}
+
+export interface BulkUpdateResult {
+  updated: number
+  failed: Array<{ id: string; title: string | null; message: string }>
+}
+
+/** Maior lote aceito pelo servidor. */
+export const MAX_BULK = 500
+
 export interface ListingView extends ListingSummary {
-  categoryId: string | null
   categoryPath: string[]
-  freeShipping: boolean
   attributes: ListingAttributeValue[]
   variationMapping: VariationMapping[]
   version: number
@@ -95,15 +167,40 @@ export interface UpdateListingInput {
 
 /** Chaves de cache do React Query. */
 export const listingKeys = {
+  /** Todas as listas (invalidar depois de criar/alterar em lote). */
+  lists: () => ['meli-listings'] as const,
+  list: (query: ListingsQuery) => ['meli-listings', 'list', query] as const,
+  byProduct: (productId: string) => ['meli-listings', 'product', productId] as const,
   detail: (id: string) => ['meli-listing', id] as const,
-  byProduct: (productId: string) => ['meli-listings', productId] as const,
+  bulkJob: (id: string) => ['meli-listing-bulk', id] as const,
 }
 
 const enc = encodeURIComponent
 
+function toQueryString(query: ListingsQuery): string {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== '') params.set(key, String(value))
+  }
+  const text = params.toString()
+  return text ? `?${text}` : ''
+}
+
 export const listingsApi = {
-  list: (productId: string, signal?: AbortSignal) =>
-    api<ListingSummary[]>(`/mercadolivre/listings?productId=${enc(productId)}`, { signal }),
+  list: (query: ListingsQuery, signal?: AbortSignal) =>
+    api<ListingsPage>(`/mercadolivre/listings${toQueryString(query)}`, { signal }),
+
+  bulkCreate: (productIds: string[]) =>
+    api<BulkJob>('/mercadolivre/listings/bulk-create', {
+      method: 'POST',
+      body: { productIds },
+    }),
+
+  bulkJob: (id: string, signal?: AbortSignal) =>
+    api<BulkJob>(`/mercadolivre/listings/bulk-create/${enc(id)}`, { signal }),
+
+  bulkUpdate: (input: BulkUpdateInput) =>
+    api<BulkUpdateResult>('/mercadolivre/listings/bulk-update', { method: 'POST', body: input }),
 
   get: (id: string, signal?: AbortSignal) =>
     api<ListingView>(`/mercadolivre/listings/${enc(id)}`, { signal }),

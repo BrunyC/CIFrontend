@@ -1,0 +1,558 @@
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Info,
+  LoaderCircle,
+  Megaphone,
+  Search,
+  TriangleAlert,
+} from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { toast } from 'sonner'
+import { PageHeader } from '@/components/page-header'
+import { ProductThumbnail } from '@/components/product-thumbnail'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useDebouncedValue } from '@/hooks/use-debounced-value'
+import { ApiError } from '@/lib/api'
+import { formatMoney } from '@/lib/money'
+import { CategoryPicker } from './category-picker'
+import {
+  LISTING_TYPES,
+  listingKeys,
+  listingsApi,
+  type BulkUpdateInput,
+  type ListingRow,
+  type ListingSituation,
+  type ListingsQuery,
+} from './listings-api'
+import { ReadinessBadge } from './readiness-badge'
+
+const PAGE_SIZE = 25
+const ALL_CATEGORIES = 'todas'
+
+const SITUATION_PARAM: Record<string, ListingSituation> = {
+  prontos: 'ready',
+  pendentes: 'pending',
+}
+
+/** Rascunhos de anúncio do Mercado Livre: revisão e alterações em lote. */
+export function ListingsPage() {
+  const [params, setParams] = useSearchParams()
+  const queryClient = useQueryClient()
+  const situationParam = params.get('situacao') ?? 'todos'
+  const categoryId = params.get('categoria') ?? undefined
+  const bulkJobId = params.get('lote') ?? undefined
+  const page = Math.max(1, Number(params.get('pagina')) || 1)
+  const [search, setSearch] = useState(params.get('busca') ?? '')
+  const debouncedSearch = useDebouncedValue(search.trim())
+  const [selected, setSelected] = useState<Map<string, ListingRow>>(new Map())
+  const [applying, setApplying] = useState(false)
+  const [categoryDialog, setCategoryDialog] = useState(false)
+
+  function updateParams(changes: Record<string, string | null>) {
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        for (const [key, value] of Object.entries(changes)) {
+          if (value) next.set(key, value)
+          else next.delete(key)
+        }
+        if (!('pagina' in changes)) next.delete('pagina')
+        return next
+      },
+      { replace: true },
+    )
+  }
+
+  useEffect(() => {
+    if (debouncedSearch !== (params.get('busca') ?? '')) {
+      updateParams({ busca: debouncedSearch || null })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só reage à busca
+  }, [debouncedSearch])
+
+  const listQuery: ListingsQuery = {
+    search: params.get('busca') ?? undefined,
+    situation: SITUATION_PARAM[situationParam],
+    categoryId,
+    bulkJobId,
+    page,
+    pageSize: PAGE_SIZE,
+  }
+  const query = useQuery({
+    queryKey: listingKeys.list(listQuery),
+    queryFn: ({ signal }) => listingsApi.list(listQuery, signal),
+    placeholderData: keepPreviousData,
+  })
+  const data = query.data
+  const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
+  const filtered = !!params.get('busca') || !!categoryId || situationParam !== 'todos'
+
+  async function apply(changes: Omit<BulkUpdateInput, 'ids'>, label: string) {
+    setApplying(true)
+    try {
+      const result = await listingsApi.bulkUpdate({
+        ...changes,
+        ids: [...selected.keys()],
+      })
+      await queryClient.invalidateQueries({ queryKey: listingKeys.lists() })
+      for (const id of selected.keys()) {
+        void queryClient.invalidateQueries({
+          queryKey: listingKeys.detail(id),
+        })
+      }
+      if (result.failed.length === 0) {
+        toast.success(
+          result.updated === 1
+            ? `${label}: 1 anúncio alterado`
+            : `${label}: ${result.updated} anúncios alterados`,
+        )
+        setSelected(new Map())
+      } else {
+        toast.warning(`${result.updated} alterados, ${result.failed.length} com erro`, {
+          description: result.failed
+            .slice(0, 3)
+            .map((f) => `${f.title ?? 'Anúncio'}: ${f.message}`)
+            .join('\n'),
+        })
+        // Mantém selecionados só os que falharam, para tentar de novo.
+        setSelected(new Map([...selected].filter(([id]) => result.failed.some((f) => f.id === id))))
+      }
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Não foi possível alterar os anúncios.')
+    } finally {
+      setApplying(false)
+    }
+  }
+
+  const firstSelected = selected.values().next().value
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Anúncios"
+        description="Rascunhos de anúncio do Mercado Livre. Revise as pendências e ajuste vários de uma vez."
+        actions={
+          <Button variant="outline" asChild>
+            <Link to="/produtos">
+              <Megaphone />
+              Anunciar produtos
+            </Link>
+          </Button>
+        }
+      />
+
+      {bulkJobId && (
+        <Alert variant="info">
+          <Info />
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+            Mostrando só os anúncios criados no lote.
+            <Button variant="outline" size="sm" onClick={() => updateParams({ lote: null })}>
+              Ver todos os anúncios
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+        <InputGroup className="lg:max-w-xs">
+          <InputGroupAddon>
+            <Search />
+          </InputGroupAddon>
+          <InputGroupInput
+            type="search"
+            placeholder="Buscar pelo título"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            aria-label="Buscar anúncios"
+          />
+        </InputGroup>
+        <Select
+          value={categoryId ?? ALL_CATEGORIES}
+          onValueChange={(v) => updateParams({ categoria: v === ALL_CATEGORIES ? null : v })}
+        >
+          <SelectTrigger className="lg:w-64" aria-label="Filtrar por categoria">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL_CATEGORIES}>Todas as categorias</SelectItem>
+            {categoryId && !data?.categories.some((c) => c.id === categoryId) && (
+              <SelectItem value={categoryId}>{categoryId}</SelectItem>
+            )}
+            {data?.categories.map((c) => (
+              <SelectItem key={c.id} value={c.id}>
+                {c.name} ({c.count})
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Tabs
+          className="lg:ml-auto"
+          value={situationParam}
+          onValueChange={(v) => updateParams({ situacao: v === 'todos' ? null : v })}
+        >
+          <TabsList>
+            <TabsTrigger value="todos">Todos{data && ` (${data.counts.all})`}</TabsTrigger>
+            <TabsTrigger value="prontos">Prontos{data && ` (${data.counts.ready})`}</TabsTrigger>
+            <TabsTrigger value="pendentes">
+              Com pendências{data && ` (${data.counts.pending})`}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </div>
+
+      {selected.size > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-info/40 bg-accent px-4 py-2.5 text-sm">
+          <span className="mr-1 font-medium">
+            {selected.size === 1
+              ? '1 anúncio selecionado'
+              : `${selected.size} anúncios selecionados`}
+          </span>
+          <Button variant="ghost" size="sm" onClick={() => setSelected(new Map())}>
+            Limpar seleção
+          </Button>
+          <div className="flex flex-wrap gap-2 sm:ml-auto">
+            {applying && <LoaderCircle className="size-4 animate-spin self-center" />}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" disabled={applying}>
+                  Tipo de anúncio
+                  <ChevronDown />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {LISTING_TYPES.map((t) => (
+                  <DropdownMenuItem
+                    key={t.value}
+                    onSelect={() => void apply({ listingType: t.value }, t.label)}
+                  >
+                    {t.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" disabled={applying}>
+                  Frete grátis
+                  <ChevronDown />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  onSelect={() => void apply({ freeShipping: true }, 'Frete grátis ativado')}
+                >
+                  Ativar frete grátis
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => void apply({ freeShipping: false }, 'Frete grátis desativado')}
+                >
+                  Desativar frete grátis
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={applying}
+              onClick={() => setCategoryDialog(true)}
+            >
+              Trocar categoria
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {query.isError ? (
+        <Alert variant="destructive">
+          <TriangleAlert />
+          <AlertDescription>
+            {query.error instanceof ApiError
+              ? query.error.message
+              : 'Não foi possível carregar os anúncios.'}
+          </AlertDescription>
+        </Alert>
+      ) : !data ? (
+        <Card>
+          <CardContent className="space-y-3">
+            {Array.from({ length: 5 }, (_, i) => (
+              <Skeleton key={i} className="h-10 w-full" />
+            ))}
+          </CardContent>
+        </Card>
+      ) : data.items.length === 0 ? (
+        <Card>
+          <CardContent className="py-12 text-center text-muted-foreground">
+            {filtered || bulkJobId ? (
+              'Nenhum anúncio encontrado com esses filtros.'
+            ) : (
+              <div className="space-y-3">
+                <p>Nenhum anúncio ainda.</p>
+                <p className="text-sm">
+                  Selecione produtos na lista de{' '}
+                  <Link to="/produtos" className="font-medium text-primary hover:underline">
+                    Produtos
+                  </Link>{' '}
+                  e use "Criar rascunhos de anúncio" para criar vários de uma vez.
+                </p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          <ListingsTable
+            rows={data.items}
+            stale={query.isPlaceholderData}
+            selected={selected}
+            onSelectedChange={setSelected}
+          />
+          <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
+            <span>
+              {data.total} {data.total === 1 ? 'anúncio' : 'anúncios'}
+            </span>
+            {totalPages > 1 && (
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  disabled={page <= 1}
+                  onClick={() => updateParams({ pagina: String(page - 1) })}
+                  aria-label="Página anterior"
+                >
+                  <ChevronLeft />
+                </Button>
+                <span>
+                  Página {page} de {totalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  size="icon-sm"
+                  disabled={page >= totalPages}
+                  onClick={() => updateParams({ pagina: String(page + 1) })}
+                  aria-label="Próxima página"
+                >
+                  <ChevronRight />
+                </Button>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      <CategoryDialog
+        open={categoryDialog}
+        onOpenChange={setCategoryDialog}
+        count={selected.size}
+        title={firstSelected?.title ?? ''}
+        onConfirm={(id) => {
+          setCategoryDialog(false)
+          void apply({ categoryId: id }, 'Categoria trocada')
+        }}
+      />
+    </div>
+  )
+}
+
+interface ListingsTableProps {
+  rows: ListingRow[]
+  stale: boolean
+  selected: Map<string, ListingRow>
+  onSelectedChange: (selected: Map<string, ListingRow>) => void
+}
+
+function ListingsTable({ rows, stale, selected, onSelectedChange }: ListingsTableProps) {
+  const navigate = useNavigate()
+  const pageSelected = rows.filter((r) => selected.has(r.id)).length
+  const allOnPage = pageSelected > 0 && pageSelected === rows.length
+
+  function toggle(row: ListingRow, checked: boolean) {
+    const next = new Map(selected)
+    if (checked) next.set(row.id, row)
+    else next.delete(row.id)
+    onSelectedChange(next)
+  }
+
+  function togglePage(checked: boolean) {
+    const next = new Map(selected)
+    for (const r of rows) {
+      if (checked) next.set(r.id, r)
+      else next.delete(r.id)
+    }
+    onSelectedChange(next)
+  }
+
+  return (
+    <Card className={stale ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
+      <CardContent className="px-0">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-10 pl-6">
+                <Checkbox
+                  checked={allOnPage ? true : pageSelected > 0 ? 'indeterminate' : false}
+                  onCheckedChange={(c) => togglePage(c === true)}
+                  aria-label="Selecionar todos desta página"
+                />
+              </TableHead>
+              <TableHead>Anúncio</TableHead>
+              <TableHead className="hidden lg:table-cell">Categoria</TableHead>
+              <TableHead className="hidden md:table-cell">Tipo</TableHead>
+              <TableHead className="text-right">Preço</TableHead>
+              <TableHead className="pr-6">Situação</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((r) => {
+              const ready = r.readiness?.ready ?? r.ready
+              const blockers = r.readiness?.blockers ?? []
+              return (
+                <TableRow
+                  key={r.id}
+                  className="cursor-pointer"
+                  data-state={selected.has(r.id) ? 'selected' : undefined}
+                  onClick={() => navigate(`/anuncios/${r.id}`)}
+                >
+                  <TableCell className="pl-6" onClick={(e) => e.stopPropagation()}>
+                    <Checkbox
+                      checked={selected.has(r.id)}
+                      onCheckedChange={(c) => toggle(r, c === true)}
+                      aria-label={`Selecionar ${r.title}`}
+                    />
+                  </TableCell>
+                  <TableCell className="max-w-96">
+                    <div className="flex items-center gap-3">
+                      <ProductThumbnail url={r.imageUrl} alt={r.title} />
+                      <div className="min-w-0">
+                        <Link
+                          to={`/anuncios/${r.id}`}
+                          className="block truncate font-medium hover:underline"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {r.title}
+                        </Link>
+                        <p className="truncate text-sm text-muted-foreground">
+                          {r.sku && <span className="font-mono text-xs">{r.sku}</span>}
+                          {r.freeShipping && (r.sku ? ' · Frete grátis' : 'Frete grátis')}
+                        </p>
+                      </div>
+                    </div>
+                  </TableCell>
+                  <TableCell className="hidden max-w-48 truncate lg:table-cell">
+                    {r.categoryName ?? <span className="text-muted-foreground">Sem categoria</span>}
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell">{r.listingTypeName}</TableCell>
+                  <TableCell className="text-right whitespace-nowrap">
+                    {formatMoney(r.price)}
+                  </TableCell>
+                  <TableCell
+                    className="pr-6"
+                    title={blockers.map((b) => `• ${b.message}`).join('\n') || undefined}
+                  >
+                    <ReadinessBadge
+                      ready={ready}
+                      count={r.readiness ? blockers.length : r.blockerCount}
+                    />
+                  </TableCell>
+                </TableRow>
+              )
+            })}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  )
+}
+
+function CategoryDialog({
+  open,
+  onOpenChange,
+  count,
+  title,
+  onConfirm,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  count: number
+  title: string
+  onConfirm: (categoryId: string) => void
+}) {
+  const [choice, setChoice] = useState<{ id: string; path: string[] } | null>(null)
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) setChoice(null)
+        onOpenChange(o)
+      }}
+    >
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>Trocar categoria</DialogTitle>
+          <DialogDescription>
+            {count === 1
+              ? 'O anúncio selecionado passa'
+              : `Os ${count} anúncios selecionados passam`}{' '}
+            para a categoria escolhida. Atributos que existem na nova categoria são mantidos; marca,
+            modelo e variações são preenchidos de novo.
+          </DialogDescription>
+        </DialogHeader>
+        {open && (
+          <CategoryPicker
+            key={title}
+            path={choice?.path ?? []}
+            title={title}
+            onSelect={(id, path) => setChoice({ id, path })}
+          />
+        )}
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancelar
+          </Button>
+          <Button disabled={!choice} onClick={() => choice && onConfirm(choice.id)}>
+            {count === 1 ? 'Aplicar ao anúncio' : `Aplicar aos ${count} anúncios`}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
