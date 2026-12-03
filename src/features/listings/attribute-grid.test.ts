@@ -54,6 +54,7 @@ const row = (id: string, over: Partial<ListingRow> = {}): ListingRow => ({
   attributes: [],
   variationMapping: [],
   variants: [],
+  productChanges: [],
   version: 3,
   ...over,
 })

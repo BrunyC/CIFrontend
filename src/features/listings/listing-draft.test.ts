@@ -40,6 +40,7 @@ const listing: ListingView = {
   attributes: [{ id: 'BRAND', valueId: null, valueName: 'Arno' }],
   variationMapping: [{ name: 'Voltagem', attributeId: 'VOLTAGE' }],
   variants: [],
+  productChanges: [],
   version: 3,
   category: null,
   readiness: { ready: false, blockers: [], warnings: [] },
