@@ -39,11 +39,7 @@ export function VariantImagePicker({ form, index, label }: Props) {
                 className="h-auto gap-2 px-1.5 py-1"
                 aria-label={`Fotos da variação ${label}`}
               >
-                <ProductThumbnail
-                  url={urlByKey.get(selected[0] ?? '')}
-                  alt=""
-                  className="size-8"
-                />
+                <ProductThumbnail url={urlByKey.get(selected[0] ?? '')} alt="" className="size-8" />
                 <span className="pr-1 text-xs text-muted-foreground tabular-nums">
                   {selected.length}
                 </span>
@@ -70,7 +66,9 @@ export function VariantImagePicker({ form, index, label }: Props) {
                             aria-label={`Foto ${i + 1}`}
                             className={cn(
                               'relative block aspect-square w-full overflow-hidden rounded-md border-2',
-                              position >= 0 ? 'border-primary' : 'border-transparent opacity-70 hover:opacity-100',
+                              position >= 0
+                                ? 'border-primary'
+                                : 'border-transparent opacity-70 hover:opacity-100',
                             )}
                           >
                             <img src={image.url} alt="" className="size-full object-cover" />

@@ -13,10 +13,12 @@ interface Props {
   /** Texto inicial da busca (o título do anúncio). */
   title: string
   onSelect: (categoryId: string, path: string[]) => void
+  /** Pendente para publicar: destaca a busca com borda vermelha. */
+  invalid?: boolean
 }
 
 /** Categoria do ML: mostra a atual e sugere outras a partir de uma descrição do produto. */
-export function CategoryPicker({ path, title, onSelect }: Props) {
+export function CategoryPicker({ path, title, onSelect, invalid }: Props) {
   const [open, setOpen] = useState(path.length === 0)
   const [search, setSearch] = useState(title)
   const query = useDebouncedValue(search.trim(), 400)
@@ -49,6 +51,7 @@ export function CategoryPicker({ path, title, onSelect }: Props) {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Descreva o produto, ex.: ventilador de mesa 30cm"
               aria-label="Buscar categoria"
+              aria-invalid={invalid || undefined}
             />
             {suggestions.isFetching && (
               <InputGroupAddon align="inline-end">

@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, ApiError, getAccessToken, onSessionExpired, refreshAccessToken, setAccessToken } from './api'
+import {
+  api,
+  ApiError,
+  getAccessToken,
+  onSessionExpired,
+  refreshAccessToken,
+  setAccessToken,
+} from './api'
 
 const json = (status: number, body?: unknown) =>
   new Response(body === undefined ? null : JSON.stringify(body), {
@@ -114,7 +121,9 @@ describe('api', () => {
   })
 
   it('expõe a lista de mensagens de validação (400)', async () => {
-    fetchMock.mockResolvedValueOnce(json(400, { message: ['Campo A inválido', 'Campo B inválido'] }))
+    fetchMock.mockResolvedValueOnce(
+      json(400, { message: ['Campo A inválido', 'Campo B inválido'] }),
+    )
 
     const err = await api('/x', { auth: false }).catch((e: unknown) => e)
     expect((err as ApiError).messages).toEqual(['Campo A inválido', 'Campo B inválido'])

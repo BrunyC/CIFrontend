@@ -2,7 +2,12 @@ import { Controller, useWatch, type UseFormReturn } from 'react-hook-form'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from '@/components/ui/input-group'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+} from '@/components/ui/input-group'
 import {
   Select,
   SelectContent,
@@ -16,6 +21,18 @@ import type { ProductFormValues } from './product-form'
 interface Props {
   form: UseFormReturn<ProductFormValues>
 }
+
+/** Campos pendentes para publicar um anúncio (destacados com borda vermelha). */
+interface ListingDetailsProps extends Props {
+  conditionInvalid?: boolean
+}
+
+interface PackageProps extends Props {
+  /** O anúncio exige embalagem: campos vazios ficam com borda vermelha. */
+  missing?: boolean
+}
+
+const blank = (value: unknown) => !String(value ?? '').trim()
 
 const CONDITIONS: Array<{ value: ProductCondition; label: string }> = [
   { value: 'new', label: 'Novo' },
@@ -36,7 +53,7 @@ const WARRANTY_UNITS: Array<{ value: WarrantyUnit; label: string }> = [
 ]
 
 /** Modelo, condição e garantia: exigidos pelos marketplaces no anúncio. */
-export function ListingDetailsSection({ form }: Props) {
+export function ListingDetailsSection({ form, conditionInvalid }: ListingDetailsProps) {
   const warrantyType = useWatch({ control: form.control, name: 'warrantyType' })
 
   return (
@@ -70,7 +87,11 @@ export function ListingDetailsSection({ form }: Props) {
               <Field>
                 <FieldLabel htmlFor="condition">Condição</FieldLabel>
                 <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger id="condition" className="w-full">
+                  <SelectTrigger
+                    id="condition"
+                    className="w-full"
+                    aria-invalid={conditionInvalid || undefined}
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -158,7 +179,7 @@ const SIDES = [
 ] as const
 
 /** Peso e medidas da embalagem: usados no cálculo de frete dos canais. */
-export function PackageSection({ form }: Props) {
+export function PackageSection({ form, missing }: PackageProps) {
   return (
     <Card>
       <CardHeader>
@@ -182,7 +203,7 @@ export function PackageSection({ form }: Props) {
                     id="weightKg"
                     inputMode="decimal"
                     placeholder="0,450"
-                    aria-invalid={fieldState.invalid}
+                    aria-invalid={fieldState.invalid || (missing && blank(field.value))}
                   />
                   <InputGroupAddon align="inline-end">
                     <InputGroupText>kg</InputGroupText>
@@ -206,7 +227,7 @@ export function PackageSection({ form }: Props) {
                       id={side.name}
                       inputMode="numeric"
                       placeholder="0"
-                      aria-invalid={fieldState.invalid}
+                      aria-invalid={fieldState.invalid || (missing && blank(field.value))}
                     />
                     <InputGroupAddon align="inline-end">
                       <InputGroupText>cm</InputGroupText>

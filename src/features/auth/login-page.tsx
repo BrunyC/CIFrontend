@@ -99,7 +99,10 @@ export function LoginPage() {
 
       <p className="text-center text-sm text-muted-foreground">
         Ainda não tem conta?{' '}
-        <Link to="/cadastro" className="font-medium text-primary underline-offset-4 hover:underline">
+        <Link
+          to="/cadastro"
+          className="font-medium text-primary underline-offset-4 hover:underline"
+        >
           Cadastre sua loja
         </Link>
       </p>

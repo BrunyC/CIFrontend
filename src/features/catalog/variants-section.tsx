@@ -64,11 +64,7 @@ export function VariantsSection({ form }: Props) {
           className="grid gap-3 sm:grid-cols-2"
         >
           <ModeOption value="sem" title="Produto simples" description="Um único SKU." />
-          <ModeOption
-            value="com"
-            title="Com variações"
-            description="Cor, tamanho, voltagem..."
-          />
+          <ModeOption value="com" title="Com variações" description="Cor, tamanho, voltagem..." />
         </RadioGroup>
 
         {hasVariations ? <VariationsEditor form={form} /> : <SingleVariantFields form={form} />}
@@ -101,10 +97,7 @@ function ModeOption({
 }
 
 /** SKU, código de barras, custo e preço da variação única. Também usado nos kits. */
-export function SingleVariantFields({
-  form,
-  showCost = true,
-}: Props & { showCost?: boolean }) {
+export function SingleVariantFields({ form, showCost = true }: Props & { showCost?: boolean }) {
   return (
     <FieldGroup className="grid gap-4 sm:grid-cols-2">
       <Controller
@@ -231,7 +224,9 @@ function VariationsEditor({ form }: Props) {
                 <Field data-invalid={fieldState.invalid}>
                   <Input
                     {...field}
-                    placeholder={['Azul, Preto, Branco', 'P, M, G', '110V, 220V'][index] ?? 'Valores'}
+                    placeholder={
+                      ['Azul, Preto, Branco', 'P, M, G', '110V, 220V'][index] ?? 'Valores'
+                    }
                     aria-label="Valores do atributo"
                     aria-invalid={fieldState.invalid}
                   />
@@ -371,7 +366,8 @@ function ApplyToAll({ form }: Props) {
   function apply() {
     const count = form.getValues('variants').length
     for (let i = 0; i < count; i++) {
-      if (cost.trim()) form.setValue(`variants.${i}.costPrice`, cost.trim(), { shouldValidate: true })
+      if (cost.trim())
+        form.setValue(`variants.${i}.costPrice`, cost.trim(), { shouldValidate: true })
       if (price.trim()) form.setValue(`variants.${i}.price`, price.trim(), { shouldValidate: true })
     }
     setCost('')
@@ -382,11 +378,21 @@ function ApplyToAll({ form }: Props) {
     <div className="flex flex-wrap items-end gap-3 rounded-lg bg-muted/50 p-3">
       <Field className="w-36">
         <FieldLabel htmlFor="apply-cost">Custo para todas</FieldLabel>
-        <MoneyInput id="apply-cost" value={cost} onChange={(e) => setCost(e.target.value)} aria-invalid={!costValid} />
+        <MoneyInput
+          id="apply-cost"
+          value={cost}
+          onChange={(e) => setCost(e.target.value)}
+          aria-invalid={!costValid}
+        />
       </Field>
       <Field className="w-36">
         <FieldLabel htmlFor="apply-price">Preço para todas</FieldLabel>
-        <MoneyInput id="apply-price" value={price} onChange={(e) => setPrice(e.target.value)} aria-invalid={!priceValid} />
+        <MoneyInput
+          id="apply-price"
+          value={price}
+          onChange={(e) => setPrice(e.target.value)}
+          aria-invalid={!priceValid}
+        />
       </Field>
       <Button
         type="button"

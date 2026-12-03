@@ -7,6 +7,7 @@ import {
   LoaderCircle,
   Megaphone,
   Search,
+  Table2,
   TriangleAlert,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -171,12 +172,20 @@ export function ListingsPage() {
         title="Anúncios"
         description="Rascunhos de anúncio do Mercado Livre. Revise as pendências e ajuste vários de uma vez."
         actions={
-          <Button variant="outline" asChild>
-            <Link to="/produtos">
-              <Megaphone />
-              Anunciar produtos
-            </Link>
-          </Button>
+          <>
+            <Button variant="outline" asChild>
+              <Link to="/produtos">
+                <Megaphone />
+                Anunciar produtos
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link to={gridLink(params)}>
+                <Table2 />
+                Preencher em grade
+              </Link>
+            </Button>
+          </>
         }
       />
 
@@ -500,6 +509,17 @@ function ListingsTable({ rows, stale, selected, onSelectedChange }: ListingsTabl
       </CardContent>
     </Card>
   )
+}
+
+/** Grade de atributos com os mesmos filtros da lista (categoria, situação e lote). */
+function gridLink(params: URLSearchParams): string {
+  const next = new URLSearchParams()
+  for (const key of ['categoria', 'situacao', 'lote']) {
+    const value = params.get(key)
+    if (value) next.set(key, value)
+  }
+  const text = next.toString()
+  return text ? `/anuncios/grade?${text}` : '/anuncios/grade'
 }
 
 function CategoryDialog({

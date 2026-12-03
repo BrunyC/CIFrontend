@@ -282,6 +282,20 @@ export const catalogApi = {
       signal,
     }),
 
+  /** Grava só a embalagem de vários produtos (grade de anúncios). */
+  bulkPackage: (items: Array<{ id: string; package: PackageDimensions }>) =>
+    api<BulkStatusResult>('/catalog/products/bulk-package', { method: 'POST', body: { items } }),
+
+  /** Acrescenta fotos já enviadas ao armazenamento no fim da galeria. */
+  addImages: (
+    id: string,
+    images: Array<{ key: string; width: number | null; height: number | null }>,
+  ) =>
+    api<ProductDetail>(`/catalog/products/${encodeURIComponent(id)}/images`, {
+      method: 'POST',
+      body: { images },
+    }),
+
   /** Autoriza o envio de uma imagem direto ao armazenamento. */
   createUpload: (contentType: string) =>
     api<UploadTicket>('/catalog/media/uploads', { method: 'POST', body: { contentType } }),
