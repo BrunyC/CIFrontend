@@ -120,6 +120,28 @@ describe('api', () => {
     await expect(api('/x', { auth: false })).rejects.toThrow('Não foi possível conectar')
   })
 
+  it('502/503/504 sem mensagem: "Servidor indisponível"', async () => {
+    // Proxy (Vite, nginx) sem o gateway: responde texto, não JSON.
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 502 }))
+    await expect(api('/x', { auth: false })).rejects.toThrow('Servidor indisponível')
+
+    fetchMock.mockResolvedValueOnce(new Response('<html>Gateway Timeout</html>', { status: 504 }))
+    await expect(api('/x', { auth: false })).rejects.toThrow('Servidor indisponível')
+  })
+
+  it('503 do gateway mostra qual serviço está indisponível', async () => {
+    fetchMock.mockResolvedValueOnce(json(503, { message: 'Serviço de catálogo indisponível' }))
+    const err = await api('/x', { auth: false }).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect((err as ApiError).message).toBe('Serviço de catálogo indisponível')
+    expect((err as ApiError).status).toBe(503)
+  })
+
+  it('500 continua "Erro no servidor" (não expõe detalhes internos)', async () => {
+    fetchMock.mockResolvedValueOnce(json(500, { message: 'TypeError: x is undefined' }))
+    await expect(api('/x', { auth: false })).rejects.toThrow('Erro no servidor')
+  })
+
   it('expõe a lista de mensagens de validação (400)', async () => {
     fetchMock.mockResolvedValueOnce(
       json(400, { message: ['Campo A inválido', 'Campo B inválido'] }),
