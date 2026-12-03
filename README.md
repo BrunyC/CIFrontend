@@ -22,12 +22,16 @@ npm run dev        # http://localhost:5173
 
 Em desenvolvimento, o Vite repassa `/api/*` para o gateway em `http://localhost:3000`. Assim, front e API ficam na mesma origem e o cookie de sessão funciona sem configurar CORS.
 
-| Comando | Descrição |
-|---|---|
-| `npm run dev` | Servidor de desenvolvimento |
-| `npm run build` | Typecheck + build de produção em `dist/` |
-| `npm run lint` | ESLint |
-| `npm test` | Testes (Vitest) |
+| Comando                | Descrição                                 |
+| ---------------------- | ----------------------------------------- |
+| `npm run dev`          | Servidor de desenvolvimento               |
+| `npm run build`        | Typecheck + build de produção em `dist/`  |
+| `npm run lint`         | ESLint                                    |
+| `npm test`             | Testes (Vitest)                           |
+| `npm run format`       | Formata tudo com Prettier (`.prettierrc`) |
+| `npm run format:check` | Confere a formatação                      |
+
+Commits passam por um hook de pre-commit (husky + lint-staged) que formata com Prettier os arquivos do commit. O hook é instalado pelo `npm install` (script `prepare`). Os componentes do shadcn em `src/components/ui` ficam fora (como o CLI gera).
 
 ## Estrutura
 

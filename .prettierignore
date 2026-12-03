@@ -1,0 +1,6 @@
+# Arquivos que o Prettier não formata
+dist
+coverage
+package-lock.json
+# Componentes gerados pelo shadcn (mantidos como o CLI gera)
+src/components/ui
