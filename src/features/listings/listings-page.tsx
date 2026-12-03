@@ -53,7 +53,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { ApiError } from '@/lib/api'
-import { formatMoney } from '@/lib/money'
+import { listingPriceLabel } from './listing-draft'
 import { CategoryPicker } from './category-picker'
 import {
   LISTING_TYPES,
@@ -490,7 +490,7 @@ function ListingsTable({ rows, stale, selected, onSelectedChange }: ListingsTabl
                   </TableCell>
                   <TableCell className="hidden md:table-cell">{r.listingTypeName}</TableCell>
                   <TableCell className="text-right whitespace-nowrap">
-                    {formatMoney(r.price)}
+                    {listingPriceLabel(r)}
                   </TableCell>
                   <TableCell
                     className="pr-6"

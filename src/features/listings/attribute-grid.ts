@@ -15,8 +15,10 @@ export interface RowEdit {
   version: number
   values: Record<string, ListingAttributeValue>
   title?: string
-  /** Preço como digitado ("179,90"). */
+  /** Preço como digitado ("179,90"), rascunho sem variações. */
   price?: string
+  /** Preço de cada variação como digitado, por id da variação (só as alteradas). */
+  variantPrices?: Record<string, string>
 }
 
 /** Alterações da grade, por rascunho. */
@@ -98,7 +100,10 @@ export function cellValue(
 
 function emptyEdit(edit: RowEdit): boolean {
   return (
-    Object.keys(edit.values).length === 0 && edit.title === undefined && edit.price === undefined
+    Object.keys(edit.values).length === 0 &&
+    edit.title === undefined &&
+    edit.price === undefined &&
+    Object.keys(edit.variantPrices ?? {}).length === 0
   )
 }
 
@@ -202,7 +207,8 @@ export function countEdits(
       n +
       Object.keys(r.values).length +
       (r.title !== undefined ? 1 : 0) +
-      (r.price !== undefined ? 1 : 0),
+      (r.price !== undefined ? 1 : 0) +
+      Object.keys(r.variantPrices ?? {}).length,
     0,
   )
   const products = Object.keys(packages).length
@@ -243,6 +249,21 @@ export function toGridItems(edits: GridEdits): {
         continue
       }
       item.price = price
+    }
+    const variantPrices = Object.entries(edit.variantPrices ?? {})
+    if (variantPrices.length > 0) {
+      const parsed = variantPrices.map(([variantId, text]) => ({
+        variantId,
+        price: parseMoneyInput(text),
+      }))
+      if (parsed.some((p) => !p.price)) {
+        errors[id] = 'Preço de variação inválido: use o formato 179,90'
+        continue
+      }
+      item.variationPrices = parsed.map((p) => ({
+        variantId: p.variantId,
+        price: p.price as number,
+      }))
     }
     items.push(item)
   }
@@ -289,4 +310,33 @@ export function isClosedList(attribute: CategoryAttribute): boolean {
 /** id do <datalist> de sugestões da coluna (um por coluna, não por célula). */
 export function suggestionsId(attribute: CategoryAttribute): string {
   return `grid-suggestions-${attribute.id}`
+}
+
+/** Preço de uma variação como aparece na célula: o editado, se houver; senão o salvo. */
+export function variantPriceValue(row: ListingRow, edits: GridEdits, variantId: string): string {
+  const edited = edits[row.id]?.variantPrices?.[variantId]
+  if (edited !== undefined) return edited
+  return centsToInput(row.variants.find((v) => v.id === variantId)?.price)
+}
+
+/**
+ * Altera o preço de variações do rascunho (uma ou várias de uma vez). Voltar
+ * ao valor salvo desfaz a alteração daquela variação.
+ */
+export function setVariantPrices(
+  edits: GridEdits,
+  row: ListingRow,
+  prices: Record<string, string>,
+): GridEdits {
+  return withRow(edits, row, (edit) => {
+    const next = { ...edit.variantPrices }
+    for (const [variantId, value] of Object.entries(prices)) {
+      const saved = centsToInput(row.variants.find((v) => v.id === variantId)?.price)
+      if (value.trim() === saved) delete next[variantId]
+      else next[variantId] = value
+    }
+    if (Object.keys(next).length > 0) edit.variantPrices = next
+    else delete edit.variantPrices
+    return edit
+  })
 }

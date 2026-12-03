@@ -62,15 +62,32 @@ export interface ListingSummary {
   id: string
   productId: string
   status: 'draft'
+  /** Nome da família no ML: o ML gera o título de cada variação a partir dele. */
   title: string
   categoryId: string | null
   categoryName: string | null
   listingType: ListingType
   listingTypeName: string
-  /** Centavos. */
+  /** Centavos. Com variações: o menor preço entre elas. */
   price: number | null
   freeShipping: boolean
   updatedAt: string
+}
+
+/** Variação do produto e o preço dela no anúncio (no ML cada variação vira um item). */
+export interface VariantPrice {
+  id: string
+  sku: string
+  /** "Azul / M". */
+  label: string
+  /** Centavos; null = sem preço. */
+  price: number | null
+}
+
+export interface VariationPriceInput {
+  variantId: string
+  /** Centavos. */
+  price: number
 }
 
 /** Linha da lista de anúncios. */
@@ -85,6 +102,8 @@ export interface ListingRow extends ListingSummary {
   blockerCount: number
   attributes: ListingAttributeValue[]
   variationMapping: VariationMapping[]
+  /** Vazio se o produto não tem variações. */
+  variants: VariantPrice[]
   version: number
 }
 
@@ -152,8 +171,10 @@ export interface GridItemInput {
   /** Só os alterados; sem valor apaga o atributo. */
   attributes: ListingAttributeValue[]
   title?: string
-  /** Centavos. */
+  /** Centavos, anúncio sem variações. */
   price?: number
+  /** Só as variações alteradas. */
+  variationPrices?: VariationPriceInput[]
 }
 
 export interface BulkEditResult {
@@ -162,6 +183,7 @@ export interface BulkEditResult {
     version: number
     title: string
     price: number | null
+    variationPrices: VariationPriceInput[]
     attributes: ListingAttributeValue[]
     readiness: Readiness
   }>
@@ -178,6 +200,7 @@ export interface ListingView extends ListingSummary {
   categoryPath: string[]
   attributes: ListingAttributeValue[]
   variationMapping: VariationMapping[]
+  variants: VariantPrice[]
   version: number
   category: CategoryView | null
   readiness: Readiness
@@ -188,7 +211,10 @@ export interface UpdateListingInput {
   title: string
   categoryId: string | null
   listingType: ListingType
+  /** Anúncio sem variações. */
   price: number | null
+  /** Anúncio com variações: o preço de cada uma. */
+  variationPrices?: VariationPriceInput[]
   freeShipping: boolean
   attributes: ListingAttributeValue[]
   variationMapping: VariationMapping[]

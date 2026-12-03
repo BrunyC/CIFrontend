@@ -69,8 +69,10 @@ import {
   pendingColumns,
   setCell,
   setField,
+  setVariantPrices,
   suggestionsId,
   toGridItems,
+  variantPriceValue,
   type GridEdits,
   type PackageDraft,
   type PackageEdits,
@@ -78,6 +80,7 @@ import {
 import { AttributeGridCell } from './attribute-grid-cell'
 import { FillPackage, PackageCell } from './package-cell'
 import { ProductPhotosSheet } from './product-photos-sheet'
+import { VariationPricesCell } from './variation-prices-cell'
 import {
   listingKeys,
   listingsApi,
@@ -96,7 +99,7 @@ const PAGE_SIZE = 50
 const MAX_BULK_PACKAGES = 500
 
 const EXTRA_LABELS = {
-  title: 'Título',
+  title: 'Nome da família',
   price: 'Preço',
   package: 'Embalagem',
   photos: 'Fotos',
@@ -324,7 +327,7 @@ export function AttributeGridPage() {
           </Link>
         }
         title="Completar rascunhos em grade"
-        description="Complete as pendências de vários rascunhos da mesma categoria de uma vez: atributos e, quando faltarem, título, preço, embalagem e fotos. Use o balde no título da coluna para repetir um valor."
+        description="Complete as pendências de vários rascunhos da mesma categoria de uma vez: atributos e, quando faltarem, nome da família, preço, embalagem e fotos. Use o balde no título da coluna para repetir um valor."
       />
 
       {bulkJobId && (
@@ -540,7 +543,23 @@ export function AttributeGridPage() {
                         })}
                         {extras.map((column) => (
                           <TableCell key={column}>
-                            {column === 'title' || column === 'price' ? (
+                            {column === 'price' && row.variants.length > 0 ? (
+                              <VariationPricesCell
+                                variants={row.variants}
+                                value={Object.fromEntries(
+                                  row.variants.map((v) => [
+                                    v.id,
+                                    variantPriceValue(row, edits, v.id),
+                                  ]),
+                                )}
+                                onChange={(prices) =>
+                                  setEdits((prev) => setVariantPrices(prev, row, prices))
+                                }
+                                edited={!!edits[row.id]?.variantPrices}
+                                missing={needs(row, 'price')}
+                                label={`Preços de ${row.title}`}
+                              />
+                            ) : column === 'title' || column === 'price' ? (
                               <FieldCell
                                 row={row}
                                 field={column}
@@ -729,8 +748,8 @@ function FieldCell({
       <Input
         value={value}
         inputMode={field === 'price' ? 'decimal' : undefined}
-        placeholder={field === 'price' ? '0,00' : 'Título do anúncio'}
-        aria-label={`${field === 'title' ? 'Título' : 'Preço'} de ${row.title}`}
+        placeholder={field === 'price' ? '0,00' : 'Nome genérico do produto'}
+        aria-label={`${field === 'title' ? 'Nome da família' : 'Preço'} de ${row.title}`}
         aria-invalid={tooLong || undefined}
         onChange={(e) => onChange(e.target.value)}
         className={cn(

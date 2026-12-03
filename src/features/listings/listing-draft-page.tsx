@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, CircleAlert, LoaderCircle, Rocket, Trash2 } from 'lucide-react'
+import { ArchiveRestore, ArrowLeft, CircleAlert, LoaderCircle, Rocket, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -52,9 +52,17 @@ import { catalogKeys, useProduct } from '@/features/catalog/use-catalog'
 import { AttributeField } from './attribute-field'
 import { isEmpty as isEmptyValue } from './attribute-grid'
 import { CategoryPicker } from './category-picker'
-import { splitAttributes, toDraftState, toUpdateInput, type DraftState } from './listing-draft'
+import {
+  invalidVariantPrices,
+  listingPriceLabel,
+  splitAttributes,
+  toDraftState,
+  toUpdateInput,
+  type DraftState,
+} from './listing-draft'
 import { LISTING_TYPES, listingKeys, listingsApi, type ListingView } from './listings-api'
 import { ReadinessPanel } from './readiness-panel'
+import { VariationPricesField } from './variation-prices-field'
 
 /** Seção da tela onde cada pendência do checklist é corrigida. */
 const SECTION_BY_CODE: Record<string, string> = {
@@ -118,6 +126,7 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
   const [draft, setDraft] = useState<DraftState>(() => toDraftState(listing))
   const [categoryPath, setCategoryPath] = useState(listing.categoryPath)
   const [saving, setSaving] = useState(false)
+  const [reactivating, setReactivating] = useState(false)
   const [uploading, setUploading] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [showOptional, setShowOptional] = useState(false)
@@ -160,6 +169,16 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
   const titleInvalid =
     draft.title.length > maxTitle || (blocked.has('title') && !draft.title.trim())
   const priceInvalid = priceCents === undefined || (blocked.has('price') && !priceCents)
+  const hasVariants = listing.variants.length > 0
+  const previewPrice = hasVariants
+    ? listingPriceLabel({
+        price: null,
+        variants: listing.variants.map((v) => ({
+          ...v,
+          price: parseMoneyInput(draft.variantPrices[v.id] ?? '') ?? null,
+        })),
+      })
+    : formatMoney(priceCents ?? null)
   const attributeInvalid = (id: string) =>
     blocked.has(`attribute:${id}`) && isEmptyValue(draft.attributes[id])
 
@@ -173,6 +192,10 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
   /** Salva primeiro o produto (se mudou) e depois o anúncio, para o checklist ver o produto novo. */
   async function save() {
     setError(null)
+    if (invalidVariantPrices(draft.variantPrices).length > 0) {
+      setError('Corrija os preços das variações destacados (use o formato 179,90).')
+      return
+    }
     if (productDirty && !(await productForm.trigger())) {
       setError('Corrija os campos destacados do produto antes de salvar.')
       return
@@ -200,6 +223,27 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
       setError(err instanceof ApiError ? err.messages.join(' ') : 'Não foi possível salvar.')
     } finally {
       setSaving(false)
+    }
+  }
+
+  /**
+   * Reativa o produto arquivado sem sair da tela. Recarrega primeiro o anúncio
+   * (o checklist consulta o produto na hora) e só então troca o produto no
+   * cache, o que recria o editor já sem a pendência.
+   */
+  async function reactivateProduct() {
+    setReactivating(true)
+    try {
+      const saved = await catalogApi.unarchive(product.id)
+      await queryClient.invalidateQueries({ queryKey: listingKeys.detail(listing.id) })
+      queryClient.setQueryData(catalogKeys.detail(product.id), saved)
+      void queryClient.invalidateQueries({ queryKey: catalogKeys.lists() })
+      void queryClient.invalidateQueries({ queryKey: listingKeys.lists() })
+      toast.success('Produto reativado')
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Não foi possível reativar o produto.')
+    } finally {
+      setReactivating(false)
     }
   }
 
@@ -271,11 +315,11 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
         <div className="space-y-6">
           <Card id="secao-titulo" className="scroll-mt-24">
             <CardHeader>
-              <CardTitle>Título e categoria</CardTitle>
+              <CardTitle>Nome e categoria</CardTitle>
             </CardHeader>
             <CardContent className="space-y-5">
               <Field>
-                <FieldLabel htmlFor="title">Título</FieldLabel>
+                <FieldLabel htmlFor="title">Nome da família</FieldLabel>
                 <Input
                   id="title"
                   value={draft.title}
@@ -285,8 +329,12 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
                 <FieldDescription
                   className={draft.title.length > maxTitle ? 'text-destructive' : undefined}
                 >
-                  {draft.title.length}/{maxTitle} caracteres. Use o que o comprador digitaria na
-                  busca: produto, marca, modelo e característica principal.
+                  {draft.title.length}/{maxTitle} caracteres. Nome genérico do produto: tipo, marca,
+                  modelo e característica principal
+                  {hasVariants &&
+                    ', sem a variação (ex.: "Camiseta Básica Algodão", não "Camiseta Básica Azul M")'}
+                  . O Mercado Livre monta{' '}
+                  {hasVariants ? 'o título de cada variação' : 'o título do anúncio'} a partir dele.
                 </FieldDescription>
               </Field>
               <Field>
@@ -368,20 +416,40 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
                   </Label>
                 ))}
               </RadioGroup>
-              <FieldGroup className="grid gap-4 sm:grid-cols-2">
+              {hasVariants && (
                 <Field>
-                  <FieldLabel htmlFor="price">Preço no Mercado Livre</FieldLabel>
-                  <MoneyInput
-                    id="price"
-                    value={draft.price}
-                    onChange={(e) => update({ price: e.target.value })}
-                    aria-invalid={priceInvalid}
-                  />
+                  <FieldLabel>Preço por variação</FieldLabel>
                   <FieldDescription>
-                    Pode ser diferente do preço de referência do produto.
+                    No Mercado Livre cada variação vira um anúncio da mesma família, com preço
+                    próprio. Pode ser diferente do preço de referência do produto.
                   </FieldDescription>
+                  <VariationPricesField
+                    variants={listing.variants}
+                    value={draft.variantPrices}
+                    onChange={(variantPrices) => update({ variantPrices })}
+                    pending={blocked.has('price')}
+                  />
                 </Field>
-                <Field orientation="horizontal" className="items-center sm:mt-7">
+              )}
+              <FieldGroup className="grid gap-4 sm:grid-cols-2">
+                {!hasVariants && (
+                  <Field>
+                    <FieldLabel htmlFor="price">Preço no Mercado Livre</FieldLabel>
+                    <MoneyInput
+                      id="price"
+                      value={draft.price}
+                      onChange={(e) => update({ price: e.target.value })}
+                      aria-invalid={priceInvalid}
+                    />
+                    <FieldDescription>
+                      Pode ser diferente do preço de referência do produto.
+                    </FieldDescription>
+                  </Field>
+                )}
+                <Field
+                  orientation="horizontal"
+                  className={hasVariants ? 'items-center' : 'items-center sm:mt-7'}
+                >
                   <Switch
                     id="freeShipping"
                     checked={draft.freeShipping}
@@ -523,6 +591,21 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
             stale={dirty}
             onFix={(code) => (sectionFor(code) ? () => goTo(code) : undefined)}
             productLink={`/produtos/${product.id}`}
+            action={(code) =>
+              code === 'product_archived' && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={reactivateProduct}
+                  disabled={reactivating || dirty}
+                  title={dirty ? 'Salve as alterações antes de reativar o produto' : undefined}
+                >
+                  {reactivating ? <LoaderCircle className="animate-spin" /> : <ArchiveRestore />}
+                  Reativar produto
+                </Button>
+              )
+            }
           />
           <Card>
             <CardHeader>
@@ -534,8 +617,8 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
                 alt={draft.title}
                 className="aspect-square size-auto w-full rounded-lg"
               />
-              <p className="line-clamp-2 font-medium">{draft.title || 'Sem título'}</p>
-              <p className="text-2xl font-semibold">{priceCents ? formatMoney(priceCents) : '—'}</p>
+              <p className="line-clamp-2 font-medium">{draft.title || 'Sem nome'}</p>
+              <p className="text-2xl font-semibold">{previewPrice}</p>
               <div className="flex flex-wrap gap-2">
                 <Badge variant="secondary">
                   {LISTING_TYPES.find((t) => t.value === draft.listingType)?.label}
