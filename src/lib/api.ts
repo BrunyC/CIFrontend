@@ -125,10 +125,20 @@ export async function api<T>(path: string, opts: ApiRequestOptions = {}): Promis
   return data as T
 }
 
+/** Servidor fora do ar ou sobrecarregado (proxy sem resposta, serviço interno parado). */
+const UNAVAILABLE = new Set([502, 503, 504])
+
 function errorMessage(status: number, data: unknown): string {
-  if (status === 429) return 'Muitas tentativas. Aguarde um minuto e tente novamente.'
-  if (status >= 500) return 'Erro no servidor. Tente novamente em instantes.'
   const msg = (data as { message?: unknown } | undefined)?.message
+  if (status === 429) return 'Muitas tentativas. Aguarde um minuto e tente novamente.'
+  if (UNAVAILABLE.has(status)) {
+    // O gateway diz qual serviço caiu (ex.: "Serviço de catálogo indisponível");
+    // o proxy (Vite, nginx) responde sem JSON.
+    return typeof msg === 'string' && msg.trim()
+      ? msg
+      : 'Servidor indisponível. Tente novamente em instantes.'
+  }
+  if (status >= 500) return 'Erro no servidor. Tente novamente em instantes.'
   if (typeof msg === 'string') return msg
   if (Array.isArray(msg) && typeof msg[0] === 'string') return msg[0]
   return 'Não foi possível concluir a operação.'
