@@ -33,6 +33,8 @@ Em desenvolvimento, o Vite repassa `/api/*` para o gateway em `http://localhost:
 
 Commits passam por um hook de pre-commit (husky + lint-staged) que formata com Prettier os arquivos do commit. O hook é instalado pelo `npm install` (script `prepare`). Os componentes do shadcn em `src/components/ui` ficam fora (como o CLI gera).
 
+O CI (GitHub Actions, [.github/workflows/ci.yml](.github/workflows/ci.yml)) roda `format:check`, `lint`, `test` e `build` em todo pull request e push na `main`.
+
 ## Estrutura
 
 ```
