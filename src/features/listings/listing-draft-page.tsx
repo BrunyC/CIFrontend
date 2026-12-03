@@ -203,13 +203,16 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
     <div className="space-y-6 pb-24">
       <PageHeader
         eyebrow={
-          <Link
-            to={`/produtos/${listing.productId}`}
-            className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="size-4" />
-            {product.name}
-          </Link>
+          <span className="inline-flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
+            <Link to="/anuncios" className="inline-flex items-center gap-1 hover:text-foreground">
+              <ArrowLeft className="size-4" />
+              Anúncios
+            </Link>
+            <span aria-hidden>·</span>
+            <Link to={`/produtos/${listing.productId}`} className="hover:text-foreground">
+              {product.name}
+            </Link>
+          </span>
         }
         title={
           <span className="flex flex-wrap items-center gap-2">

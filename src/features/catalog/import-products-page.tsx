@@ -7,6 +7,8 @@ import {
   FileSpreadsheet,
   Info,
   LoaderCircle,
+  Megaphone,
+  RefreshCw,
   Upload,
 } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
@@ -17,6 +19,8 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import {
   Table,
   TableBody,
@@ -39,18 +43,30 @@ import {
 import { ImageImportProgress } from './image-import-progress'
 import { MAX_IMPORT_ROWS, parseProductSheet, TEMPLATE_URL } from './product-import'
 import { catalogKeys } from './use-catalog'
+import { MAX_BULK } from '@/features/listings/listings-api'
+import { useBulkCreate } from '@/features/listings/use-bulk-create'
 
 type Stage =
   | { name: 'idle' }
   | { name: 'reading' }
-  | { name: 'preview'; fileName: string; rows: ImportRow[]; report: ImportReport; ignoredColumns: string[] }
-  | { name: 'importing'; fileName: string; rows: ImportRow[]; report: ImportReport; ignoredColumns: string[] }
+  | ({ name: 'preview' } & Loaded)
+  | ({ name: 'importing' } & Loaded)
+  | ({ name: 'reanalyzing' } & Loaded)
   | { name: 'done'; fileName: string; report: ImportReport }
+
+interface Loaded {
+  fileName: string
+  rows: ImportRow[]
+  report: ImportReport
+  ignoredColumns: string[]
+}
 
 export function ImportProductsPage() {
   const [stage, setStage] = useState<Stage>({ name: 'idle' })
   const [error, setError] = useState<string | null>(null)
   const queryClient = useQueryClient()
+  const bulk = useBulkCreate()
+  const [updateExisting, setUpdateExisting] = useState(false)
 
   async function handleFile(file: File) {
     setError(null)
@@ -62,7 +78,7 @@ export function ImportProductsPage() {
         )
       }
       const { rows, ignoredColumns } = parseProductSheet(await readTextFile(file))
-      const report = await catalogApi.previewImport(rows)
+      const report = await catalogApi.previewImport(rows, updateExisting)
       setStage({ name: 'preview', fileName: file.name, rows, report, ignoredColumns })
     } catch (err) {
       setError(
@@ -74,17 +90,30 @@ export function ImportProductsPage() {
     }
   }
 
+  /** Liga/desliga "atualizar existentes" e refaz a pré-visualização. */
+  async function toggleUpdateExisting(value: boolean) {
+    if (stage.name !== 'preview') return
+    setError(null)
+    setUpdateExisting(value)
+    setStage({ ...stage, name: 'reanalyzing' })
+    try {
+      const report = await catalogApi.previewImport(stage.rows, value)
+      setStage({ ...stage, name: 'preview', report })
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Não foi possível analisar a planilha.')
+      setUpdateExisting(!value)
+      setStage({ ...stage, name: 'preview' })
+    }
+  }
+
   async function runImport() {
     if (stage.name !== 'preview') return
     setStage({ ...stage, name: 'importing' })
     try {
-      const report = await catalogApi.importProducts(stage.rows)
+      const report = await catalogApi.importProducts(stage.rows, updateExisting)
       await queryClient.invalidateQueries({ queryKey: catalogKeys.all })
       setStage({ name: 'done', fileName: stage.fileName, report })
-      const { products } = report.summary
-      toast.success(
-        products === 1 ? '1 produto importado' : `${products} produtos importados`,
-      )
+      toast.success(doneMessage(report))
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Não foi possível importar.')
       setStage({ ...stage, name: 'preview' })
@@ -93,6 +122,7 @@ export function ImportProductsPage() {
 
   const reset = () => {
     setError(null)
+    setUpdateExisting(false)
     setStage({ name: 'idle' })
   }
 
@@ -123,7 +153,7 @@ export function ImportProductsPage() {
         <UploadStep reading={stage.name === 'reading'} onFile={handleFile} />
       )}
 
-      {(stage.name === 'preview' || stage.name === 'importing') && (
+      {(stage.name === 'preview' || stage.name === 'importing' || stage.name === 'reanalyzing') && (
         <>
           {stage.ignoredColumns.length > 0 && (
             <Alert variant="info">
@@ -133,23 +163,28 @@ export function ImportProductsPage() {
               </AlertDescription>
             </Alert>
           )}
+          <UpdateExistingOption
+            checked={updateExisting}
+            busy={stage.name !== 'preview'}
+            report={stage.report}
+            onChange={(value) => void toggleUpdateExisting(value)}
+          />
           <ReportView
+            key={String(stage.report.updateExisting)}
             title={`Pré-visualização de ${stage.fileName}`}
             description="Nada foi gravado ainda. Confira e confirme a importação."
             report={stage.report}
           />
           <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="outline" onClick={reset} disabled={stage.name === 'importing'}>
+            <Button variant="outline" onClick={reset} disabled={stage.name !== 'preview'}>
               Escolher outro arquivo
             </Button>
             <Button
               onClick={runImport}
-              disabled={stage.report.summary.products === 0 || stage.name === 'importing'}
+              disabled={nothingToDo(stage.report) || stage.name !== 'preview'}
             >
               {stage.name === 'importing' ? <LoaderCircle className="animate-spin" /> : <Upload />}
-              {stage.report.summary.products === 0
-                ? 'Nada para importar'
-                : `Importar ${plural(stage.report.summary.products, 'produto', 'produtos')}`}
+              {importLabel(stage.report)}
             </Button>
           </div>
         </>
@@ -161,8 +196,7 @@ export function ImportProductsPage() {
             <CircleCheck />
             <AlertTitle>Importação concluída</AlertTitle>
             <AlertDescription>
-              {plural(stage.report.summary.products, 'produto criado', 'produtos criados')} com{' '}
-              {plural(stage.report.summary.variants, 'SKU', 'SKUs')}.
+              {doneMessage(stage.report)}.
               {stage.report.summary.skipped + stage.report.summary.errors > 0 &&
                 ' Veja abaixo as linhas que não foram importadas.'}
             </AlertDescription>
@@ -175,9 +209,20 @@ export function ImportProductsPage() {
             <Button variant="outline" onClick={reset}>
               Importar outra planilha
             </Button>
-            <Button asChild>
+            <Button variant="outline" asChild>
               <Link to="/produtos">Ver produtos</Link>
             </Button>
+            {(stage.report.productIds?.length ?? 0) > 0 && (
+              <Button
+                disabled={bulk.starting}
+                onClick={() => void bulk.start(stage.report.productIds?.slice(0, MAX_BULK) ?? [])}
+              >
+                {bulk.starting ? <LoaderCircle className="animate-spin" /> : <Megaphone />}
+                {stage.report.productIds?.length === 1
+                  ? 'Criar rascunho de anúncio para o produto importado'
+                  : `Criar rascunhos de anúncio para os ${Math.min(stage.report.productIds?.length ?? 0, MAX_BULK)} produtos importados`}
+              </Button>
+            )}
           </div>
         </>
       )}
@@ -207,14 +252,17 @@ function UploadStep({ reading, onFile }: { reading: boolean; onFile: (file: File
             <li>Produto simples: deixe atributos e valores vazios.</li>
             <li>Valores em reais, ex.: 49,90.</li>
             <li>
-              Anúncio: modelo, condição (novo, usado, recondicionado), garantia ("90 dias",
-              "12 meses" ou "sem garantia") e embalagem (peso em kg e medidas em cm).
+              Anúncio: modelo, condição (novo, usado, recondicionado), garantia ("90 dias", "12
+              meses" ou "sem garantia") e embalagem (peso em kg e medidas em cm).
             </li>
-            <li>SKUs já cadastrados são ignorados.</li>
+            <li>
+              SKUs já cadastrados são ignorados, a menos que você escolha atualizá-los na
+              pré-visualização. Na atualização, célula vazia mantém o valor atual.
+            </li>
             <li>
               Fotos: coluna <strong className="text-foreground">imagens</strong> com os links,
-              separados por <code>|</code>. Cada linha leva as fotos daquela variação; os links
-              são baixados depois da importação.
+              separados por <code>|</code>. Cada linha leva as fotos daquela variação; os links são
+              baixados depois da importação.
             </li>
             <li>Kits são cadastrados pela tela, não pela planilha.</li>
             <li>Até {MAX_IMPORT_ROWS.toLocaleString('pt-BR')} linhas por arquivo.</li>
@@ -261,7 +309,9 @@ function UploadStep({ reading, onFile }: { reading: boolean; onFile: (file: File
               <FileSpreadsheet className="size-8 text-muted-foreground" />
             )}
             <span className="font-medium">
-              {reading ? 'Analisando a planilha...' : 'Arraste o arquivo aqui ou clique para escolher'}
+              {reading
+                ? 'Analisando a planilha...'
+                : 'Arraste o arquivo aqui ou clique para escolher'}
             </span>
             <span className="text-sm text-muted-foreground">Arquivo .csv</span>
           </label>
@@ -285,11 +335,82 @@ function UploadStep({ reading, onFile }: { reading: boolean; onFile: (file: File
   )
 }
 
-type Filter = 'all' | 'error' | 'skipped' | 'ok'
+function UpdateExistingOption({
+  checked,
+  busy,
+  report,
+  onChange,
+}: {
+  checked: boolean
+  busy: boolean
+  report: ImportReport
+  onChange: (value: boolean) => void
+}) {
+  const id = useId()
+  // Só aparece quando faz diferença: há SKUs cadastrados na planilha.
+  if (!checked && report.summary.skipped === 0) return null
+  return (
+    <Card>
+      <CardContent className="flex items-start gap-4">
+        <RefreshCw className="mt-0.5 size-5 shrink-0 text-info" />
+        <div className="flex-1 space-y-1">
+          <Label htmlFor={id} className="text-base">
+            Atualizar produtos já cadastrados
+          </Label>
+          <p className="text-sm text-muted-foreground">
+            {checked
+              ? 'Os SKUs já cadastrados recebem os dados da planilha. Célula vazia mantém o valor atual; SKU novo em produto existente vira uma variação nova; links de fotos substituem a galeria do produto.'
+              : `A planilha tem ${plural(report.summary.skipped, 'SKU que já está cadastrado', 'SKUs que já estão cadastrados')} e ${report.summary.skipped === 1 ? 'será ignorado' : 'serão ignorados'}. Ative para atualizar esses produtos com os dados da planilha.`}
+          </p>
+        </div>
+        {busy && checked !== report.updateExisting ? (
+          <LoaderCircle className="size-5 animate-spin text-muted-foreground" />
+        ) : (
+          <Switch id={id} checked={checked} disabled={busy} onCheckedChange={onChange} />
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function nothingToDo(report: ImportReport): boolean {
+  return report.summary.products === 0 && report.summary.updatedProducts === 0
+}
+
+function importLabel(report: ImportReport): string {
+  const { products, updatedProducts } = report.summary
+  if (products === 0 && updatedProducts === 0) return 'Nada para importar'
+  const parts = [
+    products > 0 && `criar ${plural(products, 'produto', 'produtos')}`,
+    updatedProducts > 0 && `atualizar ${plural(updatedProducts, 'produto', 'produtos')}`,
+  ].filter(Boolean)
+  const text = parts.join(' e ')
+  return `Importar: ${text}`
+}
+
+function doneMessage(report: ImportReport): string {
+  const { products, variants, updatedProducts, updatedVariants } = report.summary
+  const parts: string[] = []
+  if (products > 0 || updatedProducts === 0) {
+    parts.push(plural(products, 'produto criado', 'produtos criados'))
+  }
+  if (updatedProducts > 0) {
+    parts.push(plural(updatedProducts, 'produto atualizado', 'produtos atualizados'))
+  }
+  const skus = [
+    variants > 0 && plural(variants, 'SKU novo', 'SKUs novos'),
+    updatedVariants > 0 && plural(updatedVariants, 'SKU atualizado', 'SKUs atualizados'),
+  ].filter(Boolean)
+  return skus.length > 0 ? `${parts.join(', ')} (${skus.join(', ')})` : parts.join(', ')
+}
+
+type Filter = 'all' | 'error' | 'skipped' | 'ok' | 'update'
 
 const STATUS: Record<ImportRowStatus, { label: string; className: string }> = {
   create: { label: 'Será criado', className: 'bg-secondary text-secondary-foreground' },
   created: { label: 'Criado', className: 'bg-success text-success-foreground' },
+  update: { label: 'Será atualizado', className: 'bg-info/15 text-info' },
+  updated: { label: 'Atualizado', className: 'bg-info text-info-foreground' },
   skipped: { label: 'Ignorado', className: 'bg-warning/25 text-warning-foreground' },
   error: { label: 'Erro', className: 'bg-destructive/10 text-destructive' },
 }
@@ -314,11 +435,30 @@ function ReportView({
         {description && <CardDescription>{description}</CardDescription>}
       </CardHeader>
       <CardContent className="space-y-6">
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-          <Stat label={report.dryRun ? 'Produtos a criar' : 'Produtos criados'} value={summary.products} />
+        <dl
+          className={cn(
+            'grid grid-cols-2 gap-3',
+            report.updateExisting ? 'sm:grid-cols-3 lg:grid-cols-6' : 'sm:grid-cols-5',
+          )}
+        >
+          <Stat
+            label={report.dryRun ? 'Produtos a criar' : 'Produtos criados'}
+            value={summary.products}
+          />
           <Stat label={report.dryRun ? 'SKUs a criar' : 'SKUs criados'} value={summary.variants} />
-          <Stat label={report.dryRun ? 'Fotos a baixar' : 'Fotos em download'} value={summary.images} />
-          <Stat label="Ignorados (SKU existente)" value={summary.skipped} tone="warning" />
+          {report.updateExisting && (
+            <Stat
+              label={report.dryRun ? 'Produtos a atualizar' : 'Produtos atualizados'}
+              value={summary.updatedProducts}
+            />
+          )}
+          <Stat
+            label={report.dryRun ? 'Fotos a baixar' : 'Fotos em download'}
+            value={summary.images}
+          />
+          {!report.updateExisting && (
+            <Stat label="Ignorados (SKU existente)" value={summary.skipped} tone="warning" />
+          )}
           <Stat label="Com erro" value={summary.errors} tone="danger" />
         </dl>
 
@@ -326,10 +466,17 @@ function ReportView({
           <TabsList>
             <TabsTrigger value="all">Todas ({report.rows.length})</TabsTrigger>
             <TabsTrigger value="error">Com erro ({summary.errors})</TabsTrigger>
-            <TabsTrigger value="skipped">Ignoradas ({summary.skipped})</TabsTrigger>
+            {summary.skipped > 0 && (
+              <TabsTrigger value="skipped">Ignoradas ({summary.skipped})</TabsTrigger>
+            )}
             <TabsTrigger value="ok">
               {report.dryRun ? 'A criar' : 'Criadas'} ({summary.variants})
             </TabsTrigger>
+            {report.updateExisting && (
+              <TabsTrigger value="update">
+                {report.dryRun ? 'A atualizar' : 'Atualizadas'} ({summary.updatedVariants})
+              </TabsTrigger>
+            )}
           </TabsList>
         </Tabs>
 
@@ -399,6 +546,7 @@ function Stat({
 function matches(row: ImportRowResult, filter: Filter): boolean {
   if (filter === 'all') return true
   if (filter === 'ok') return row.status === 'create' || row.status === 'created'
+  if (filter === 'update') return row.status === 'update' || row.status === 'updated'
   return row.status === filter
 }
 

@@ -1,7 +1,12 @@
+import { useQueryClient } from '@tanstack/react-query'
 import {
+  Archive,
+  ArchiveRestore,
   ChevronLeft,
   ChevronRight,
   Layers,
+  LoaderCircle,
+  Megaphone,
   Package,
   Plus,
   Search,
@@ -13,9 +18,20 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/page-header'
 import { ProductThumbnail } from '@/components/product-thumbnail'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -27,13 +43,21 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { toast } from 'sonner'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { ApiError } from '@/lib/api'
 import { formatMoneyRange } from '@/lib/money'
-import type { CatalogStatus, ProductKind, ProductSummary } from './catalog-api'
-import { useProducts } from './use-catalog'
+import { useBulkCreate } from '@/features/listings/use-bulk-create'
+import {
+  catalogApi,
+  type CatalogStatus,
+  type ProductKind,
+  type ProductSummary,
+} from './catalog-api'
+import { catalogKeys, useProducts } from './use-catalog'
 
 const PAGE_SIZE = 20
+const EMPTY_SELECTION = new Map<string, string>()
 
 type KindFilter = 'todos' | 'produtos' | 'kits'
 const KIND_PARAM: Record<KindFilter, ProductKind | undefined> = {
@@ -49,6 +73,49 @@ export function ProductsPage() {
   const page = Math.max(1, Number(params.get('pagina')) || 1)
   const [search, setSearch] = useState(params.get('busca') ?? '')
   const debouncedSearch = useDebouncedValue(search.trim())
+  /**
+   * Produtos marcados para ações em lote (vale entre páginas e filtros).
+   * A seleção é de uma aba: trocar entre Ativos e Arquivados começa do zero.
+   */
+  const [selection, setSelection] = useState<{ status: CatalogStatus; items: Map<string, string> }>(
+    { status, items: new Map() },
+  )
+  const selected = selection.status === status ? selection.items : EMPTY_SELECTION
+  const setSelected = (items: Map<string, string>) => setSelection({ status, items })
+  const bulk = useBulkCreate()
+  const queryClient = useQueryClient()
+  const [changingStatus, setChangingStatus] = useState(false)
+  const [confirmArchive, setConfirmArchive] = useState(false)
+
+  /** Arquiva (na aba Ativos) ou reativa (na aba Arquivados) os selecionados. */
+  async function changeStatus() {
+    const target: CatalogStatus = status === 'active' ? 'archived' : 'active'
+    setChangingStatus(true)
+    try {
+      const result = await catalogApi.bulkStatus([...selected.keys()], target)
+      await queryClient.invalidateQueries({ queryKey: catalogKeys.all })
+      const verb = target === 'archived' ? 'arquivado' : 'reativado'
+      const done =
+        result.updated === 1 ? `1 produto ${verb}` : `${result.updated} produtos ${verb}s`
+      if (result.failed.length === 0) {
+        toast.success(done)
+        setSelected(new Map())
+      } else {
+        toast.warning(`${done}, ${result.failed.length} não`, {
+          description: result.failed
+            .slice(0, 3)
+            .map((f) => `${f.name ?? 'Produto'}: ${f.message}`)
+            .join('\n'),
+        })
+        // Continuam selecionados só os que não mudaram.
+        setSelected(new Map([...selected].filter(([id]) => result.failed.some((f) => f.id === id))))
+      }
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Não foi possível alterar os produtos.')
+    } finally {
+      setChangingStatus(false)
+    }
+  }
 
   /** Atualiza os filtros na URL. Mudar filtro volta para a página 1. */
   function updateParams(changes: Record<string, string | null>) {
@@ -173,7 +240,76 @@ export function ProductsPage() {
         )
       ) : (
         <>
-          <ProductsTable products={data.items} stale={query.isPlaceholderData} />
+          {selected.size > 0 && (
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-info/40 bg-accent px-4 py-2.5 text-sm">
+              <span className="font-medium">
+                {selected.size === 1
+                  ? '1 produto selecionado'
+                  : `${selected.size} produtos selecionados`}
+              </span>
+              <Button variant="ghost" size="sm" onClick={() => setSelected(new Map())}>
+                Limpar seleção
+              </Button>
+              <div className="flex flex-wrap gap-2 sm:ml-auto">
+                {status === 'active' ? (
+                  <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={changingStatus}
+                      onClick={() => setConfirmArchive(true)}
+                    >
+                      {changingStatus ? <LoaderCircle className="animate-spin" /> : <Archive />}
+                      Arquivar
+                    </Button>
+                    <Button
+                      size="sm"
+                      disabled={bulk.starting}
+                      onClick={() => void bulk.start([...selected.keys()])}
+                    >
+                      {bulk.starting ? <LoaderCircle className="animate-spin" /> : <Megaphone />}
+                      Criar rascunhos de anúncio
+                    </Button>
+                  </>
+                ) : (
+                  <Button size="sm" disabled={changingStatus} onClick={() => void changeStatus()}>
+                    {changingStatus ? (
+                      <LoaderCircle className="animate-spin" />
+                    ) : (
+                      <ArchiveRestore />
+                    )}
+                    Reativar
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+          <AlertDialog open={confirmArchive} onOpenChange={setConfirmArchive}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>
+                  {selected.size === 1
+                    ? `Arquivar "${[...selected.values()][0]}"?`
+                    : `Arquivar ${selected.size} produtos?`}
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  Os produtos saem da lista de ativos e deixam de ser sincronizados com os canais. O
+                  histórico é mantido e você pode reativá-los quando quiser. Produtos usados em kits
+                  ativos não são arquivados.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                <AlertDialogAction onClick={() => void changeStatus()}>Arquivar</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+          <ProductsTable
+            products={data.items}
+            stale={query.isPlaceholderData}
+            selected={selected}
+            onSelectedChange={setSelected}
+          />
           <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
             <span>
               {data.total} {data.total === 1 ? 'produto' : 'produtos'}
@@ -210,15 +346,53 @@ export function ProductsPage() {
   )
 }
 
-function ProductsTable({ products, stale }: { products: ProductSummary[]; stale: boolean }) {
+interface ProductsTableProps {
+  products: ProductSummary[]
+  stale: boolean
+  /** Seleção para anunciar em lote; null esconde as caixas (ex.: arquivados). */
+  selected: Map<string, string> | null
+  onSelectedChange: (selected: Map<string, string>) => void
+}
+
+function ProductsTable({ products, stale, selected, onSelectedChange }: ProductsTableProps) {
   const navigate = useNavigate()
+  const pageSelected = selected ? products.filter((p) => selected.has(p.id)).length : 0
+  const allOnPage = pageSelected > 0 && pageSelected === products.length
+
+  function toggle(product: ProductSummary, checked: boolean) {
+    if (!selected) return
+    const next = new Map(selected)
+    if (checked) next.set(product.id, product.name)
+    else next.delete(product.id)
+    onSelectedChange(next)
+  }
+
+  function togglePage(checked: boolean) {
+    if (!selected) return
+    const next = new Map(selected)
+    for (const p of products) {
+      if (checked) next.set(p.id, p.name)
+      else next.delete(p.id)
+    }
+    onSelectedChange(next)
+  }
+
   return (
     <Card className={stale ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
       <CardContent className="px-0">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="pl-6">Produto</TableHead>
+              {selected && (
+                <TableHead className="w-10 pl-6">
+                  <Checkbox
+                    checked={allOnPage ? true : pageSelected > 0 ? 'indeterminate' : false}
+                    onCheckedChange={(c) => togglePage(c === true)}
+                    aria-label="Selecionar todos desta página"
+                  />
+                </TableHead>
+              )}
+              <TableHead className={selected ? '' : 'pl-6'}>Produto</TableHead>
               <TableHead>SKU</TableHead>
               <TableHead className="hidden md:table-cell">Variações</TableHead>
               <TableHead className="pr-6 text-right">Preço</TableHead>
@@ -229,9 +403,19 @@ function ProductsTable({ products, stale }: { products: ProductSummary[]; stale:
               <TableRow
                 key={p.id}
                 className="cursor-pointer"
+                data-state={selected?.has(p.id) ? 'selected' : undefined}
                 onClick={() => navigate(`/produtos/${p.id}`)}
               >
-                <TableCell className="max-w-80 pl-6">
+                {selected && (
+                  <TableCell className="pl-6" onClick={(e) => e.stopPropagation()}>
+                    <Checkbox
+                      checked={selected.has(p.id)}
+                      onCheckedChange={(c) => toggle(p, c === true)}
+                      aria-label={`Selecionar ${p.name}`}
+                    />
+                  </TableCell>
+                )}
+                <TableCell className={selected ? 'max-w-80' : 'max-w-80 pl-6'}>
                   <div className="flex items-center gap-3">
                     <ProductThumbnail url={p.imageUrl} alt={p.name} />
                     <div className="min-w-0">

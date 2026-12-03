@@ -167,7 +167,7 @@ export interface ImportRow {
   altura_cm?: string
 }
 
-export type ImportRowStatus = 'create' | 'created' | 'skipped' | 'error'
+export type ImportRowStatus = 'create' | 'created' | 'update' | 'updated' | 'skipped' | 'error'
 
 export interface ImportRowResult {
   line: number
@@ -179,11 +179,32 @@ export interface ImportRowResult {
   images?: number
 }
 
+export interface BulkStatusResult {
+  updated: number
+  failed: Array<{ id: string; name: string | null; message: string }>
+}
+
 export interface ImportReport {
   dryRun: boolean
-  summary: { products: number; variants: number; skipped: number; errors: number; images: number }
+  /** A importação atualiza os produtos dos SKUs já cadastrados. */
+  updateExisting: boolean
+  summary: {
+    /** Produtos novos. */
+    products: number
+    /** SKUs novos (inclusive em produtos atualizados). */
+    variants: number
+    /** Produtos existentes atualizados. */
+    updatedProducts: number
+    /** SKUs existentes atualizados. */
+    updatedVariants: number
+    skipped: number
+    errors: number
+    images: number
+  }
   /** Presente quando há fotos sendo baixadas em segundo plano. */
   imageImportId?: string
+  /** Ids dos produtos criados e atualizados (só na importação). */
+  productIds?: string[]
   rows: ImportRowResult[]
 }
 
@@ -229,6 +250,13 @@ export const catalogApi = {
       body: input,
     }),
 
+  /** Arquiva ou reativa vários produtos; devolve os que não puderam mudar. */
+  bulkStatus: (ids: string[], status: CatalogStatus) =>
+    api<BulkStatusResult>('/catalog/products/bulk-status', {
+      method: 'POST',
+      body: { ids, status },
+    }),
+
   archive: (id: string) =>
     api<ProductDetail>(`/catalog/products/${encodeURIComponent(id)}/archive`, { method: 'POST' }),
 
@@ -237,11 +265,17 @@ export const catalogApi = {
       method: 'POST',
     }),
 
-  previewImport: (rows: ImportRow[]) =>
-    api<ImportReport>('/catalog/products/import/preview', { method: 'POST', body: { rows } }),
+  previewImport: (rows: ImportRow[], updateExisting = false) =>
+    api<ImportReport>('/catalog/products/import/preview', {
+      method: 'POST',
+      body: { rows, updateExisting },
+    }),
 
-  importProducts: (rows: ImportRow[]) =>
-    api<ImportReport>('/catalog/products/import', { method: 'POST', body: { rows } }),
+  importProducts: (rows: ImportRow[], updateExisting = false) =>
+    api<ImportReport>('/catalog/products/import', {
+      method: 'POST',
+      body: { rows, updateExisting },
+    }),
 
   imageImportStatus: (importId: string, signal?: AbortSignal) =>
     api<ImageImportStatus>(`/catalog/products/import/${encodeURIComponent(importId)}/images`, {
