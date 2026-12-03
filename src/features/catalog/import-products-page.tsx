@@ -251,7 +251,7 @@ function UploadStep({ reading, onFile }: { reading: boolean; onFile: (file: File
             }}
             className={cn(
               'flex min-h-48 cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed p-6 text-center transition-colors',
-              dragging ? 'border-primary bg-primary/5' : 'hover:bg-muted/50',
+              dragging ? 'border-primary bg-primary/5' : 'hover:bg-accent',
               reading && 'pointer-events-none opacity-60',
             )}
           >

@@ -19,7 +19,7 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
           >
             <Icon className="size-4" aria-hidden />
             {label}
-            <span className="ml-auto rounded-full bg-warning/30 px-2 py-0.5 text-[10px] font-medium text-warning-foreground">
+            <span className="ml-auto rounded-full bg-warning/50 px-2 py-0.5 text-[10px] font-medium text-warning-foreground">
               Em breve
             </span>
           </span>
@@ -35,7 +35,7 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
                 isActive
                   ? // Sem fundo: borda verde, texto escuro, ícone verde e marcador amarelo.
                     'border-primary/60 font-semibold text-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-1 before:rounded-full before:bg-warning'
-                  : 'text-muted-foreground hover:bg-accent/50 hover:text-accent-foreground',
+                  : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
               )
             }
           >
