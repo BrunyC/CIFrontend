@@ -18,6 +18,33 @@ export interface PackageDimensions {
   widthCm: number
   heightCm: number
 }
+/** Origem da mercadoria na NF-e: código de 0 a 8 (tabela da SEFAZ). */
+export type FiscalOrigin = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
+
+/** Dados fiscais do produto (só dígitos). A emissão da nota exige NCM e origem. */
+export interface ProductFiscal {
+  ncm: string | null
+  origin: FiscalOrigin | null
+  cest: string | null
+}
+/** NCM da tabela oficial (Siscomex), com a descrição completa. */
+export interface NcmOption {
+  /** 8 dígitos. */
+  code: string
+  description: string
+}
+
+/** Item do Convênio ICMS 142/2018 sugerido para um NCM. */
+export interface CestOption {
+  /** 7 dígitos. */
+  cest: string
+  description: string
+  segment: string
+}
+
+export interface NcmDetail extends NcmOption {
+  cests: CestOption[]
+}
 export type CatalogStatus = 'active' | 'archived'
 
 export interface VariantAttribute {
@@ -89,6 +116,7 @@ export interface ProductDetail {
   condition: ProductCondition
   warranty: Warranty
   package: PackageDimensions | null
+  fiscal: ProductFiscal
   kind: ProductKind
   status: CatalogStatus
   variationAttributes: string[]
@@ -128,6 +156,7 @@ export interface ProductInput {
   condition: ProductCondition
   warranty: Warranty
   package: PackageDimensions | null
+  fiscal: ProductFiscal
   variationAttributes: string[]
   images: Array<{ key: string; width: number | null; height: number | null }>
   variants: VariantInput[]
@@ -165,6 +194,9 @@ export interface ImportRow {
   comprimento_cm?: string
   largura_cm?: string
   altura_cm?: string
+  ncm?: string
+  origem?: string
+  cest?: string
 }
 
 export type ImportRowStatus = 'create' | 'created' | 'update' | 'updated' | 'skipped' | 'error'
@@ -302,4 +334,12 @@ export const catalogApi = {
 
   searchVariants: (search: string, signal?: AbortSignal) =>
     api<VariantOption[]>(`/catalog/variants${queryString({ search })}`, { signal }),
+
+  /** NCMs por código (inclusive parcial) ou palavras da descrição. */
+  searchNcm: (search: string, signal?: AbortSignal) =>
+    api<NcmOption[]>(`/catalog/fiscal/ncm${queryString({ search })}`, { signal }),
+
+  /** Descrição do NCM (8 dígitos) e os CESTs sugeridos. */
+  getNcm: (code: string, signal?: AbortSignal) =>
+    api<NcmDetail>(`/catalog/fiscal/ncm/${code}`, { signal }),
 }

@@ -30,6 +30,9 @@ const COLUMNS: Column[] = [
   'comprimento_cm',
   'largura_cm',
   'altura_cm',
+  'ncm',
+  'origem',
+  'cest',
 ]
 
 /** Nomes alternativos aceitos no cabeçalho (já normalizados). */
@@ -54,6 +57,10 @@ const ALIASES: Record<string, Column> = {
   comprimento: 'comprimento_cm',
   largura: 'largura_cm',
   altura: 'altura_cm',
+  origem_da_mercadoria: 'origem',
+  origem_fiscal: 'origem',
+  codigo_ncm: 'ncm',
+  codigo_cest: 'cest',
   tipo_de_garantia: 'tipo_garantia',
   prazo_de_garantia: 'garantia',
   prazo_garantia: 'garantia',

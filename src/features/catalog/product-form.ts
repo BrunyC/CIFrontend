@@ -2,9 +2,11 @@ import { z } from 'zod'
 import { centsToInput, parseMoneyInput } from '@/lib/money'
 import { formatDecimalInput, parseDecimalInput } from '@/lib/number'
 import type {
+  FiscalOrigin,
   PackageDimensions,
   ProductCondition,
   ProductDetail,
+  ProductFiscal,
   ProductInput,
   ProductKind,
   VariantAttribute,
@@ -25,7 +27,6 @@ export const WARRANTY_MAX: Record<WarrantyUnit, number> = { days: 1095, months: 
 const UNIT_LABEL: Record<WarrantyUnit, string> = { days: 'dias', months: 'meses', years: 'anos' }
 
 const SKU_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._\-/]*$/
-const BARCODE_PATTERN = /^(\d{8,14})?$/
 
 export interface AttributeDraft {
   name: string
@@ -79,6 +80,11 @@ export interface ProductFormValues {
   lengthCm: string
   widthCm: string
   heightCm: string
+  /** NCM como digitado ("6109.10.00"); vai só com os dígitos. */
+  ncm: string
+  /** Código da origem ("0" a "8"); vazio = não informada. */
+  origin: string
+  cest: string
   hasVariations: boolean
   attributes: AttributeDraft[]
   /** Galeria do produto; a primeira é a foto principal. */
@@ -101,7 +107,10 @@ const variantSchema = z.object({
     .min(1, 'Informe o SKU')
     .max(60, 'Máximo de 60 caracteres')
     .regex(SKU_PATTERN, 'Use letras, números, ponto, hífen, barra ou sublinhado, sem espaços'),
-  barcode: z.string().trim().regex(BARCODE_PATTERN, 'Use de 8 a 14 dígitos'),
+  barcode: z
+    .string()
+    .trim()
+    .refine((v) => !v || isValidGtin(v), 'Código inválido: confira os dígitos do EAN/GTIN'),
   costPrice: moneyField,
   price: moneyField,
   imageKeys: z.array(z.string()),
@@ -140,6 +149,13 @@ export function productFormSchema(kind: ProductKind) {
       lengthCm: z.string(),
       widthCm: z.string(),
       heightCm: z.string(),
+      ncm: z
+        .string()
+        .refine((v) => /^(\d{8})?$/.test(onlyDigits(v)), 'Use os 8 dígitos. Ex.: 6109.10.00'),
+      origin: z.string(),
+      cest: z
+        .string()
+        .refine((v) => /^(\d{7})?$/.test(onlyDigits(v)), 'Use os 7 dígitos. Ex.: 28.038.00'),
       hasVariations: z.boolean(),
       attributes: z.array(z.object({ name: z.string(), values: z.string() })),
       images: z
@@ -402,6 +418,9 @@ export function emptyFormValues(): ProductFormValues {
     lengthCm: '',
     widthCm: '',
     heightCm: '',
+    ncm: '',
+    origin: '',
+    cest: '',
     hasVariations: false,
     attributes: [],
     images: [],
@@ -428,6 +447,9 @@ export function toFormValues(product: ProductDetail): ProductFormValues {
     lengthCm: product.package ? String(product.package.lengthCm) : '',
     widthCm: product.package ? String(product.package.widthCm) : '',
     heightCm: product.package ? String(product.package.heightCm) : '',
+    ncm: formatNcm(product.fiscal.ncm),
+    origin: product.fiscal.origin === null ? '' : String(product.fiscal.origin),
+    cest: formatCest(product.fiscal.cest),
     hasVariations,
     attributes: product.variationAttributes.map((name) => ({
       name,
@@ -475,6 +497,7 @@ export function toProductInput(values: ProductFormValues, kind: ProductKind): Pr
     condition: values.condition,
     warranty: toWarranty(values),
     package: toPackage(values),
+    fiscal: toFiscal(values),
     variationAttributes: values.hasVariations ? values.attributes.map((a) => a.name.trim()) : [],
     images: values.images.map(({ key, width, height }) => ({ key, width, height })),
     variants: rows.map((v): VariantInput => ({
@@ -513,6 +536,42 @@ function toPackage(values: ProductFormValues): PackageDimensions | null {
     widthCm: Number(values.widthCm),
     heightCm: Number(values.heightCm),
   }
+}
+
+function toFiscal(values: ProductFormValues): ProductFiscal {
+  return {
+    ncm: onlyDigits(values.ncm) || null,
+    origin: values.origin === '' ? null : (Number(values.origin) as FiscalOrigin),
+    cest: onlyDigits(values.cest) || null,
+  }
+}
+
+/** Com ou sem pontos e espaços: as letras ficam (e a validação recusa). */
+export function onlyDigits(value: string): string {
+  const trimmed = value.trim()
+  return /^[\d.\s-]*$/.test(trimmed) ? trimmed.replace(/\D/g, '') : trimmed
+}
+
+/** "61091000" -> "6109.10.00". */
+export function formatNcm(ncm: string | null): string {
+  return ncm ? ncm.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3') : ''
+}
+
+/** "2803800" -> "28.038.00". */
+export function formatCest(cest: string | null): string {
+  return cest ? cest.replace(/^(\d{2})(\d{3})(\d{2})$/, '$1.$2.$3') : ''
+}
+
+/**
+ * GTIN (EAN-8, UPC-12, EAN-13 ou GTIN-14) com dígito verificador correto,
+ * como confere o backend (a SEFAZ recusa a nota com GTIN inválido).
+ */
+export function isValidGtin(code: string): boolean {
+  if (!/^(\d{8}|\d{12,14})$/.test(code)) return false
+  const digits = [...code].map(Number)
+  const check = digits.pop() as number
+  const sum = digits.reverse().reduce((acc, d, i) => acc + d * (i % 2 === 0 ? 3 : 1), 0)
+  return (10 - (sum % 10)) % 10 === check
 }
 
 /** Custo do kit pela soma dos componentes. `null` se algum componente não tem custo. */
