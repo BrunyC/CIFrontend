@@ -37,6 +37,7 @@ import { ApiError } from '@/lib/api'
 import { catalogApi, type ProductDetail, type ProductKind } from './catalog-api'
 import { ImageGallerySection } from './image-gallery-section'
 import { KitComponentsSection } from './kit-components-section'
+import { FiscalSection } from './fiscal-section'
 import { ListingDetailsSection, PackageSection } from './master-data-sections'
 import { ProductListingsCard } from '@/features/listings/product-listings-card'
 import { listingKeys, listingsApi } from '@/features/listings/listings-api'
@@ -315,6 +316,7 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
 
       <ListingDetailsSection form={form} />
       <PackageSection form={form} />
+      <FiscalSection form={form} />
 
       {product && (
         <ProductListingsCard

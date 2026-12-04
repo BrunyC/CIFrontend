@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ProductDetail } from './catalog-api'
 import {
   emptyFormValues,
+  isValidGtin,
   generateVariants,
   kitCost,
   productFormSchema,
@@ -195,6 +196,7 @@ describe('product-form', () => {
       condition: 'new',
       warranty: { type: 'none', duration: null, unit: null },
       package: null,
+      fiscal: { ncm: null, origin: null, cest: null },
       variationAttributes: [],
       images: [],
       variants: [
@@ -221,6 +223,7 @@ describe('product-form', () => {
       condition: 'used',
       warranty: { type: 'factory', duration: 12, unit: 'months' },
       package: { weightGrams: 450, lengthCm: 15, widthCm: 12, heightCm: 10 },
+      fiscal: { ncm: '61091000', origin: 2, cest: '2803800' },
       kind: 'standard',
       status: 'active',
       variationAttributes: ['Cor'],
@@ -276,7 +279,55 @@ describe('product-form', () => {
       warrantyUnit: 'months',
       weightKg: '0,45',
       lengthCm: '15',
+      ncm: '6109.10.00',
+      origin: '2',
+      cest: '28.038.00',
     })
+  })
+
+  it('dados fiscais: aceita com pontos, envia só dígitos; vazio vira null', () => {
+    const values: ProductFormValues = {
+      ...emptyFormValues(),
+      name: 'Caneca',
+      ncm: ' 6912.00.00 ',
+      origin: '0',
+      cest: '',
+      variants: [{ ...emptyFormValues().variants[0], sku: 'C1' }],
+    }
+    expect(toProductInput(values, 'standard').fiscal).toEqual({
+      ncm: '69120000',
+      origin: 0,
+      cest: null,
+    })
+    expect(toProductInput(emptyFormValues(), 'standard').fiscal).toEqual({
+      ncm: null,
+      origin: null,
+      cest: null,
+    })
+  })
+
+  it('valida NCM, CEST e o dígito verificador do GTIN', () => {
+    const base: ProductFormValues = {
+      ...emptyFormValues(),
+      name: 'Caneca',
+      variants: [{ ...emptyFormValues().variants[0], sku: 'C1' }],
+    }
+    const errorsOf = (over: Partial<ProductFormValues>, barcode = '') => {
+      const result = productFormSchema('standard').safeParse({
+        ...base,
+        ...over,
+        variants: [{ ...base.variants[0], barcode }],
+      })
+      return result.success ? [] : result.error.issues.map((i) => i.path.join('.'))
+    }
+    expect(errorsOf({ ncm: '6109.10.00', cest: '28.038.00' }, '7891234567895')).toEqual([])
+    expect(errorsOf({ ncm: '6109.10' })).toEqual(['ncm'])
+    expect(errorsOf({ ncm: 'abcdefgh' })).toEqual(['ncm'])
+    expect(errorsOf({ cest: '123' })).toEqual(['cest'])
+    expect(errorsOf({}, '7891234567890')).toEqual(['variants.0.barcode'])
+    expect(isValidGtin('96385074')).toBe(true)
+    expect(isValidGtin('17891234567892')).toBe(true)
+    expect(isValidGtin('1234567890')).toBe(false)
   })
 
   it('kitCost soma custo x quantidade e é null se faltar custo', () => {

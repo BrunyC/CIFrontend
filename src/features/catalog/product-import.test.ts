@@ -26,6 +26,8 @@ describe('parseProductSheet', () => {
       comprimento_cm: '30',
       largura_cm: '20',
       altura_cm: '3',
+      ncm: '6109.10.00',
+      origem: '0',
       imagens:
         'https://www.example.com/fotos/camiseta-azul-frente.jpg|https://www.example.com/fotos/camiseta-azul-costas.jpg',
     })

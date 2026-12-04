@@ -1,9 +1,9 @@
-﻿produto;marca;descricao;sku;atributo1;valor1;atributo2;valor2;atributo3;valor3;codigo_barras;custo;preco;modelo;condicao;garantia;tipo_garantia;peso_kg;comprimento_cm;largura_cm;altura_cm;imagens
-Caneca Branca 300ml;Minha Marca;Caneca de porcelana;CANECA-BRANCA-300;;;;;;;7891234567895;12,50;39,90;CB-300;novo;90 dias;vendedor;0,45;15;12;12;https://www.example.com/fotos/caneca-branca-frente.jpg|https://www.example.com/fotos/caneca-branca-lado.jpg|https://www.example.com/fotos/caneca-branca-detalhe.jpg
-Camiseta Básica;Minha Marca;Algodão 100%;CAM-AZUL-P;Cor;Azul;Tamanho;P;;;;15,00;49,90;;novo;30 dias;vendedor;0,2;30;20;3;https://www.example.com/fotos/camiseta-azul-frente.jpg|https://www.example.com/fotos/camiseta-azul-costas.jpg
-Camiseta Básica;Minha Marca;;CAM-AZUL-M;Cor;Azul;Tamanho;M;;;;15,00;49,90;;;;;;;;;https://www.example.com/fotos/camiseta-azul-frente.jpg|https://www.example.com/fotos/camiseta-azul-costas.jpg
-Camiseta Básica;Minha Marca;;CAM-PRETO-P;Cor;Preto;Tamanho;P;;;;16,00;54,90;;;;;;;;;https://www.example.com/fotos/camiseta-preta-frente.jpg|https://www.example.com/fotos/camiseta-preta-costas.jpg
-Camiseta Básica;Minha Marca;;CAM-PRETO-M;Cor;Preto;Tamanho;M;;;;16,00;54,90;;;;;;;;;https://www.example.com/fotos/camiseta-preta-frente.jpg|https://www.example.com/fotos/camiseta-preta-costas.jpg
-Ventilador de Mesa 30cm;Vento Bom;;VENT-30-110;Voltagem;110V;;;;;7899876543210;89,90;159,90;VM-30;novo;12 meses;fábrica;2,8;40;35;20;https://www.example.com/fotos/ventilador-30cm-110v.jpg
-Ventilador de Mesa 30cm;Vento Bom;;VENT-30-220;Voltagem;220V;;;;;7899876543227;89,90;159,90;;;;;;;;;https://www.example.com/fotos/ventilador-30cm-220v.jpg
-Chaveiro Personalizado;;;CHAVEIRO-01;;;;;;;;;9,90;;novo;sem garantia;;0,05;10;8;2;https://www.example.com/fotos/chaveiro-personalizado.png
+﻿produto;marca;descricao;sku;atributo1;valor1;atributo2;valor2;atributo3;valor3;codigo_barras;custo;preco;modelo;condicao;garantia;tipo_garantia;peso_kg;comprimento_cm;largura_cm;altura_cm;ncm;origem;cest;imagens
+Caneca Branca 300ml;Minha Marca;Caneca de porcelana;CANECA-BRANCA-300;;;;;;;7891234567895;12,50;39,90;CB-300;novo;90 dias;vendedor;0,45;15;12;12;;0;;https://www.example.com/fotos/caneca-branca-frente.jpg|https://www.example.com/fotos/caneca-branca-lado.jpg|https://www.example.com/fotos/caneca-branca-detalhe.jpg
+Camiseta Básica;Minha Marca;Algodão 100%;CAM-AZUL-P;Cor;Azul;Tamanho;P;;;;15,00;49,90;;novo;30 dias;vendedor;0,2;30;20;3;6109.10.00;0;;https://www.example.com/fotos/camiseta-azul-frente.jpg|https://www.example.com/fotos/camiseta-azul-costas.jpg
+Camiseta Básica;Minha Marca;;CAM-AZUL-M;Cor;Azul;Tamanho;M;;;;15,00;49,90;;;;;;;;;;;;https://www.example.com/fotos/camiseta-azul-frente.jpg|https://www.example.com/fotos/camiseta-azul-costas.jpg
+Camiseta Básica;Minha Marca;;CAM-PRETO-P;Cor;Preto;Tamanho;P;;;;16,00;54,90;;;;;;;;;;;;https://www.example.com/fotos/camiseta-preta-frente.jpg|https://www.example.com/fotos/camiseta-preta-costas.jpg
+Camiseta Básica;Minha Marca;;CAM-PRETO-M;Cor;Preto;Tamanho;M;;;;16,00;54,90;;;;;;;;;;;;https://www.example.com/fotos/camiseta-preta-frente.jpg|https://www.example.com/fotos/camiseta-preta-costas.jpg
+Ventilador de Mesa 30cm;Vento Bom;;VENT-30-110;Voltagem;110V;;;;;7899876543210;89,90;159,90;VM-30;novo;12 meses;fábrica;2,8;40;35;20;;;;https://www.example.com/fotos/ventilador-30cm-110v.jpg
+Ventilador de Mesa 30cm;Vento Bom;;VENT-30-220;Voltagem;220V;;;;;7899876543227;89,90;159,90;;;;;;;;;;;;https://www.example.com/fotos/ventilador-30cm-220v.jpg
+Chaveiro Personalizado;;;CHAVEIRO-01;;;;;;;;;9,90;;novo;sem garantia;;0,05;10;8;2;;;;https://www.example.com/fotos/chaveiro-personalizado.png

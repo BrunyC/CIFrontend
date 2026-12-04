@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { ApiError } from '@/lib/api'
 import { catalogApi, type ListProductsParams } from './catalog-api'
 
 export const catalogKeys = {
@@ -7,6 +8,8 @@ export const catalogKeys = {
   list: (params: ListProductsParams) => [...catalogKeys.lists(), params] as const,
   detail: (id: string) => [...catalogKeys.all, 'product', id] as const,
   variantOptions: (search: string) => [...catalogKeys.all, 'variant-options', search] as const,
+  ncmSearch: (search: string) => [...catalogKeys.all, 'ncm-search', search] as const,
+  ncm: (code: string) => [...catalogKeys.all, 'ncm', code] as const,
 }
 
 export function useProducts(params: ListProductsParams) {
@@ -32,5 +35,34 @@ export function useVariantOptions(search: string, enabled: boolean) {
     queryFn: ({ signal }) => catalogApi.searchVariants(search, signal),
     enabled,
     placeholderData: keepPreviousData,
+  })
+}
+
+/** Busca de NCM (a partir de 2 caracteres). */
+export function useNcmSearch(search: string, enabled: boolean) {
+  return useQuery({
+    queryKey: catalogKeys.ncmSearch(search),
+    queryFn: ({ signal }) => catalogApi.searchNcm(search, signal),
+    enabled: enabled && search.length >= 2,
+    placeholderData: keepPreviousData,
+    // As tabelas mudam no máximo uma vez por dia.
+    staleTime: 60 * 60_000,
+  })
+}
+
+/** Descrição e CESTs de um NCM completo (8 dígitos); null se não estiver na tabela. */
+export function useNcm(code: string) {
+  return useQuery({
+    queryKey: catalogKeys.ncm(code),
+    queryFn: async ({ signal }) => {
+      try {
+        return await catalogApi.getNcm(code, signal)
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) return null
+        throw err
+      }
+    },
+    enabled: /^\d{8}$/.test(code),
+    staleTime: 60 * 60_000,
   })
 }
