@@ -22,7 +22,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Pedidos', to: '/pedidos', icon: ShoppingCart, soon: true },
   { label: 'Produtos', to: '/produtos', icon: Tag },
   { label: 'Anúncios', to: '/anuncios', icon: Megaphone },
-  { label: 'Estoque', to: '/estoque', icon: Package, soon: true },
+  { label: 'Estoque', to: '/estoque', icon: Package },
   { label: 'Financeiro', to: '/financeiro', icon: Wallet, soon: true },
   { label: 'Integrações', to: '/integracoes', icon: Plug, soon: true },
 ]
