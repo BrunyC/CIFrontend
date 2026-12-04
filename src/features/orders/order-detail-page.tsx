@@ -1,0 +1,446 @@
+import { useQueryClient } from '@tanstack/react-query'
+import {
+  ArrowLeft,
+  CircleAlert,
+  Info,
+  LoaderCircle,
+  PackageCheck,
+  PackageX,
+  Undo2,
+} from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { toast } from 'sonner'
+import { PageHeader } from '@/components/page-header'
+import { ProductThumbnail } from '@/components/product-thumbnail'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { Textarea } from '@/components/ui/textarea'
+import { ApiError } from '@/lib/api'
+import { formatMoney } from '@/lib/money'
+import { inventoryKeys } from '@/features/inventory/use-inventory'
+import { ordersApi, type OrderDetail, type OrderStatus } from './orders-api'
+import { OrderStatusBadge } from './order-status-badge'
+import { CHANNEL_LABELS, STATUS_LABELS, statusActions, type StatusAction } from './order-status'
+import { orderKeys, useOrder } from './use-orders'
+
+const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+
+/** Status que pedem uma observação opcional (rastreio, motivo). */
+const NOTE_PROMPT: Partial<Record<OrderStatus, { label: string; placeholder: string }>> = {
+  shipped: { label: 'Código de rastreio (opcional)', placeholder: 'Ex.: AB123456789BR' },
+  cancelled: { label: 'Motivo (opcional)', placeholder: 'Ex.: cliente desistiu' },
+  returned: { label: 'Motivo (opcional)', placeholder: 'Ex.: produto com defeito' },
+}
+
+const backLink = (
+  <Link
+    to="/pedidos"
+    className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+  >
+    <ArrowLeft className="size-4" />
+    Pedidos
+  </Link>
+)
+
+export function OrderDetailPage() {
+  const { id } = useParams()
+  const query = useOrder(id)
+
+  if (query.isError) {
+    const notFound = query.error instanceof ApiError && query.error.status === 404
+    return (
+      <div className="space-y-6">
+        <PageHeader eyebrow={backLink} title={notFound ? 'Pedido não encontrado' : 'Erro'} />
+        <Alert variant="destructive">
+          <CircleAlert />
+          <AlertDescription>
+            {notFound
+              ? 'Este pedido não existe ou pertence a outra loja.'
+              : 'Não foi possível carregar o pedido.'}
+          </AlertDescription>
+        </Alert>
+      </div>
+    )
+  }
+  if (!query.data) {
+    return (
+      <div className="space-y-6">
+        <PageHeader eyebrow={backLink} title={<Skeleton className="h-8 w-48" />} />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    )
+  }
+  return <OrderView order={query.data} />
+}
+
+function OrderView({ order }: { order: OrderDetail }) {
+  const queryClient = useQueryClient()
+  const [pending, setPending] = useState<OrderStatus | null>(null)
+  const [prompt, setPrompt] = useState<StatusAction | null>(null)
+  const actions = statusActions(order.status, order.nextStatuses)
+
+  // O estoque respondeu (baixou ou cancelou por falta): saldo e lista mudaram.
+  const lastStockStatus = useRef(order.stockStatus)
+  useEffect(() => {
+    if (lastStockStatus.current === 'pending' && order.stockStatus !== 'pending') {
+      void queryClient.invalidateQueries({ queryKey: inventoryKeys.all })
+      void queryClient.invalidateQueries({ queryKey: orderKeys.lists() })
+    }
+    lastStockStatus.current = order.stockStatus
+  }, [order.stockStatus, queryClient])
+
+  async function changeStatus(to: OrderStatus, note?: string) {
+    setPending(to)
+    try {
+      const updated = await ordersApi.changeStatus(order.id, {
+        status: to,
+        version: order.version,
+        ...(note?.trim() && { note: note.trim() }),
+      })
+      queryClient.setQueryData(orderKeys.detail(order.id), updated)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: orderKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
+      ])
+      toast.success(`Pedido #${order.number}: ${STATUS_LABELS[to].toLowerCase()}`)
+      setPrompt(null)
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        await queryClient.invalidateQueries({ queryKey: orderKeys.detail(order.id) })
+        setPrompt(null)
+      }
+      toast.error(err instanceof ApiError ? err.message : 'Não foi possível atualizar o pedido.')
+    } finally {
+      setPending(null)
+    }
+  }
+
+  function run(action: StatusAction) {
+    if (NOTE_PROMPT[action.to] || action.confirm) setPrompt(action)
+    else void changeStatus(action.to)
+  }
+
+  const primary = actions.find((a) => !a.destructive)
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow={backLink}
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            Pedido #{order.number}
+            <OrderStatusBadge status={order.status} className="text-sm" />
+          </span>
+        }
+        description={`${dateTime.format(new Date(order.createdAt))} · ${CHANNEL_LABELS[order.channel]}`}
+        actions={actions.map((action) => (
+          <Button
+            key={action.to}
+            variant={
+              action === primary ? 'default' : action.destructive ? 'destructive' : 'outline'
+            }
+            disabled={!!pending}
+            onClick={() => run(action)}
+          >
+            {pending === action.to && <LoaderCircle className="animate-spin" />}
+            {action.label}
+          </Button>
+        ))}
+      />
+
+      <StockNotice order={order} />
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        <Card>
+          <CardHeader>
+            <CardTitle>Itens</CardTitle>
+          </CardHeader>
+          <CardContent className="px-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="pl-6">Produto</TableHead>
+                  <TableHead className="text-right">Qtd.</TableHead>
+                  <TableHead className="text-right">Preço</TableHead>
+                  <TableHead className="pr-6 text-right">Total</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {order.items.map((item) => (
+                  <TableRow key={item.variantId}>
+                    <TableCell className="max-w-80 pl-6">
+                      <div className="flex items-center gap-3">
+                        <ProductThumbnail url={item.imageUrl} alt={item.productName} />
+                        <div className="min-w-0">
+                          <p className="flex items-center gap-2">
+                            <Link
+                              to={`/produtos/${item.productId}`}
+                              className="truncate font-medium hover:underline"
+                            >
+                              {item.productName}
+                            </Link>
+                            {item.kind === 'kit' && <Badge variant="secondary">Kit</Badge>}
+                          </p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            <span className="font-mono">{item.sku}</span>
+                            {item.label && ` · ${item.label}`}
+                          </p>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">{item.quantity}</TableCell>
+                    <TableCell className="text-right whitespace-nowrap tabular-nums">
+                      {formatMoney(item.unitPrice)}
+                    </TableCell>
+                    <TableCell className="pr-6 text-right whitespace-nowrap tabular-nums">
+                      {formatMoney(item.total)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+              <TableFooter className="bg-transparent">
+                <TotalRow label="Produtos" value={order.itemsTotal} />
+                <TotalRow label="Frete" value={order.shippingPrice} />
+                {order.discount > 0 && <TotalRow label="Desconto" value={-order.discount} />}
+                <TotalRow label="Total" value={order.total} strong />
+              </TableFooter>
+            </Table>
+          </CardContent>
+        </Card>
+
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Cliente</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-1 text-sm">
+              <p className="font-medium">{order.customer.name}</p>
+              {order.customer.phone && <p>{order.customer.phone}</p>}
+              {order.customer.email && <p className="break-all">{order.customer.email}</p>}
+              {order.customer.document && (
+                <p className="text-muted-foreground">
+                  {order.customer.document.length === 14 ? 'CNPJ' : 'CPF'}{' '}
+                  {formatDocument(order.customer.document)}
+                </p>
+              )}
+              {order.notes && (
+                <p className="mt-3 border-t pt-3 whitespace-pre-line text-muted-foreground">
+                  {order.notes}
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Histórico</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ol className="relative space-y-4 border-l pl-5">
+                {[...order.statusHistory].reverse().map((h, i) => (
+                  <li key={`${h.status}-${h.at}-${i}`} className="relative">
+                    <span
+                      className="absolute top-1.5 -left-[1.6rem] size-2.5 rounded-full border-2 border-background bg-primary"
+                      aria-hidden
+                    />
+                    <p className="text-sm font-medium">{STATUS_LABELS[h.status]}</p>
+                    <time className="text-xs text-muted-foreground" dateTime={h.at}>
+                      {dateTime.format(new Date(h.at))}
+                    </time>
+                    {h.note && <p className="mt-0.5 text-sm break-words">{h.note}</p>}
+                  </li>
+                ))}
+              </ol>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      <StatusDialog
+        key={prompt?.to ?? 'none'}
+        action={prompt}
+        pending={!!pending}
+        onCancel={() => setPrompt(null)}
+        onConfirm={(note) => prompt && void changeStatus(prompt.to, note)}
+      />
+    </div>
+  )
+}
+
+function TotalRow({ label, value, strong }: { label: string; value: number; strong?: boolean }) {
+  return (
+    <TableRow className="border-0 hover:bg-transparent">
+      <TableCell
+        colSpan={3}
+        className={
+          strong ? 'pl-6 text-right font-semibold' : 'pl-6 text-right text-muted-foreground'
+        }
+      >
+        {label}
+      </TableCell>
+      <TableCell
+        className={
+          strong
+            ? 'pr-6 text-right font-semibold whitespace-nowrap tabular-nums'
+            : 'pr-6 text-right whitespace-nowrap text-muted-foreground tabular-nums'
+        }
+      >
+        {formatMoney(value)}
+      </TableCell>
+    </TableRow>
+  )
+}
+
+/** O que o status atual significa para o estoque. */
+function StockNotice({ order }: { order: OrderDetail }) {
+  if (order.status === 'pending_payment') {
+    return (
+      <Alert variant="warning">
+        <Info />
+        <AlertDescription>
+          Aguardando pagamento: os itens só saem do estoque quando você confirmar o pagamento.
+        </AlertDescription>
+      </Alert>
+    )
+  }
+  if (order.stockStatus === 'pending') {
+    return (
+      <Alert variant="info">
+        <LoaderCircle className="animate-spin" />
+        <AlertDescription>Verificando o estoque para dar baixa nos itens…</AlertDescription>
+      </Alert>
+    )
+  }
+  if (order.stockStatus === 'insufficient') {
+    const autoCancelled = order.cancelReason === 'out_of_stock'
+    return (
+      <Alert variant="destructive">
+        <PackageX />
+        <AlertTitle>
+          {autoCancelled
+            ? 'Pedido cancelado automaticamente: produto sem estoque no momento'
+            : 'Faltou estoque quando o pagamento foi confirmado'}
+        </AlertTitle>
+        <AlertDescription>
+          <ul className="list-disc pl-4">
+            {order.stockShortages.map((s) => (
+              <li key={s.variantId}>
+                <span className="font-mono">{s.sku}</span>: o pedido precisa de {s.requested}, há{' '}
+                {s.available} disponíve{s.available === 1 ? 'l' : 'is'}
+              </li>
+            ))}
+          </ul>
+          <p>
+            Nada saiu do estoque.
+            {order.refundStatus === 'pending' &&
+              ' Reembolso pendente: devolva o valor pago ao cliente.'}
+          </p>
+        </AlertDescription>
+      </Alert>
+    )
+  }
+  if (order.status === 'cancelled' || order.status === 'returned') {
+    if (order.stockStatus !== 'deducted') return null
+    return (
+      <Alert variant="info">
+        <Undo2 />
+        <AlertDescription>
+          {order.status === 'cancelled' ? 'Pedido cancelado' : 'Pedido devolvido'}: os itens
+          voltaram para o estoque.
+        </AlertDescription>
+      </Alert>
+    )
+  }
+  if (!order.paidAt) return null
+  return (
+    <Alert variant="success">
+      <PackageCheck />
+      <AlertDescription>
+        Pago em {dateTime.format(new Date(order.paidAt))}: os itens já saíram do estoque.
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+function StatusDialog({
+  action,
+  pending,
+  onCancel,
+  onConfirm,
+}: {
+  action: StatusAction | null
+  pending: boolean
+  onCancel: () => void
+  onConfirm: (note: string) => void
+}) {
+  const [note, setNote] = useState('')
+  const prompt = action ? NOTE_PROMPT[action.to] : undefined
+  return (
+    <Dialog open={!!action} onOpenChange={(open) => !open && !pending && onCancel()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{action?.label}?</DialogTitle>
+          <DialogDescription>
+            {action?.confirm ?? 'O status do pedido será atualizado.'}
+          </DialogDescription>
+        </DialogHeader>
+        {prompt && (
+          <Field>
+            <FieldLabel htmlFor="status-note">{prompt.label}</FieldLabel>
+            <Textarea
+              id="status-note"
+              rows={2}
+              maxLength={500}
+              placeholder={prompt.placeholder}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Field>
+        )}
+        <DialogFooter>
+          <Button variant="outline" onClick={onCancel} disabled={pending}>
+            Voltar
+          </Button>
+          <Button
+            variant={action?.destructive ? 'destructive' : 'default'}
+            disabled={pending}
+            onClick={() => onConfirm(note)}
+          >
+            {pending && <LoaderCircle className="animate-spin" />}
+            {action?.label}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** 12345678909 -> 123.456.789-09; 14 dígitos -> 12.345.678/0001-90. */
+function formatDocument(digits: string): string {
+  if (digits.length === 11) return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')
+  if (digits.length === 14)
+    return digits.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5')
+  return digits
+}

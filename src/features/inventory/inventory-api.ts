@@ -4,6 +4,8 @@ export type StockSituation = 'in_stock' | 'out_of_stock'
 export type StockKind = 'standard' | 'kit'
 /** Entrada soma, saída subtrai, contagem define o saldo. */
 export type MovementType = 'entry' | 'exit' | 'count'
+/** No histórico também aparecem as movimentações geradas pelos pedidos. */
+export type HistoryMovementType = MovementType | 'sale' | 'sale_reverted'
 
 /** Componente de um kit com o disponível dele (explica o disponível do kit). */
 export interface KitComponentStock {
@@ -48,6 +50,8 @@ export interface ListStockParams {
   search?: string
   situation?: StockSituation
   kind?: StockKind
+  /** Só estes SKUs (ids das variações). */
+  ids?: string[]
   page?: number
   pageSize?: number
 }
@@ -68,11 +72,14 @@ export interface MovementView {
   sku: string
   productName: string | null
   label: string
-  type: MovementType
+  type: HistoryMovementType
   /** Com sinal: + entrou, - saiu (na contagem, a diferença). */
   quantity: number
   onHandAfter: number
   note: string | null
+  /** Pedido que gerou a movimentação (venda ou estorno). */
+  orderId: string | null
+  orderNumber: number | null
   createdAt: string
 }
 

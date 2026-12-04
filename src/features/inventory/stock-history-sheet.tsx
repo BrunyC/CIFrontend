@@ -1,4 +1,5 @@
 import { History, LoaderCircle, TriangleAlert } from 'lucide-react'
+import { Link } from 'react-router'
 import { ProductThumbnail } from '@/components/product-thumbnail'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -14,7 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import type { MovementView, StockRow } from './inventory-api'
-import { formatDelta, formatQuantity, MOVEMENT_LABELS } from './stock-movement'
+import { formatDelta, formatQuantity, HISTORY_LABELS } from './stock-movement'
 import { useStockHistory } from './use-inventory'
 
 const dateFormat = new Intl.DateTimeFormat('pt-BR', {
@@ -125,13 +126,19 @@ function MovementItem({ movement: m }: { movement: MovementView }) {
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex items-center gap-2">
           <Badge variant={m.type === 'count' ? 'outline' : 'secondary'}>
-            {MOVEMENT_LABELS[m.type]}
+            {HISTORY_LABELS[m.type]}
           </Badge>
           <time className="text-xs text-muted-foreground" dateTime={m.createdAt}>
             {dateFormat.format(new Date(m.createdAt))}
           </time>
         </div>
-        {m.note && <p className="text-sm break-words">{m.note}</p>}
+        {m.orderId ? (
+          <Link to={`/pedidos/${m.orderId}`} className="text-sm text-primary hover:underline">
+            Pedido #{m.orderNumber}
+          </Link>
+        ) : (
+          m.note && <p className="text-sm break-words">{m.note}</p>
+        )}
       </div>
       <div className="text-right">
         <p
