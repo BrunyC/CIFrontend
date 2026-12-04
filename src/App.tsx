@@ -10,6 +10,9 @@ import { RegisterPage } from '@/features/auth/register-page'
 import { GuestOnly, RequireAuth } from '@/features/auth/route-guards'
 import { ImportProductsPage } from '@/features/catalog/import-products-page'
 import { StockPage } from '@/features/inventory/stock-page'
+import { OrderDetailPage } from '@/features/orders/order-detail-page'
+import { OrderFormPage } from '@/features/orders/order-form-page'
+import { OrdersPage } from '@/features/orders/orders-page'
 import { AttributeGridPage } from '@/features/listings/attribute-grid-page'
 import { BulkJobPage } from '@/features/listings/bulk-job-page'
 import { ListingDraftPage } from '@/features/listings/listing-draft-page'
@@ -50,6 +53,9 @@ const router = createBrowserRouter(
           <Route path="/produtos/novo" element={<ProductFormPage />} />
           <Route path="/produtos/importar" element={<ImportProductsPage />} />
           <Route path="/produtos/:id" element={<ProductFormPage />} />
+          <Route path="/pedidos" element={<OrdersPage />} />
+          <Route path="/pedidos/novo" element={<OrderFormPage />} />
+          <Route path="/pedidos/:id" element={<OrderDetailPage />} />
           <Route path="/estoque" element={<StockPage />} />
           <Route path="/anuncios" element={<ListingsPage />} />
           <Route path="/anuncios/grade" element={<AttributeGridPage />} />

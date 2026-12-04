@@ -30,3 +30,17 @@ export function useStockHistory(variantId: string | undefined) {
     enabled: !!variantId,
   })
 }
+
+/** Disponível de alguns SKUs (ex.: os itens de um pedido), por id da variação. */
+export function useAvailability(ids: string[]) {
+  const sorted = [...new Set(ids)].sort()
+  return useQuery({
+    queryKey: [...inventoryKeys.all, 'availability', sorted] as const,
+    queryFn: async ({ signal }) => {
+      const page = await inventoryApi.stock({ ids: sorted, pageSize: 100 }, signal)
+      return new Map(page.items.map((row) => [row.variantId, row.available]))
+    },
+    enabled: sorted.length > 0,
+    placeholderData: keepPreviousData,
+  })
+}

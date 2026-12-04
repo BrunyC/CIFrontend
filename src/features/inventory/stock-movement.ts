@@ -1,4 +1,4 @@
-import type { MovementType } from './inventory-api'
+import type { HistoryMovementType, MovementType } from './inventory-api'
 
 /** Mesmo limite do backend: protege contra erro de digitação. */
 export const MAX_QUANTITY = 1_000_000
@@ -7,6 +7,12 @@ export const MOVEMENT_LABELS: Record<MovementType, string> = {
   entry: 'Entrada',
   exit: 'Saída',
   count: 'Contagem',
+}
+
+export const HISTORY_LABELS: Record<HistoryMovementType, string> = {
+  ...MOVEMENT_LABELS,
+  sale: 'Venda',
+  sale_reverted: 'Venda desfeita',
 }
 
 export type MovementPreview =

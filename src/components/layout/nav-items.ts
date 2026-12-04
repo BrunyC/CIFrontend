@@ -19,7 +19,7 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { label: 'Visão geral', to: '/', icon: LayoutDashboard },
-  { label: 'Pedidos', to: '/pedidos', icon: ShoppingCart, soon: true },
+  { label: 'Pedidos', to: '/pedidos', icon: ShoppingCart },
   { label: 'Produtos', to: '/produtos', icon: Tag },
   { label: 'Anúncios', to: '/anuncios', icon: Megaphone },
   { label: 'Estoque', to: '/estoque', icon: Package },
