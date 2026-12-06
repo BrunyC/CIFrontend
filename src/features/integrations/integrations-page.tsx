@@ -1,0 +1,298 @@
+import { useQueryClient } from '@tanstack/react-query'
+import {
+  Building2,
+  CircleAlert,
+  CircleCheck,
+  LoaderCircle,
+  Plug,
+  Store,
+  Unplug,
+} from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { toast } from 'sonner'
+import { PageHeader } from '@/components/page-header'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import { ApiError } from '@/lib/api'
+import { callbackMessage, integrationsApi, type MeliAccount } from './integrations-api'
+import { integrationKeys, useMeliAccounts } from './use-integrations'
+
+const DATE = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+
+/** /integracoes: contas dos canais de venda. */
+export function IntegrationsPage() {
+  const [params, setParams] = useSearchParams()
+  const [result, setResult] = useState(() =>
+    callbackMessage(params.get('mercadolivre'), params.get('motivo')),
+  )
+  const queryClient = useQueryClient()
+
+  // Voltou do Mercado Livre: mostra o resultado uma vez e limpa a URL.
+  const handled = useRef(false)
+  useEffect(() => {
+    if (handled.current || !params.has('mercadolivre')) return
+    handled.current = true
+    if (result?.ok) toast.success(result.message)
+    void queryClient.invalidateQueries({ queryKey: integrationKeys.all })
+    setParams({}, { replace: true })
+  }, [params, result, setParams, queryClient])
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Integrações"
+        description="Conecte seus canais de venda para importar pedidos e manter o estoque em dia."
+      />
+
+      {import.meta.env.DEV && window.location.hostname === 'localhost' && (
+        <Alert>
+          <CircleAlert />
+          <AlertTitle>Ambiente de desenvolvimento</AlertTitle>
+          <AlertDescription>
+            Para conectar, rode <code>npm run tunnel</code> no backend e abra o sistema pelo domínio
+            do ngrok. Por <code>localhost</code> o retorno do Mercado Livre não chega.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {result && !result.ok && (
+        <Alert variant="destructive">
+          <CircleAlert />
+          <AlertTitle>Conta não conectada</AlertTitle>
+          <AlertDescription>
+            {result.message}
+            <Button variant="link" className="ml-2 h-auto p-0" onClick={() => setResult(null)}>
+              Fechar
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      <MercadoLivreCard />
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <ComingSoonCard
+          icon={Store}
+          title="Shopee"
+          description="Pedidos da Shopee junto com os demais canais."
+        />
+        <ComingSoonCard
+          icon={Building2}
+          title="ERP"
+          description="Bling, Tiny e outros, para quem já usa um ERP."
+        />
+      </div>
+    </div>
+  )
+}
+
+function MercadoLivreCard() {
+  const accounts = useMeliAccounts()
+  const [connecting, setConnecting] = useState(false)
+  const [connectError, setConnectError] = useState<string | null>(null)
+  const notConfigured = accounts.error instanceof ApiError && accounts.error.status === 503
+  const active = accounts.data?.filter((a) => a.status === 'active') ?? []
+  const lost = accounts.data?.filter((a) => a.status === 'disconnected') ?? []
+
+  async function connect() {
+    setConnecting(true)
+    setConnectError(null)
+    try {
+      const { authorizationUrl } = await integrationsApi.authorizeMeli()
+      window.location.assign(authorizationUrl)
+    } catch (err) {
+      setConnectError(err instanceof ApiError ? err.message : 'Não foi possível iniciar a conexão.')
+      setConnecting(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Store className="size-5 text-muted-foreground" aria-hidden />
+          Mercado Livre
+        </CardTitle>
+        <CardDescription>
+          Anúncios, pedidos e estoque. Você autoriza o acesso no site do Mercado Livre; a senha da
+          sua conta não passa por aqui.
+        </CardDescription>
+        {!notConfigured && !accounts.isPending && (
+          <CardAction>
+            <Button onClick={() => void connect()} disabled={connecting}>
+              {connecting ? <LoaderCircle className="animate-spin" /> : <Plug />}
+              {active.length > 0 ? 'Conectar outra conta' : 'Conectar'}
+            </Button>
+          </CardAction>
+        )}
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {connectError && (
+          <Alert variant="destructive">
+            <CircleAlert />
+            <AlertDescription>{connectError}</AlertDescription>
+          </Alert>
+        )}
+        {accounts.isPending ? (
+          <Skeleton className="h-16 w-full" />
+        ) : notConfigured ? (
+          <p className="text-sm text-muted-foreground">
+            A integração com o Mercado Livre ainda não está configurada no servidor.
+          </p>
+        ) : accounts.isError ? (
+          <p className="text-sm text-destructive">Não foi possível carregar as contas.</p>
+        ) : accounts.data.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nenhuma conta conectada.</p>
+        ) : (
+          <ul className="divide-y rounded-lg border">
+            {[...active, ...lost].map((account) => (
+              <AccountRow key={account.mlUserId} account={account} onReconnect={connect} />
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function AccountRow({
+  account,
+  onReconnect,
+}: {
+  account: MeliAccount
+  onReconnect: () => Promise<void>
+}) {
+  const queryClient = useQueryClient()
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const isActive = account.status === 'active'
+
+  async function disconnect() {
+    setBusy(true)
+    try {
+      await integrationsApi.disconnectMeli(account.mlUserId)
+      await queryClient.invalidateQueries({ queryKey: integrationKeys.all })
+      toast.success(`Conta ${account.nickname} desconectada`)
+      setConfirming(false)
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Não foi possível desconectar.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <li className="flex flex-wrap items-center gap-3 p-3">
+      {isActive ? (
+        <CircleCheck className="size-5 shrink-0 text-success" aria-hidden />
+      ) : (
+        <Unplug className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-center gap-2 font-medium">
+          <span className="truncate">{account.nickname}</span>
+          <Badge variant={isActive ? 'secondary' : 'outline'}>
+            {isActive ? 'Conectada' : 'Desconectada'}
+          </Badge>
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {isActive
+            ? `Conectada em ${DATE.format(new Date(account.connectedAt))}`
+            : disconnectedText(account)}
+        </p>
+      </div>
+      {isActive ? (
+        <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
+          Desconectar
+        </Button>
+      ) : account.disconnectReason !== 'user_request' ? (
+        <Button variant="outline" size="sm" onClick={() => void onReconnect()}>
+          Reconectar
+        </Button>
+      ) : null}
+
+      <AlertDialog open={confirming} onOpenChange={(open) => !busy && setConfirming(open)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Desconectar {account.nickname}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Pedidos e estoque dessa conta deixam de ser sincronizados. Os anúncios continuam no
+              Mercado Livre e você pode conectar de novo quando quiser.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={busy}
+              onClick={(e) => {
+                e.preventDefault()
+                void disconnect()
+              }}
+            >
+              {busy && <LoaderCircle className="animate-spin" />}
+              Desconectar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </li>
+  )
+}
+
+function disconnectedText(account: MeliAccount): string {
+  const when = account.disconnectedAt ? ` em ${DATE.format(new Date(account.disconnectedAt))}` : ''
+  switch (account.disconnectReason) {
+    case 'user_request':
+      return `Desconectada por você${when}.`
+    case 'revoked':
+      return `O acesso foi removido no Mercado Livre${when}. Reconecte para voltar a sincronizar.`
+    default:
+      return `O Mercado Livre deixou de aceitar o acesso${when}. Reconecte para voltar a sincronizar.`
+  }
+}
+
+function ComingSoonCard({
+  icon: Icon,
+  title,
+  description,
+}: {
+  icon: typeof Store
+  title: string
+  description: string
+}) {
+  return (
+    <Card className="opacity-70">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Icon className="size-5 text-muted-foreground" aria-hidden />
+          {title}
+        </CardTitle>
+        <CardDescription>{description}</CardDescription>
+        <CardAction>
+          <Badge variant="outline">Em breve</Badge>
+        </CardAction>
+      </CardHeader>
+    </Card>
+  )
+}

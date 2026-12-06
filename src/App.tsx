@@ -10,6 +10,7 @@ import { RegisterPage } from '@/features/auth/register-page'
 import { GuestOnly, RequireAuth } from '@/features/auth/route-guards'
 import { ImportProductsPage } from '@/features/catalog/import-products-page'
 import { StockPage } from '@/features/inventory/stock-page'
+import { IntegrationsPage } from '@/features/integrations/integrations-page'
 import { OrderDetailPage } from '@/features/orders/order-detail-page'
 import { OrderFormPage } from '@/features/orders/order-form-page'
 import { OrdersPage } from '@/features/orders/orders-page'
@@ -57,6 +58,7 @@ const router = createBrowserRouter(
           <Route path="/pedidos/novo" element={<OrderFormPage />} />
           <Route path="/pedidos/:id" element={<OrderDetailPage />} />
           <Route path="/estoque" element={<StockPage />} />
+          <Route path="/integracoes" element={<IntegrationsPage />} />
           <Route path="/anuncios" element={<ListingsPage />} />
           <Route path="/anuncios/grade" element={<AttributeGridPage />} />
           <Route path="/anuncios/lote/:jobId" element={<BulkJobPage />} />

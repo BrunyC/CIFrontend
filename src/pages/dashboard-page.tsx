@@ -31,6 +31,7 @@ const STEPS: OnboardingStep[] = [
     title: 'Conectar o Mercado Livre',
     description: 'Importe pedidos e sincronize o estoque dos seus anúncios.',
     icon: Store,
+    action: { label: 'Conectar', to: '/integracoes' },
   },
   {
     title: 'Conectar a Shopee',
