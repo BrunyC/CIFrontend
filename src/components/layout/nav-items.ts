@@ -24,5 +24,5 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Anúncios', to: '/anuncios', icon: Megaphone },
   { label: 'Estoque', to: '/estoque', icon: Package },
   { label: 'Financeiro', to: '/financeiro', icon: Wallet, soon: true },
-  { label: 'Integrações', to: '/integracoes', icon: Plug, soon: true },
+  { label: 'Integrações', to: '/integracoes', icon: Plug },
 ]
