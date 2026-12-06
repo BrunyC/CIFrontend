@@ -1,4 +1,5 @@
 import { api } from '@/lib/api'
+import type { BrazilState } from '@/lib/brazil'
 import type { VariantAttribute } from '@/features/catalog/catalog-api'
 
 export type OrderStatus =
@@ -52,6 +53,41 @@ export interface OrderCustomer {
   document: string | null
 }
 
+/** Endereço no formato da NF-e. */
+export interface PostalAddress {
+  /** 8 dígitos. */
+  zipCode: string
+  street: string
+  /** "S/N" quando não há número. */
+  number: string
+  complement: string | null
+  district: string
+  city: string
+  state: BrazilState
+  /** Código IBGE do município (7 dígitos). */
+  cityCode: string | null
+}
+
+/** Endereço de um CEP (sem número e complemento). */
+export interface PostalCodeAddress {
+  zipCode: string
+  /** Vazio no CEP geral de cidade pequena. */
+  street: string
+  district: string
+  city: string
+  state: BrazilState
+  cityCode: string | null
+}
+
+/** Cliente e endereços: no cadastro e na correção do pedido. */
+export interface RecipientInput {
+  customer: { name: string; phone?: string; email?: string; document?: string }
+  /** null: sem endereço de entrega. */
+  shippingAddress: PostalAddress | null
+  /** null: a nota usa o endereço de entrega. */
+  billingAddress: PostalAddress | null
+}
+
 export type OrderStockStatus = 'pending' | 'deducted' | 'insufficient'
 
 export interface OrderStockShortage {
@@ -70,6 +106,11 @@ export interface OrderDetail {
   /** Para onde o pedido pode ir agora. */
   nextStatuses: OrderStatus[]
   customer: OrderCustomer
+  shippingAddress: PostalAddress | null
+  /** null: a nota usa o endereço de entrega. */
+  billingAddress: PostalAddress | null
+  /** Cliente e endereços ainda podem ser corrigidos (não cancelado nem devolvido). */
+  customerEditable: boolean
   items: OrderItem[]
   itemsTotal: number
   shippingPrice: number
@@ -110,8 +151,7 @@ export interface ListOrdersParams {
   pageSize?: number
 }
 
-export interface CreateOrderInput {
-  customer: { name: string; phone?: string; email?: string; document?: string }
+export interface CreateOrderInput extends RecipientInput {
   items: Array<{ variantId: string; quantity: number; unitPrice?: number }>
   shippingPrice?: number
   discount?: number
@@ -149,6 +189,13 @@ export const ordersApi = {
     api<OrderDetail>(`/orders/${encodeURIComponent(id)}`, { signal }),
 
   create: (input: CreateOrderInput) => api<OrderDetail>('/orders', { method: 'POST', body: input }),
+
+  updateCustomer: (id: string, input: RecipientInput & { version: number }) =>
+    api<OrderDetail>(`/orders/${encodeURIComponent(id)}/customer`, { method: 'PUT', body: input }),
+
+  /** Endereço pelo CEP (8 dígitos). */
+  lookupPostalCode: (zipCode: string, signal?: AbortSignal) =>
+    api<PostalCodeAddress>(`/orders/postal-codes/${zipCode}`, { signal }),
 
   changeStatus: (id: string, input: { status: OrderStatus; version: number; note?: string }) =>
     api<OrderDetail>(`/orders/${encodeURIComponent(id)}/status`, {

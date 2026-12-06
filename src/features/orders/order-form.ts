@@ -1,5 +1,6 @@
 import { parseMoneyInput } from '@/lib/money'
 import type { CreateOrderInput } from './orders-api'
+import { buildRecipient, EMPTY_RECIPIENT, type RecipientDraft } from './recipient'
 
 /** Limites do pedido manual (iguais aos do backend). */
 export const MAX_ORDER_ITEMS = 100
@@ -17,8 +18,7 @@ export interface DraftItem {
   unitPrice: string
 }
 
-export interface OrderDraft {
-  customer: { name: string; phone: string; email: string; document: string }
+export interface OrderDraft extends RecipientDraft {
   items: DraftItem[]
   shippingPrice: string
   discount: string
@@ -27,7 +27,7 @@ export interface OrderDraft {
 }
 
 export const EMPTY_DRAFT: OrderDraft = {
-  customer: { name: '', phone: '', email: '', document: '' },
+  ...EMPTY_RECIPIENT,
   items: [],
   shippingPrice: '',
   discount: '',
@@ -35,7 +35,7 @@ export const EMPTY_DRAFT: OrderDraft = {
   paid: false,
 }
 
-/** Erros por campo: `customer.name`, `items.0.quantity`, `discount`... */
+/** Erros por campo: `customer.name`, `shipping.number`, `items.0.quantity`, `discount`... */
 export type DraftErrors = Record<string, string>
 
 export interface DraftTotals {
@@ -44,8 +44,6 @@ export interface DraftTotals {
   discount: number
   total: number
 }
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function parseQuantity(text: string): number | null {
   const t = text.trim()
@@ -72,14 +70,7 @@ export function buildOrderInput(
   draft: OrderDraft,
 ): { ok: true; input: CreateOrderInput } | { ok: false; errors: DraftErrors } {
   const errors: DraftErrors = {}
-  const name = draft.customer.name.trim()
-  if (!name) errors['customer.name'] = 'Informe o nome do cliente'
-  const email = draft.customer.email.trim()
-  if (email && !EMAIL.test(email)) errors['customer.email'] = 'E-mail inválido'
-  const document = draft.customer.document.replace(/\D/g, '')
-  if (document && document.length !== 11 && document.length !== 14) {
-    errors['customer.document'] = 'CPF tem 11 dígitos e CNPJ, 14'
-  }
+  const recipient = buildRecipient(draft, errors)
 
   if (draft.items.length === 0) errors.items = 'Adicione pelo menos um produto'
   if (draft.items.length > MAX_ORDER_ITEMS)
@@ -107,17 +98,11 @@ export function buildOrderInput(
   }
 
   if (Object.keys(errors).length > 0) return { ok: false, errors }
-  const phone = draft.customer.phone.trim()
   const notes = draft.notes.trim()
   return {
     ok: true,
     input: {
-      customer: {
-        name,
-        ...(phone && { phone }),
-        ...(email && { email }),
-        ...(document && { document }),
-      },
+      ...recipient,
       items,
       ...(shippingPrice ? { shippingPrice } : {}),
       ...(discount ? { discount } : {}),

@@ -16,7 +16,7 @@ import { ProductThumbnail } from '@/components/product-thumbnail'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -38,11 +38,14 @@ import {
 } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { ApiError } from '@/lib/api'
+import { documentKind, formatDocument } from '@/lib/brazil'
 import { formatMoney } from '@/lib/money'
 import { inventoryKeys } from '@/features/inventory/use-inventory'
-import { ordersApi, type OrderDetail, type OrderStatus } from './orders-api'
+import { EditCustomerDialog } from './edit-customer-dialog'
+import { ordersApi, type OrderDetail, type OrderStatus, type PostalAddress } from './orders-api'
 import { OrderStatusBadge } from './order-status-badge'
 import { CHANNEL_LABELS, STATUS_LABELS, statusActions, type StatusAction } from './order-status'
+import { addressLines } from './recipient'
 import { orderKeys, useOrder } from './use-orders'
 
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
@@ -99,6 +102,7 @@ function OrderView({ order }: { order: OrderDetail }) {
   const queryClient = useQueryClient()
   const [pending, setPending] = useState<OrderStatus | null>(null)
   const [prompt, setPrompt] = useState<StatusAction | null>(null)
+  const [editingCustomer, setEditingCustomer] = useState(false)
   const actions = statusActions(order.status, order.nextStatuses)
 
   // O estoque respondeu (baixou ou cancelou por falta): saldo e lista mudaram.
@@ -234,19 +238,36 @@ function OrderView({ order }: { order: OrderDetail }) {
           <Card>
             <CardHeader>
               <CardTitle>Cliente</CardTitle>
+              {order.customerEditable && (
+                <CardAction>
+                  <Button variant="outline" size="sm" onClick={() => setEditingCustomer(true)}>
+                    Corrigir
+                  </Button>
+                </CardAction>
+              )}
             </CardHeader>
-            <CardContent className="space-y-1 text-sm">
-              <p className="font-medium">{order.customer.name}</p>
-              {order.customer.phone && <p>{order.customer.phone}</p>}
-              {order.customer.email && <p className="break-all">{order.customer.email}</p>}
-              {order.customer.document && (
-                <p className="text-muted-foreground">
-                  {order.customer.document.length === 14 ? 'CNPJ' : 'CPF'}{' '}
-                  {formatDocument(order.customer.document)}
-                </p>
+            <CardContent className="space-y-4 text-sm">
+              <div className="space-y-1">
+                <p className="font-medium">{order.customer.name}</p>
+                {order.customer.document && (
+                  <p className="text-muted-foreground">
+                    {documentKind(order.customer.document)}{' '}
+                    {formatDocument(order.customer.document)}
+                  </p>
+                )}
+                {order.customer.phone && <p>{order.customer.phone}</p>}
+                {order.customer.email && <p className="break-all">{order.customer.email}</p>}
+              </div>
+              {order.shippingAddress ? (
+                <AddressBlock title="Entrega" address={order.shippingAddress} />
+              ) : (
+                <p className="text-muted-foreground">Sem endereço de entrega.</p>
+              )}
+              {order.billingAddress && (
+                <AddressBlock title="Faturamento" address={order.billingAddress} />
               )}
               {order.notes && (
-                <p className="mt-3 border-t pt-3 whitespace-pre-line text-muted-foreground">
+                <p className="border-t pt-3 whitespace-pre-line text-muted-foreground">
                   {order.notes}
                 </p>
               )}
@@ -278,6 +299,7 @@ function OrderView({ order }: { order: OrderDetail }) {
         </div>
       </div>
 
+      <EditCustomerDialog order={order} open={editingCustomer} onOpenChange={setEditingCustomer} />
       <StatusDialog
         key={prompt?.to ?? 'none'}
         action={prompt}
@@ -438,9 +460,13 @@ function StatusDialog({
 }
 
 /** 12345678909 -> 123.456.789-09; 14 dígitos -> 12.345.678/0001-90. */
-function formatDocument(digits: string): string {
-  if (digits.length === 11) return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4')
-  if (digits.length === 14)
-    return digits.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5')
-  return digits
+function AddressBlock({ title, address }: { title: string; address: PostalAddress }) {
+  const [first, second] = addressLines(address)
+  return (
+    <div className="space-y-0.5">
+      <p className="text-xs font-medium text-muted-foreground uppercase">{title}</p>
+      <p>{first}</p>
+      <p className="text-muted-foreground">{second}</p>
+    </div>
+  )
 }
