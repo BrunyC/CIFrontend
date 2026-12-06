@@ -41,6 +41,7 @@ import {
   type DraftItem,
   type OrderDraft,
 } from './order-form'
+import { RecipientFields } from './recipient-fields'
 import { orderKeys, useSellableProducts } from './use-orders'
 
 const backLink = (
@@ -74,9 +75,6 @@ export function OrderFormPage() {
 
   function update(changes: Partial<OrderDraft>) {
     setDraft((d) => ({ ...d, ...changes }))
-  }
-  function updateCustomer(field: keyof OrderDraft['customer'], value: string) {
-    setDraft((d) => ({ ...d, customer: { ...d.customer, [field]: value } }))
   }
   function updateItem(index: number, changes: Partial<DraftItem>) {
     setDraft((d) => ({
@@ -194,67 +192,23 @@ export function OrderFormPage() {
               <CardTitle>Cliente</CardTitle>
             </CardHeader>
             <CardContent>
-              <FieldGroup className="grid gap-4 sm:grid-cols-2">
-                <Field data-invalid={!!errors['customer.name']} className="sm:col-span-2">
-                  <FieldLabel htmlFor="customer-name">Nome</FieldLabel>
-                  <Input
-                    id="customer-name"
-                    autoComplete="off"
-                    maxLength={120}
-                    value={draft.customer.name}
-                    aria-invalid={!!errors['customer.name']}
-                    onChange={(e) => updateCustomer('name', e.target.value)}
-                  />
-                  <FieldError>{errors['customer.name']}</FieldError>
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="customer-phone">Telefone (opcional)</FieldLabel>
-                  <Input
-                    id="customer-phone"
-                    type="tel"
-                    autoComplete="off"
-                    maxLength={30}
-                    value={draft.customer.phone}
-                    onChange={(e) => updateCustomer('phone', e.target.value)}
-                  />
-                </Field>
-                <Field data-invalid={!!errors['customer.email']}>
-                  <FieldLabel htmlFor="customer-email">E-mail (opcional)</FieldLabel>
-                  <Input
-                    id="customer-email"
-                    type="email"
-                    autoComplete="off"
-                    maxLength={200}
-                    value={draft.customer.email}
-                    aria-invalid={!!errors['customer.email']}
-                    onChange={(e) => updateCustomer('email', e.target.value)}
-                  />
-                  <FieldError>{errors['customer.email']}</FieldError>
-                </Field>
-                <Field data-invalid={!!errors['customer.document']}>
-                  <FieldLabel htmlFor="customer-document">CPF ou CNPJ (opcional)</FieldLabel>
-                  <Input
-                    id="customer-document"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    maxLength={20}
-                    value={draft.customer.document}
-                    aria-invalid={!!errors['customer.document']}
-                    onChange={(e) => updateCustomer('document', e.target.value)}
-                  />
-                  <FieldError>{errors['customer.document']}</FieldError>
-                </Field>
-                <Field className="sm:col-span-2">
-                  <FieldLabel htmlFor="order-notes">Observações (opcional)</FieldLabel>
-                  <Textarea
-                    id="order-notes"
-                    rows={2}
-                    maxLength={1000}
-                    value={draft.notes}
-                    onChange={(e) => update({ notes: e.target.value })}
-                  />
-                </Field>
-              </FieldGroup>
+              <RecipientFields
+                value={draft}
+                onChange={(recipient) => update(recipient)}
+                errors={errors}
+                idPrefix="order"
+              />
+              <Separator className="my-6" />
+              <Field className="sm:col-span-2">
+                <FieldLabel htmlFor="order-notes">Observações (opcional)</FieldLabel>
+                <Textarea
+                  id="order-notes"
+                  rows={2}
+                  maxLength={1000}
+                  value={draft.notes}
+                  onChange={(e) => update({ notes: e.target.value })}
+                />
+              </Field>
             </CardContent>
           </Card>
         </div>

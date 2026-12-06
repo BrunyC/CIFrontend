@@ -65,6 +65,8 @@ describe('buildOrderInput', () => {
       ok: true,
       input: {
         customer: { name: 'Maria', email: 'maria@x.com', document: '12345678909' },
+        shippingAddress: null,
+        billingAddress: null,
         items: [{ variantId: 'v1', quantity: 2, unitPrice: 3990 }],
         shippingPrice: 1500,
         paid: true,
@@ -85,7 +87,7 @@ describe('buildOrderInput', () => {
       errors: {
         'customer.name': 'Informe o nome do cliente',
         'customer.email': 'E-mail inválido',
-        'customer.document': 'CPF tem 11 dígitos e CNPJ, 14',
+        'customer.document': 'Use os 11 dígitos do CPF ou os 14 caracteres do CNPJ',
         'items.0.quantity': 'Use de 1 a 10.000',
         'items.0.unitPrice': 'Informe o preço',
         discount: 'Valor inválido',

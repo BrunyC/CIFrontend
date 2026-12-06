@@ -1,0 +1,166 @@
+import {
+  cleanDocument,
+  documentError,
+  formatDocument,
+  formatZipCode,
+  isBrazilState,
+} from '@/lib/brazil'
+import type { OrderDetail, PostalAddress, RecipientInput } from './orders-api'
+
+/** Endereço como está na tela (textos digitados). */
+export interface AddressDraft {
+  zipCode: string
+  street: string
+  number: string
+  complement: string
+  district: string
+  city: string
+  state: string
+  /** Vem da busca pelo CEP; o backend confere pelo nome da cidade. */
+  cityCode: string
+}
+
+export interface RecipientDraft {
+  customer: { name: string; phone: string; email: string; document: string }
+  shipping: AddressDraft
+  /** Nota com endereço diferente do de entrega. */
+  billingDifferent: boolean
+  billing: AddressDraft
+}
+
+export const EMPTY_ADDRESS: AddressDraft = {
+  zipCode: '',
+  street: '',
+  number: '',
+  complement: '',
+  district: '',
+  city: '',
+  state: '',
+  cityCode: '',
+}
+
+export const EMPTY_RECIPIENT: RecipientDraft = {
+  customer: { name: '', phone: '', email: '', document: '' },
+  shipping: EMPTY_ADDRESS,
+  billingDifferent: false,
+  billing: EMPTY_ADDRESS,
+}
+
+/** Limite dos campos de endereço na NF-e (igual ao backend). */
+export const MAX_ADDRESS_FIELD = 60
+
+/** Erros por campo: `customer.name`, `shipping.number`, `billing.zipCode`... */
+export type RecipientErrors = Record<string, string>
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+const isBlank = (address: AddressDraft) => Object.values(address).every((v) => !v.trim())
+
+/**
+ * Confere um endereço e devolve o corpo da API: tudo em branco é "sem
+ * endereço" (null); preenchido pela metade marca o que falta.
+ */
+function buildAddress(
+  address: AddressDraft,
+  prefix: string,
+  errors: RecipientErrors,
+): PostalAddress | null {
+  if (isBlank(address)) return null
+  const text = (v: string) => v.replace(/\s+/g, ' ').trim()
+  const zipCode = address.zipCode.replace(/\D/g, '')
+  if (zipCode.length !== 8) errors[`${prefix}.zipCode`] = 'CEP com 8 dígitos'
+  const required: Array<[keyof AddressDraft, string]> = [
+    ['street', 'Informe a rua'],
+    ['number', 'Informe o número (ou S/N)'],
+    ['district', 'Informe o bairro'],
+    ['city', 'Informe a cidade'],
+  ]
+  for (const [field, message] of required) {
+    if (!text(address[field])) errors[`${prefix}.${field}`] = message
+  }
+  for (const field of ['street', 'number', 'complement', 'district', 'city'] as const) {
+    if (text(address[field]).length > MAX_ADDRESS_FIELD) {
+      errors[`${prefix}.${field}`] = `Até ${MAX_ADDRESS_FIELD} caracteres`
+    }
+  }
+  const state = address.state.trim().toUpperCase()
+  if (!isBrazilState(state)) errors[`${prefix}.state`] = 'Escolha a UF'
+  const cityCode = address.cityCode.trim()
+  return {
+    zipCode,
+    street: text(address.street),
+    number: text(address.number),
+    complement: text(address.complement) || null,
+    district: text(address.district),
+    city: text(address.city),
+    state: state as PostalAddress['state'],
+    cityCode: /^\d{7}$/.test(cityCode) ? cityCode : null,
+  }
+}
+
+/** Confere cliente e endereços (as mesmas regras do backend). */
+export function buildRecipient(draft: RecipientDraft, errors: RecipientErrors): RecipientInput {
+  const name = draft.customer.name.trim()
+  if (!name) errors['customer.name'] = 'Informe o nome do cliente'
+  const email = draft.customer.email.trim()
+  if (email && !EMAIL.test(email)) errors['customer.email'] = 'E-mail inválido'
+  const docError = documentError(draft.customer.document)
+  if (docError) errors['customer.document'] = docError
+  const document = cleanDocument(draft.customer.document)
+  const phone = draft.customer.phone.trim()
+
+  const shippingAddress = buildAddress(draft.shipping, 'shipping', errors)
+  let billingAddress: PostalAddress | null = null
+  if (draft.billingDifferent) {
+    billingAddress = buildAddress(draft.billing, 'billing', errors)
+    if (!billingAddress) errors['billing.zipCode'] = 'Preencha o endereço de faturamento'
+  }
+  return {
+    customer: {
+      name,
+      ...(phone && { phone }),
+      ...(email && { email }),
+      ...(document && { document }),
+    },
+    shippingAddress,
+    billingAddress,
+  }
+}
+
+function toAddressDraft(address: PostalAddress | null): AddressDraft {
+  if (!address) return EMPTY_ADDRESS
+  return {
+    zipCode: formatZipCode(address.zipCode),
+    street: address.street,
+    number: address.number,
+    complement: address.complement ?? '',
+    district: address.district,
+    city: address.city,
+    state: address.state,
+    cityCode: address.cityCode ?? '',
+  }
+}
+
+/** Rascunho com os dados do pedido (para corrigir). */
+export function toRecipientDraft(order: OrderDetail): RecipientDraft {
+  return {
+    customer: {
+      name: order.customer.name,
+      phone: order.customer.phone ?? '',
+      email: order.customer.email ?? '',
+      document: order.customer.document ? formatDocument(order.customer.document) : '',
+    },
+    shipping: toAddressDraft(order.shippingAddress),
+    billingDifferent: !!order.billingAddress,
+    billing: toAddressDraft(order.billingAddress),
+  }
+}
+
+/** "Avenida Paulista, 1000 - Sala 4" e "Bela Vista - São Paulo/SP - 01310-100". */
+export function addressLines(address: PostalAddress): [string, string] {
+  const first = [`${address.street}, ${address.number}`, address.complement]
+    .filter(Boolean)
+    .join(' - ')
+  const second = `${address.district} - ${address.city}/${address.state} - ${formatZipCode(address.zipCode)}`
+  return [first, second]
+}
