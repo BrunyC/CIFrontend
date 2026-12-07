@@ -2,6 +2,19 @@ import { api } from '@/lib/api'
 
 export type ListingType = 'gold_special' | 'gold_pro'
 
+/**
+ * Situação do anúncio no canal. Hoje só existem rascunhos (ainda não estão no
+ * canal); publicado, pausado e encerrado chegam com a publicação.
+ */
+export type ListingStatus = 'draft' | 'active' | 'paused' | 'closed'
+
+export const LISTING_STATUS_LABELS: Record<ListingStatus, string> = {
+  draft: 'Rascunho',
+  active: 'Publicado',
+  paused: 'Pausado',
+  closed: 'Encerrado',
+}
+
 export interface ListingAttributeValue {
   id: string
   valueId: string | null
@@ -61,7 +74,7 @@ export interface Readiness {
 export interface ListingSummary {
   id: string
   productId: string
-  status: 'draft'
+  status: ListingStatus
   /** Nome da família no ML: o ML gera o título de cada variação a partir dele. */
   title: string
   categoryId: string | null

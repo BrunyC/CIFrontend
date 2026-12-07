@@ -6,6 +6,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { MoneyInput } from '@/components/money-input'
+import { ChannelBadge } from '@/components/channel-badge'
 import { PageHeader } from '@/components/page-header'
 import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
 import { leaveWithoutPrompt } from '@/lib/unsaved-changes'
@@ -63,6 +64,7 @@ import {
   type DraftState,
 } from './listing-draft'
 import { LISTING_TYPES, listingKeys, listingsApi, type ListingView } from './listings-api'
+import { ListingStatusBadge } from './listing-status-badge'
 import { ReadinessPanel } from './readiness-panel'
 import { VariationPricesField } from './variation-prices-field'
 
@@ -278,11 +280,12 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
         }
         title={
           <span className="flex flex-wrap items-center gap-2">
-            Anúncio no Mercado Livre
-            <Badge variant="outline">Rascunho</Badge>
+            Rascunho de anúncio
+            <ChannelBadge channel="mercadolivre" className="text-sm" />
+            <ListingStatusBadge status={listing.status} />
           </span>
         }
-        description="Fotos, descrição, condição, garantia e embalagem são do produto: alterá-las aqui atualiza o cadastro do produto e os demais anúncios dele."
+        description="Ainda não está no Mercado Livre: ninguém vê nem compra. Fotos, descrição, condição, garantia e embalagem são do produto: alterá-las aqui atualiza o cadastro do produto e os demais anúncios dele."
         actions={
           <AlertDialog>
             <AlertDialogTrigger asChild>

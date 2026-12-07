@@ -3,16 +3,19 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CircleDot,
   Info,
   LoaderCircle,
   Megaphone,
+  PencilLine,
   Search,
   Table2,
   TriangleAlert,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
+import { ChannelBadge } from '@/components/channel-badge'
 import { PageHeader } from '@/components/page-header'
 import { ProductThumbnail } from '@/components/product-thumbnail'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -53,6 +56,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { ApiError } from '@/lib/api'
+import { SALES_CHANNEL_ORDER, SALES_CHANNELS, type SalesChannel } from '@/lib/sales-channels'
 import { listingPriceLabel } from './listing-draft'
 import { CategoryPicker } from './category-picker'
 import {
@@ -64,6 +68,7 @@ import {
   type ListingSituation,
   type ListingsQuery,
 } from './listings-api'
+import { ListingStatusBadge } from './listing-status-badge'
 import { ReadinessBadge } from './readiness-badge'
 
 const PAGE_SIZE = 25
@@ -74,7 +79,14 @@ const SITUATION_PARAM: Record<string, ListingSituation> = {
   pendentes: 'pending',
 }
 
-/** Rascunhos de anúncio do Mercado Livre: revisão e alterações em lote. */
+/** Canal da lista. Por enquanto só o Mercado Livre tem anúncios (a Shopee aparece como "em breve"). */
+const CHANNEL: SalesChannel = 'mercadolivre'
+
+/**
+ * Anúncios por canal e status. Hoje só existem rascunhos do Mercado Livre
+ * (ainda não publicados): a tela deixa isso explícito e já tem o lugar dos
+ * anúncios publicados e dos outros canais.
+ */
 export function ListingsPage() {
   const [params, setParams] = useSearchParams()
   const queryClient = useQueryClient()
@@ -143,8 +155,8 @@ export function ListingsPage() {
       if (result.failed.length === 0) {
         toast.success(
           result.updated === 1
-            ? `${label}: 1 anúncio alterado`
-            : `${label}: ${result.updated} anúncios alterados`,
+            ? `${label}: 1 rascunho alterado`
+            : `${label}: ${result.updated} rascunhos alterados`,
         )
         setSelected(new Map())
       } else {
@@ -170,7 +182,7 @@ export function ListingsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Anúncios"
-        description="Rascunhos de anúncio do Mercado Livre. Revise as pendências e ajuste vários de uma vez."
+        description="Seus anúncios nos canais de venda. Revise as pendências dos rascunhos e ajuste vários de uma vez."
         actions={
           <>
             <Button variant="outline" asChild>
@@ -189,13 +201,48 @@ export function ListingsPage() {
         }
       />
 
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6">
+        <ScopeTabs label="Canal" value={CHANNEL}>
+          {SALES_CHANNEL_ORDER.map((id) => {
+            const info = SALES_CHANNELS[id]
+            return (
+              <TabsTrigger key={id} value={id} disabled={!info.available}>
+                <span className={`size-2 rounded-full ${info.colorClass}`} aria-hidden />
+                {info.label}
+                {!info.available && <SoonTag />}
+              </TabsTrigger>
+            )
+          })}
+        </ScopeTabs>
+        <ScopeTabs label="Status" value="draft">
+          <TabsTrigger value="draft">
+            <PencilLine />
+            Rascunhos{data && ` (${data.counts.all})`}
+          </TabsTrigger>
+          <TabsTrigger value="published" disabled>
+            <CircleDot />
+            Publicados
+            <SoonTag />
+          </TabsTrigger>
+        </ScopeTabs>
+      </div>
+
+      <Alert variant="info">
+        <PencilLine />
+        <AlertDescription>
+          Você está vendo <strong>rascunhos</strong>: eles ainda não estão no{' '}
+          {SALES_CHANNELS[CHANNEL].label} e ninguém pode vê-los ou comprá-los. A publicação direto
+          daqui vem em breve.
+        </AlertDescription>
+      </Alert>
+
       {bulkJobId && (
         <Alert variant="info">
           <Info />
           <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-            Mostrando só os anúncios criados no lote.
+            Mostrando só os rascunhos criados no lote.
             <Button variant="outline" size="sm" onClick={() => updateParams({ lote: null })}>
-              Ver todos os anúncios
+              Ver todos os rascunhos
             </Button>
           </AlertDescription>
         </Alert>
@@ -208,10 +255,10 @@ export function ListingsPage() {
           </InputGroupAddon>
           <InputGroupInput
             type="search"
-            placeholder="Buscar pelo título"
+            placeholder="Buscar rascunhos pelo título"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            aria-label="Buscar anúncios"
+            aria-label="Buscar rascunhos"
           />
         </InputGroup>
         <Select
@@ -252,8 +299,8 @@ export function ListingsPage() {
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-info/40 bg-accent px-4 py-2.5 text-sm">
           <span className="mr-1 font-medium">
             {selected.size === 1
-              ? '1 anúncio selecionado'
-              : `${selected.size} anúncios selecionados`}
+              ? '1 rascunho selecionado'
+              : `${selected.size} rascunhos selecionados`}
           </span>
           <Button variant="ghost" size="sm" onClick={() => setSelected(new Map())}>
             Limpar seleção
@@ -331,10 +378,10 @@ export function ListingsPage() {
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
             {filtered || bulkJobId ? (
-              'Nenhum anúncio encontrado com esses filtros.'
+              'Nenhum rascunho encontrado com esses filtros.'
             ) : (
               <div className="space-y-3">
-                <p>Nenhum anúncio ainda.</p>
+                <p>Nenhum rascunho de anúncio ainda.</p>
                 <p className="text-sm">
                   Selecione produtos na lista de{' '}
                   <Link to="/produtos" className="font-medium text-primary hover:underline">
@@ -356,7 +403,7 @@ export function ListingsPage() {
           />
           <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
             <span>
-              {data.total} {data.total === 1 ? 'anúncio' : 'anúncios'}
+              {data.total} {data.total === 1 ? 'rascunho' : 'rascunhos'}
             </span>
             {totalPages > 1 && (
               <div className="flex items-center gap-2">
@@ -443,10 +490,11 @@ function ListingsTable({ rows, stale, selected, onSelectedChange }: ListingsTabl
                 />
               </TableHead>
               <TableHead>Anúncio</TableHead>
+              <TableHead className="hidden sm:table-cell">Canal</TableHead>
               <TableHead className="hidden lg:table-cell">Categoria</TableHead>
               <TableHead className="hidden md:table-cell">Tipo</TableHead>
               <TableHead className="text-right">Preço</TableHead>
-              <TableHead className="pr-6">Situação</TableHead>
+              <TableHead className="pr-6">Status</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -485,6 +533,9 @@ function ListingsTable({ rows, stale, selected, onSelectedChange }: ListingsTabl
                       </div>
                     </div>
                   </TableCell>
+                  <TableCell className="hidden sm:table-cell">
+                    <ChannelBadge channel={CHANNEL} />
+                  </TableCell>
                   <TableCell className="hidden max-w-48 truncate lg:table-cell">
                     {r.categoryName ?? <span className="text-muted-foreground">Sem categoria</span>}
                   </TableCell>
@@ -496,10 +547,15 @@ function ListingsTable({ rows, stale, selected, onSelectedChange }: ListingsTabl
                     className="pr-6"
                     title={blockers.map((b) => `• ${b.message}`).join('\n') || undefined}
                   >
-                    <ReadinessBadge
-                      ready={ready}
-                      count={r.readiness ? blockers.length : r.blockerCount}
-                    />
+                    <div className="flex flex-col items-start gap-1 xl:flex-row xl:items-center">
+                      <ListingStatusBadge status={r.status} />
+                      {r.status === 'draft' && (
+                        <ReadinessBadge
+                          ready={ready}
+                          count={r.readiness ? blockers.length : r.blockerCount}
+                        />
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               )
@@ -508,6 +564,34 @@ function ListingsTable({ rows, stale, selected, onSelectedChange }: ListingsTabl
         </Table>
       </CardContent>
     </Card>
+  )
+}
+
+/** Grupo de abas de escopo (canal, status) com rótulo à esquerda. */
+function ScopeTabs({
+  label,
+  value,
+  children,
+}: {
+  label: string
+  value: string
+  children: ReactNode
+}) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <Tabs value={value}>
+        <TabsList aria-label={label}>{children}</TabsList>
+      </Tabs>
+    </div>
+  )
+}
+
+function SoonTag() {
+  return (
+    <span className="rounded-full bg-warning/20 px-1.5 py-px text-[0.65rem] font-medium text-warning-foreground">
+      Em breve
+    </span>
   )
 }
 
