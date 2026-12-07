@@ -3,6 +3,7 @@ import { ArrowRight, ChevronRight, LoaderCircle, Megaphone, Plus, RefreshCw } fr
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
+import { ChannelBadge } from '@/components/channel-badge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -10,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { ApiError } from '@/lib/api'
 import { listingPriceLabel } from './listing-draft'
 import { listingKeys, listingsApi } from './listings-api'
+import { ListingStatusBadge } from './listing-status-badge'
 import { ReadinessBadge } from './readiness-badge'
 
 /**
@@ -174,9 +176,13 @@ export function ProductListingsCard({
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{l.title}</span>
-                    <span className="block truncate text-sm text-muted-foreground">
-                      Mercado Livre · {l.listingTypeName}
-                      {l.categoryName && ` · ${l.categoryName}`}
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                      <ChannelBadge channel="mercadolivre" />
+                      <ListingStatusBadge status={l.status} />
+                      <span className="truncate">
+                        {l.listingTypeName}
+                        {l.categoryName && ` · ${l.categoryName}`}
+                      </span>
                     </span>
                   </span>
                   {l.productChanges.length > 0 && <Badge variant="outline">Desatualizado</Badge>}
