@@ -24,6 +24,12 @@ export const integrationsApi = {
     api<void>(`/integrations/mercadolivre/accounts/${encodeURIComponent(mlUserId)}`, {
       method: 'DELETE',
     }),
+
+  /** Importa de novo os pedidos dos últimos 30 dias (em segundo plano). */
+  syncMeliOrders: (mlUserId: string) =>
+    api<void>(`/integrations/mercadolivre/accounts/${encodeURIComponent(mlUserId)}/orders/sync`, {
+      method: 'POST',
+    }),
 }
 
 /** Resultado do retorno do ML (`/integracoes?mercadolivre=...&motivo=...`). */

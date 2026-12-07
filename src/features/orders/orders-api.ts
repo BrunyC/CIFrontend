@@ -33,8 +33,10 @@ export interface OrderPage {
 }
 
 export interface OrderItem {
-  variantId: string
-  productId: string
+  /** null: item de canal cujo SKU não está no catálogo (não mexe no estoque). */
+  variantId: string | null
+  productId: string | null
+  /** Vazio quando o anúncio do canal não tem SKU. */
   sku: string
   productName: string
   label: string
@@ -44,6 +46,11 @@ export interface OrderItem {
   /** Centavos. */
   unitPrice: number
   total: number
+  /** Ligado a uma variação do catálogo. */
+  linked: boolean
+  /** Anúncio e variação no canal (pedido importado). */
+  externalItemId: string | null
+  externalVariationId: string | null
 }
 
 export interface OrderCustomer {
@@ -112,6 +119,9 @@ export interface OrderDetail {
   /** Cliente e endereços ainda podem ser corrigidos (não cancelado nem devolvido). */
   customerEditable: boolean
   items: OrderItem[]
+  /** Pedido de canal: tarifas (centavos) e comprador como o canal informou. */
+  channelFees: { saleFee: number; shippingCost: number } | null
+  channelBuyer: { externalId: string; nickname: string | null } | null
   itemsTotal: number
   shippingPrice: number
   discount: number
