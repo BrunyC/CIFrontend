@@ -150,8 +150,12 @@ export interface OrderDetail {
   updatedAt: string
 }
 
+/** Ordenação dos pedidos ("-" = decrescente). */
+export type OrderSort = 'number' | '-number' | 'customer' | '-customer' | 'total' | '-total'
+
 export interface ListOrdersParams {
   search?: string
+  sort?: OrderSort
   status?: OrderStatus
   channel?: OrderChannel
   /** AAAA-MM-DD (fuso de Brasília). */

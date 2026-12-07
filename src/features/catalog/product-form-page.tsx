@@ -327,7 +327,7 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
       )}
 
       <div className="fixed inset-x-0 bottom-0 z-10 border-t bg-background/95 backdrop-blur lg:left-64">
-        <div className="mx-auto flex max-w-6xl flex-wrap justify-end gap-2 px-4 py-3 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap justify-end gap-2 px-4 py-3 sm:px-6 lg:px-8">
           <Button type="button" variant="ghost" onClick={() => navigate('/produtos')}>
             {product ? 'Voltar' : 'Cancelar'}
           </Button>

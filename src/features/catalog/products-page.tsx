@@ -13,8 +13,10 @@ import {
   TriangleAlert,
   Upload,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
+import { ColumnHeader } from '@/components/column-header'
+import { EmptyFilterResult } from '@/components/empty-filter-result'
 import { PageHeader } from '@/components/page-header'
 import { ProductThumbnail } from '@/components/product-thumbnail'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -52,6 +54,7 @@ import {
   catalogApi,
   type CatalogStatus,
   type ProductKind,
+  type ProductSort,
   type ProductSummary,
 } from './catalog-api'
 import { catalogKeys, useProducts } from './use-catalog'
@@ -66,10 +69,34 @@ const KIND_PARAM: Record<KindFilter, ProductKind | undefined> = {
   kits: 'kit',
 }
 
+type VariationsFilter = 'com' | 'sem'
+const VARIATIONS_PARAM: Record<VariationsFilter, 'with' | 'without'> = {
+  com: 'with',
+  sem: 'without',
+}
+const DEFAULT_SORT: ProductSort = 'name'
+const PRODUCT_SORTS: readonly string[] = [
+  'name',
+  '-name',
+  'sku',
+  '-sku',
+  'price',
+  '-price',
+  'updatedAt',
+  '-updatedAt',
+]
+
 export function ProductsPage() {
   const [params, setParams] = useSearchParams()
   const status: CatalogStatus = params.get('situacao') === 'arquivados' ? 'archived' : 'active'
   const kindFilter = (params.get('tipo') as KindFilter | null) ?? 'todos'
+  const variationsParam = params.get('variacoes')
+  const variationsFilter =
+    variationsParam === 'com' || variationsParam === 'sem' ? variationsParam : null
+  const sortParam = params.get('ordem')
+  /** Padrão: nome A → Z (fica fora da URL). */
+  const sort: ProductSort =
+    sortParam && PRODUCT_SORTS.includes(sortParam) ? (sortParam as ProductSort) : DEFAULT_SORT
   const page = Math.max(1, Number(params.get('pagina')) || 1)
   const [search, setSearch] = useState(params.get('busca') ?? '')
   const debouncedSearch = useDebouncedValue(search.trim())
@@ -145,12 +172,68 @@ export function ProductsPage() {
     search: params.get('busca') ?? undefined,
     status,
     kind: KIND_PARAM[kindFilter] ?? undefined,
+    variations: variationsFilter ? VARIATIONS_PARAM[variationsFilter] : undefined,
+    sort,
     page,
     pageSize: PAGE_SIZE,
   })
   const data = query.data
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
-  const filtered = !!params.get('busca') || kindFilter !== 'todos' || status === 'archived'
+  const filtered =
+    !!params.get('busca') ||
+    kindFilter !== 'todos' ||
+    variationsFilter !== null ||
+    status === 'archived'
+
+  function clearFilters() {
+    setSearch('')
+    updateParams({ busca: null, tipo: null, variacoes: null })
+  }
+
+  const head = (
+    <>
+      <ColumnHeader
+        label="Produto"
+        sort={{ field: 'name', ascLabel: 'Nome A → Z', descLabel: 'Nome Z → A' }}
+        currentSort={sort}
+        onSortChange={(v) => updateParams({ ordem: v === DEFAULT_SORT ? null : v })}
+        filter={{
+          options: [
+            { value: 'produtos', label: 'Produtos simples' },
+            { value: 'kits', label: 'Kits' },
+          ],
+          value: kindFilter === 'todos' ? null : kindFilter,
+          onChange: (v) => updateParams({ tipo: v }),
+        }}
+      />
+      <ColumnHeader
+        label="SKU"
+        sort={{ field: 'sku', ascLabel: 'SKU A → Z', descLabel: 'SKU Z → A' }}
+        currentSort={sort}
+        onSortChange={(v) => updateParams({ ordem: v === DEFAULT_SORT ? null : v })}
+      />
+      <ColumnHeader
+        label="Variações"
+        className="hidden md:table-cell"
+        filter={{
+          options: [
+            { value: 'com', label: 'Com variações' },
+            { value: 'sem', label: 'Sem variações' },
+          ],
+          value: variationsFilter,
+          onChange: (v) => updateParams({ variacoes: v }),
+        }}
+      />
+      <ColumnHeader
+        label="Preço"
+        className="pr-6 text-right"
+        align="end"
+        sort={{ field: 'price', ascLabel: 'Menor preço', descLabel: 'Maior preço' }}
+        currentSort={sort}
+        onSortChange={(v) => updateParams({ ordem: v === DEFAULT_SORT ? null : v })}
+      />
+    </>
+  )
 
   return (
     <div className="space-y-6">
@@ -228,16 +311,8 @@ export function ProductsPage() {
         </Alert>
       ) : !data ? (
         <ProductsTableSkeleton />
-      ) : data.items.length === 0 ? (
-        filtered ? (
-          <Card>
-            <CardContent className="py-12 text-center text-muted-foreground">
-              Nenhum produto encontrado com esses filtros.
-            </CardContent>
-          </Card>
-        ) : (
-          <EmptyCatalog />
-        )
+      ) : data.items.length === 0 && !filtered ? (
+        <EmptyCatalog />
       ) : (
         <>
           {selected.size > 0 && (
@@ -306,6 +381,24 @@ export function ProductsPage() {
           </AlertDialog>
           <ProductsTable
             products={data.items}
+            head={head}
+            empty={
+              <EmptyFilterResult
+                message={
+                  status === 'archived' &&
+                  kindFilter === 'todos' &&
+                  !variationsFilter &&
+                  !params.get('busca')
+                    ? 'Nenhum produto arquivado.'
+                    : 'Nenhum produto encontrado com esses filtros.'
+                }
+                onClear={
+                  kindFilter !== 'todos' || variationsFilter || params.get('busca')
+                    ? clearFilters
+                    : undefined
+                }
+              />
+            }
             stale={query.isPlaceholderData}
             selected={selected}
             onSelectedChange={setSelected}
@@ -348,13 +441,24 @@ export function ProductsPage() {
 
 interface ProductsTableProps {
   products: ProductSummary[]
+  /** Cabeçalhos das colunas (ordenação e filtros ficam na página). */
+  head: ReactNode
+  /** Mostrado no lugar das linhas quando os filtros não encontram nada. */
+  empty: ReactNode
   stale: boolean
   /** Seleção para anunciar em lote; null esconde as caixas (ex.: arquivados). */
   selected: Map<string, string> | null
   onSelectedChange: (selected: Map<string, string>) => void
 }
 
-function ProductsTable({ products, stale, selected, onSelectedChange }: ProductsTableProps) {
+function ProductsTable({
+  products,
+  head,
+  empty,
+  stale,
+  selected,
+  onSelectedChange,
+}: ProductsTableProps) {
   const navigate = useNavigate()
   const pageSelected = selected ? products.filter((p) => selected.has(p.id)).length : 0
   const allOnPage = pageSelected > 0 && pageSelected === products.length
@@ -392,13 +496,15 @@ function ProductsTable({ products, stale, selected, onSelectedChange }: Products
                   />
                 </TableHead>
               )}
-              <TableHead className={selected ? '' : 'pl-6'}>Produto</TableHead>
-              <TableHead>SKU</TableHead>
-              <TableHead className="hidden md:table-cell">Variações</TableHead>
-              <TableHead className="pr-6 text-right">Preço</TableHead>
+              {head}
             </TableRow>
           </TableHeader>
           <TableBody>
+            {products.length === 0 && (
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={100}>{empty}</TableCell>
+              </TableRow>
+            )}
             {products.map((p) => (
               <TableRow
                 key={p.id}

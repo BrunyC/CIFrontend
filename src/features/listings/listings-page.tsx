@@ -3,22 +3,39 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  CircleOff,
   CircleDot,
   Info,
   LoaderCircle,
   Megaphone,
   PencilLine,
+  Rocket,
   Search,
   Table2,
+  Trash2,
   TriangleAlert,
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { ChannelBadge } from '@/components/channel-badge'
+import { ColumnHeader } from '@/components/column-header'
+import { EmptyFilterResult } from '@/components/empty-filter-result'
+import { DateRangeFilter } from '@/components/date-range-filter'
 import { PageHeader } from '@/components/page-header'
 import { ProductThumbnail } from '@/components/product-thumbnail'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -65,13 +82,19 @@ import {
   listingsApi,
   type BulkUpdateInput,
   type ListingRow,
+  type ListingScope,
   type ListingSituation,
+  type ListingSort,
+  type ListingType,
   type ListingsQuery,
 } from './listings-api'
 import { ListingStatusBadge } from './listing-status-badge'
 import { ReadinessBadge } from './readiness-badge'
+import { BulkPublishDialog } from './bulk-publish-dialog'
+import { isReadyRow } from './publication'
 
 const PAGE_SIZE = 25
+const DEFAULT_SORT: ListingSort = 'title'
 const ALL_CATEGORIES = 'todas'
 
 const SITUATION_PARAM: Record<string, ListingSituation> = {
@@ -79,18 +102,35 @@ const SITUATION_PARAM: Record<string, ListingSituation> = {
   pendentes: 'pending',
 }
 
+/** Filtro de situação na aba Publicados (`?estado=`). */
+const STATE_PARAM: Record<string, 'active' | 'paused' | 'closed'> = {
+  ativos: 'active',
+  pausados: 'paused',
+  encerrados: 'closed',
+}
+const STATE_LABELS: Record<string, string> = {
+  ativos: 'Publicados',
+  pausados: 'Pausados',
+  encerrados: 'Encerrados',
+}
+
+/** `?status=publicados` mostra os publicados; sem o parâmetro, os rascunhos. */
+const SCOPE_PARAM: Record<string, ListingScope> = { publicados: 'published' }
+
 /** Canal da lista. Por enquanto só o Mercado Livre tem anúncios (a Shopee aparece como "em breve"). */
 const CHANNEL: SalesChannel = 'mercadolivre'
 
 /**
- * Anúncios por canal e status. Hoje só existem rascunhos do Mercado Livre
- * (ainda não publicados): a tela deixa isso explícito e já tem o lugar dos
- * anúncios publicados e dos outros canais.
+ * Anúncios por canal e status: rascunhos (ainda não estão no canal) ou
+ * publicados. A tela deixa explícito o que se está vendo e já tem o lugar dos
+ * outros canais.
  */
 export function ListingsPage() {
   const [params, setParams] = useSearchParams()
   const queryClient = useQueryClient()
-  const situationParam = params.get('situacao') ?? 'todos'
+  const scope: ListingScope = SCOPE_PARAM[params.get('status') ?? ''] ?? 'draft'
+  const drafts = scope === 'draft'
+  const situationParam = drafts ? (params.get('situacao') ?? 'todos') : 'todos'
   const categoryId = params.get('categoria') ?? undefined
   const bulkJobId = params.get('lote') ?? undefined
   const page = Math.max(1, Number(params.get('pagina')) || 1)
@@ -99,6 +139,9 @@ export function ListingsPage() {
   const [selected, setSelected] = useState<Map<string, ListingRow>>(new Map())
   const [applying, setApplying] = useState(false)
   const [categoryDialog, setCategoryDialog] = useState(false)
+  const [deleteDialog, setDeleteDialog] = useState(false)
+  const [publishDialog, setPublishDialog] = useState(false)
+  const [closeDialog, setCloseDialog] = useState(false)
 
   function updateParams(changes: Record<string, string | null>) {
     setParams(
@@ -122,7 +165,22 @@ export function ListingsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só reage à busca
   }, [debouncedSearch])
 
+  /** Padrão: título A → Z (fica fora da URL). */
+  const sort: ListingSort = (params.get('ordem') as ListingSort | null) ?? DEFAULT_SORT
+  const typeFilter = (params.get('tipo') as ListingType | null) ?? null
+  const shippingFilter = params.get('frete')
+  const stateFilter = drafts ? null : params.get('estado')
+  const dateFrom = drafts ? null : params.get('de')
+  const dateTo = drafts ? null : params.get('ate')
   const listQuery: ListingsQuery = {
+    scope,
+    sort,
+    listingType: typeFilter ?? undefined,
+    freeShipping:
+      shippingFilter === 'gratis' ? true : shippingFilter === 'comprador' ? false : undefined,
+    status: STATE_PARAM[stateFilter ?? ''],
+    publishedFrom: dateFrom ? new Date(`${dateFrom}T00:00:00`).toISOString() : undefined,
+    publishedTo: dateTo ? new Date(`${dateTo}T23:59:59.999`).toISOString() : undefined,
     search: params.get('busca') ?? undefined,
     situation: SITUATION_PARAM[situationParam],
     categoryId,
@@ -137,7 +195,31 @@ export function ListingsPage() {
   })
   const data = query.data
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
-  const filtered = !!params.get('busca') || !!categoryId || situationParam !== 'todos'
+  const filtered =
+    !!params.get('busca') ||
+    !!categoryId ||
+    situationParam !== 'todos' ||
+    !!typeFilter ||
+    !!shippingFilter ||
+    !!stateFilter ||
+    !!dateFrom ||
+    !!dateTo
+
+  /** Tira todos os filtros (mantém a aba, a ordenação e o lote). */
+  function clearFilters() {
+    setSearch('')
+    updateParams({
+      busca: null,
+      situacao: null,
+      categoria: null,
+      tipo: null,
+      frete: null,
+      estado: null,
+      de: null,
+      ate: null,
+      canal: null,
+    })
+  }
 
   async function apply(changes: Omit<BulkUpdateInput, 'ids'>, label: string) {
     setApplying(true)
@@ -176,6 +258,66 @@ export function ListingsPage() {
     }
   }
 
+  /** Remove do ML os anúncios selecionados; os que falharem continuam selecionados. */
+  async function closeSelected() {
+    setApplying(true)
+    const ids = [...selected.keys()]
+    try {
+      const result = await listingsApi.bulkClose(ids)
+      for (const id of ids) void queryClient.invalidateQueries({ queryKey: listingKeys.detail(id) })
+      await queryClient.invalidateQueries({ queryKey: listingKeys.lists() })
+      const done =
+        result.closed === 1
+          ? '1 anúncio removido do Mercado Livre'
+          : `${result.closed} anúncios removidos do Mercado Livre`
+      if (result.failed.length === 0) {
+        toast.success(done)
+        setSelected(new Map())
+      } else {
+        toast.warning(`${done}, ${result.failed.length} não`, {
+          description: result.failed
+            .slice(0, 3)
+            .map((f) => `${f.title ?? 'Anúncio'}: ${f.message}`)
+            .join('\n'),
+        })
+        setSelected(new Map([...selected].filter(([id]) => result.failed.some((f) => f.id === id))))
+      }
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Não foi possível remover os anúncios.')
+    } finally {
+      setApplying(false)
+    }
+  }
+
+  /** Exclui os rascunhos selecionados; os que falharem continuam selecionados. */
+  async function removeSelected() {
+    setApplying(true)
+    const ids = [...selected.keys()]
+    try {
+      const result = await listingsApi.bulkDelete(ids)
+      for (const id of ids) queryClient.removeQueries({ queryKey: listingKeys.detail(id) })
+      await queryClient.invalidateQueries({ queryKey: listingKeys.lists() })
+      const done =
+        result.deleted === 1 ? '1 rascunho excluído' : `${result.deleted} rascunhos excluídos`
+      if (result.failed.length === 0) {
+        toast.success(done)
+        setSelected(new Map())
+      } else {
+        toast.warning(`${done}, ${result.failed.length} não`, {
+          description: result.failed
+            .slice(0, 3)
+            .map((f) => `${f.title ?? 'Anúncio'}: ${f.message}`)
+            .join('\n'),
+        })
+        setSelected(new Map([...selected].filter(([id]) => result.failed.some((f) => f.id === id))))
+      }
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Não foi possível excluir os rascunhos.')
+    } finally {
+      setApplying(false)
+    }
+  }
+
   const firstSelected = selected.values().next().value
 
   return (
@@ -191,12 +333,14 @@ export function ListingsPage() {
                 Anunciar produtos
               </Link>
             </Button>
-            <Button asChild>
-              <Link to={gridLink(params)}>
-                <Table2 />
-                Preencher em grade
-              </Link>
-            </Button>
+            {drafts && (
+              <Button asChild>
+                <Link to={gridLink(params)}>
+                  <Table2 />
+                  Preencher em grade
+                </Link>
+              </Button>
+            )}
           </>
         }
       />
@@ -214,27 +358,52 @@ export function ListingsPage() {
             )
           })}
         </ScopeTabs>
-        <ScopeTabs label="Status" value="draft">
+        <ScopeTabs
+          label="Status"
+          value={scope}
+          onValueChange={(v) => {
+            setSelected(new Map())
+            updateParams({
+              status: v === 'published' ? 'publicados' : null,
+              situacao: null,
+              categoria: null,
+              estado: null,
+              de: null,
+              ate: null,
+              ordem: null,
+            })
+          }}
+        >
           <TabsTrigger value="draft">
             <PencilLine />
-            Rascunhos{data && ` (${data.counts.all})`}
+            Rascunhos{data && ` (${data.scopeCounts.draft})`}
           </TabsTrigger>
-          <TabsTrigger value="published" disabled>
+          <TabsTrigger value="published">
             <CircleDot />
-            Publicados
-            <SoonTag />
+            Publicados{data && ` (${data.scopeCounts.published})`}
           </TabsTrigger>
         </ScopeTabs>
       </div>
 
-      <Alert variant="info">
-        <PencilLine />
-        <AlertDescription>
-          Você está vendo <strong>rascunhos</strong>: eles ainda não estão no{' '}
-          {SALES_CHANNELS[CHANNEL].label} e ninguém pode vê-los ou comprá-los. A publicação direto
-          daqui vem em breve.
-        </AlertDescription>
-      </Alert>
+      {drafts ? (
+        <Alert variant="info">
+          <PencilLine />
+          <AlertDescription>
+            Você está vendo <strong>rascunhos</strong>: eles ainda não estão no{' '}
+            {SALES_CHANNELS[CHANNEL].label} e ninguém pode vê-los ou comprá-los. Abra um rascunho
+            pronto e clique em Publicar.
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <Alert variant="info">
+          <CircleDot />
+          <AlertDescription>
+            Você está vendo anúncios <strong>publicados</strong> no {SALES_CHANNELS[CHANNEL].label}.
+            Alterações de preço e estoque ainda não são enviadas ao canal: ajuste por lá por
+            enquanto.
+          </AlertDescription>
+        </Alert>
+      )}
 
       {bulkJobId && (
         <Alert variant="info">
@@ -255,10 +424,10 @@ export function ListingsPage() {
           </InputGroupAddon>
           <InputGroupInput
             type="search"
-            placeholder="Buscar rascunhos pelo título"
+            placeholder={drafts ? 'Buscar rascunhos pelo título' : 'Buscar anúncios pelo título'}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            aria-label="Buscar rascunhos"
+            aria-label={drafts ? 'Buscar rascunhos' : 'Buscar anúncios'}
           />
         </InputGroup>
         <Select
@@ -280,22 +449,50 @@ export function ListingsPage() {
             ))}
           </SelectContent>
         </Select>
-        <Tabs
-          className="lg:ml-auto"
-          value={situationParam}
-          onValueChange={(v) => updateParams({ situacao: v === 'todos' ? null : v })}
-        >
-          <TabsList>
-            <TabsTrigger value="todos">Todos{data && ` (${data.counts.all})`}</TabsTrigger>
-            <TabsTrigger value="prontos">Prontos{data && ` (${data.counts.ready})`}</TabsTrigger>
-            <TabsTrigger value="pendentes">
-              Com pendências{data && ` (${data.counts.pending})`}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+        {drafts && (
+          <Tabs
+            className="lg:ml-auto"
+            value={situationParam}
+            onValueChange={(v) => updateParams({ situacao: v === 'todos' ? null : v })}
+          >
+            <TabsList>
+              <TabsTrigger value="todos">Todos{data && ` (${data.counts.all})`}</TabsTrigger>
+              <TabsTrigger value="prontos">Prontos{data && ` (${data.counts.ready})`}</TabsTrigger>
+              <TabsTrigger value="pendentes">
+                Com pendências{data && ` (${data.counts.pending})`}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        )}
       </div>
 
-      {selected.size > 0 && (
+      {!drafts && selected.size > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-info/40 bg-accent px-4 py-2.5 text-sm">
+          <span className="mr-1 font-medium">
+            {selected.size === 1
+              ? '1 anúncio selecionado'
+              : `${selected.size} anúncios selecionados`}
+          </span>
+          <Button variant="ghost" size="sm" onClick={() => setSelected(new Map())}>
+            Limpar seleção
+          </Button>
+          <div className="flex flex-wrap gap-2 sm:ml-auto">
+            {applying && <LoaderCircle className="size-4 animate-spin self-center" />}
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={applying}
+              onClick={() => setCloseDialog(true)}
+              className="text-destructive hover:text-destructive"
+            >
+              <CircleOff />
+              Remover do Mercado Livre
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {drafts && selected.size > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg border border-info/40 bg-accent px-4 py-2.5 text-sm">
           <span className="mr-1 font-medium">
             {selected.size === 1
@@ -353,6 +550,29 @@ export function ListingsPage() {
             >
               Trocar categoria
             </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={applying}
+              onClick={() => setDeleteDialog(true)}
+              className="text-destructive hover:text-destructive"
+            >
+              <Trash2 />
+              Excluir
+            </Button>
+            <Button
+              size="sm"
+              disabled={applying || ![...selected.values()].some(isReadyRow)}
+              title={
+                [...selected.values()].some(isReadyRow)
+                  ? undefined
+                  : 'Nenhum dos selecionados está pronto para publicar'
+              }
+              onClick={() => setPublishDialog(true)}
+            >
+              <Rocket />
+              Publicar
+            </Button>
           </div>
         </div>
       )}
@@ -374,11 +594,17 @@ export function ListingsPage() {
             ))}
           </CardContent>
         </Card>
-      ) : data.items.length === 0 ? (
+      ) : data.items.length === 0 && !filtered && !bulkJobId ? (
         <Card>
           <CardContent className="py-12 text-center text-muted-foreground">
-            {filtered || bulkJobId ? (
-              'Nenhum rascunho encontrado com esses filtros.'
+            {!drafts ? (
+              <div className="space-y-3">
+                <p>Nenhum anúncio publicado ainda.</p>
+                <p className="text-sm">
+                  Abra um rascunho pronto e clique em Publicar para colocá-lo no{' '}
+                  {SALES_CHANNELS[CHANNEL].label}.
+                </p>
+              </div>
             ) : (
               <div className="space-y-3">
                 <p>Nenhum rascunho de anúncio ainda.</p>
@@ -398,12 +624,155 @@ export function ListingsPage() {
           <ListingsTable
             rows={data.items}
             stale={query.isPlaceholderData}
+            showPublishedAt={!drafts}
+            empty={
+              <EmptyFilterResult
+                message={
+                  drafts
+                    ? 'Nenhum rascunho encontrado com esses filtros.'
+                    : 'Nenhum anúncio publicado encontrado com esses filtros.'
+                }
+                onClear={filtered ? clearFilters : undefined}
+              />
+            }
+            head={
+              <>
+                <ColumnHeader
+                  label="Anúncio"
+                  sort={{ field: 'title', ascLabel: 'A → Z', descLabel: 'Z → A' }}
+                  currentSort={sort}
+                  onSortChange={(v) => updateParams({ ordem: v === DEFAULT_SORT ? null : v })}
+                />
+                <ColumnHeader
+                  label="Canal"
+                  className="hidden sm:table-cell"
+                  filter={{
+                    value: params.get('canal'),
+                    onChange: (v) => updateParams({ canal: v }),
+                    allLabel: 'Todos os canais',
+                    options: SALES_CHANNEL_ORDER.map((id) => ({
+                      value: id,
+                      disabled: !SALES_CHANNELS[id].available,
+                      label: (
+                        <>
+                          {SALES_CHANNELS[id].label}
+                          {!SALES_CHANNELS[id].available && <SoonTag />}
+                        </>
+                      ),
+                    })),
+                  }}
+                />
+                <ColumnHeader
+                  label="Categoria"
+                  className="hidden lg:table-cell"
+                  sort={{ field: 'categoryName', ascLabel: 'A → Z', descLabel: 'Z → A' }}
+                  currentSort={sort}
+                  onSortChange={(v) => updateParams({ ordem: v === DEFAULT_SORT ? null : v })}
+                  filter={{
+                    value: categoryId ?? null,
+                    onChange: (v) => updateParams({ categoria: v }),
+                    allLabel: 'Todas as categorias',
+                    options: data.categories.map((c) => ({
+                      value: c.id,
+                      label: `${c.name} (${c.count})`,
+                    })),
+                  }}
+                />
+                <ColumnHeader
+                  label="Tipo"
+                  className="hidden md:table-cell"
+                  filter={{
+                    value: typeFilter,
+                    onChange: (v) => updateParams({ tipo: v }),
+                    options: LISTING_TYPES.map((t) => ({ value: t.value, label: t.label })),
+                  }}
+                />
+                <ColumnHeader
+                  label="Frete"
+                  className="hidden md:table-cell"
+                  filter={{
+                    value: shippingFilter,
+                    onChange: (v) => updateParams({ frete: v }),
+                    options: [
+                      { value: 'gratis', label: 'Grátis' },
+                      { value: 'comprador', label: 'Pago pelo comprador' },
+                    ],
+                  }}
+                />
+                {!drafts && (
+                  <ColumnHeader
+                    label="Data"
+                    className="hidden sm:table-cell"
+                    sort={{
+                      field: 'publishedAt',
+                      ascLabel: 'Mais antigas primeiro',
+                      descLabel: 'Mais recentes primeiro',
+                    }}
+                    currentSort={sort}
+                    onSortChange={(v) => updateParams({ ordem: v === DEFAULT_SORT ? null : v })}
+                    customFilter={{
+                      active: !!dateFrom || !!dateTo,
+                      content: (
+                        <DateRangeFilter
+                          from={dateFrom}
+                          to={dateTo}
+                          onChange={(from, to) => updateParams({ de: from, ate: to })}
+                        />
+                      ),
+                    }}
+                  />
+                )}
+                <ColumnHeader
+                  label="Preço"
+                  className="text-right"
+                  align="end"
+                  sort={{
+                    field: 'price',
+                    ascLabel: 'Menor preço primeiro',
+                    descLabel: 'Maior preço primeiro',
+                  }}
+                  currentSort={sort}
+                  onSortChange={(v) => updateParams({ ordem: v === DEFAULT_SORT ? null : v })}
+                />
+                <ColumnHeader
+                  label="Status"
+                  className="pr-6"
+                  align="end"
+                  filter={
+                    drafts
+                      ? {
+                          value: situationParam === 'todos' ? null : situationParam,
+                          onChange: (v) => updateParams({ situacao: v }),
+                          options: [
+                            { value: 'prontos', label: 'Prontos' },
+                            { value: 'pendentes', label: 'Com pendências' },
+                          ],
+                        }
+                      : {
+                          value: stateFilter,
+                          onChange: (v) => updateParams({ estado: v }),
+                          options: Object.entries(STATE_LABELS).map(([value, label]) => ({
+                            value,
+                            label,
+                          })),
+                        }
+                  }
+                />
+              </>
+            }
             selected={selected}
             onSelectedChange={setSelected}
           />
           <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
             <span>
-              {data.total} {data.total === 1 ? 'rascunho' : 'rascunhos'}
+              {data.total}{' '}
+              {drafts
+                ? data.total === 1
+                  ? 'rascunho'
+                  : 'rascunhos'
+                : data.total === 1
+                  ? 'anúncio publicado'
+                  : 'anúncios publicados'}
             </span>
             {totalPages > 1 && (
               <div className="flex items-center gap-2">
@@ -434,6 +803,60 @@ export function ListingsPage() {
         </>
       )}
 
+      <BulkPublishDialog
+        open={publishDialog}
+        onOpenChange={setPublishDialog}
+        rows={[...selected.values()]}
+        onFinished={(failedIds) =>
+          setSelected(new Map([...selected].filter(([id]) => failedIds.includes(id))))
+        }
+      />
+
+      <AlertDialog open={closeDialog} onOpenChange={setCloseDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {selected.size === 1
+                ? 'Remover o anúncio selecionado do Mercado Livre?'
+                : `Remover os ${selected.size} anúncios selecionados do Mercado Livre?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Os anúncios são encerrados no Mercado Livre: saem do ar e ninguém mais pode
+              comprá-los. Pedidos já feitos não são afetados. O Mercado Livre não reativa anúncio
+              encerrado: para vender de novo, crie um novo rascunho.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => void closeSelected()}>
+              Remover do Mercado Livre
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={deleteDialog} onOpenChange={setDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {selected.size === 1
+                ? 'Excluir o rascunho selecionado?'
+                : `Excluir os ${selected.size} rascunhos selecionados?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Os produtos não são afetados: você pode criar novos rascunhos quando quiser. Esta ação
+              não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => void removeSelected()}>
+              Excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <CategoryDialog
         open={categoryDialog}
         onOpenChange={setCategoryDialog}
@@ -451,14 +874,30 @@ export function ListingsPage() {
 interface ListingsTableProps {
   rows: ListingRow[]
   stale: boolean
+  /** Cabeçalhos das colunas (com ordenação e filtros). */
+  head: ReactNode
+  /** Mostrado no lugar das linhas quando os filtros não encontram nada. */
+  empty: ReactNode
+  /** Coluna "Data" com a data de publicação (aba Publicados). */
+  showPublishedAt?: boolean
   selected: Map<string, ListingRow>
   onSelectedChange: (selected: Map<string, ListingRow>) => void
 }
 
-function ListingsTable({ rows, stale, selected, onSelectedChange }: ListingsTableProps) {
+function ListingsTable({
+  rows,
+  stale,
+  showPublishedAt = false,
+  head,
+  empty,
+  selected,
+  onSelectedChange,
+}: ListingsTableProps) {
   const navigate = useNavigate()
-  const pageSelected = rows.filter((r) => selected.has(r.id)).length
-  const allOnPage = pageSelected > 0 && pageSelected === rows.length
+  // Anúncio já encerrado no ML não tem ação em lote.
+  const selectableRows = rows.filter(canSelect)
+  const pageSelected = selectableRows.filter((r) => selected.has(r.id)).length
+  const allOnPage = pageSelected > 0 && pageSelected === selectableRows.length
 
   function toggle(row: ListingRow, checked: boolean) {
     const next = new Map(selected)
@@ -469,7 +908,7 @@ function ListingsTable({ rows, stale, selected, onSelectedChange }: ListingsTabl
 
   function togglePage(checked: boolean) {
     const next = new Map(selected)
-    for (const r of rows) {
+    for (const r of selectableRows) {
       if (checked) next.set(r.id, r)
       else next.delete(r.id)
     }
@@ -486,18 +925,19 @@ function ListingsTable({ rows, stale, selected, onSelectedChange }: ListingsTabl
                 <Checkbox
                   checked={allOnPage ? true : pageSelected > 0 ? 'indeterminate' : false}
                   onCheckedChange={(c) => togglePage(c === true)}
+                  disabled={selectableRows.length === 0}
                   aria-label="Selecionar todos desta página"
                 />
               </TableHead>
-              <TableHead>Anúncio</TableHead>
-              <TableHead className="hidden sm:table-cell">Canal</TableHead>
-              <TableHead className="hidden lg:table-cell">Categoria</TableHead>
-              <TableHead className="hidden md:table-cell">Tipo</TableHead>
-              <TableHead className="text-right">Preço</TableHead>
-              <TableHead className="pr-6">Status</TableHead>
+              {head}
             </TableRow>
           </TableHeader>
           <TableBody>
+            {rows.length === 0 && (
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={100}>{empty}</TableCell>
+              </TableRow>
+            )}
             {rows.map((r) => {
               const ready = r.readiness?.ready ?? r.ready
               const blockers = r.readiness?.blockers ?? []
@@ -512,6 +952,8 @@ function ListingsTable({ rows, stale, selected, onSelectedChange }: ListingsTabl
                     <Checkbox
                       checked={selected.has(r.id)}
                       onCheckedChange={(c) => toggle(r, c === true)}
+                      disabled={!canSelect(r)}
+                      title={canSelect(r) ? undefined : 'Já removido do Mercado Livre'}
                       aria-label={`Selecionar ${r.title}`}
                     />
                   </TableCell>
@@ -527,8 +969,13 @@ function ListingsTable({ rows, stale, selected, onSelectedChange }: ListingsTabl
                           {r.title}
                         </Link>
                         <p className="truncate text-sm text-muted-foreground">
-                          {r.sku && <span className="font-mono text-xs">{r.sku}</span>}
-                          {r.freeShipping && (r.sku ? ' · Frete grátis' : 'Frete grátis')}
+                          {r.mlItems.length > 0
+                            ? `${r.mlItems[0].mlItemId}${r.mlItems.length > 1 ? ` +${r.mlItems.length - 1}` : ''}`
+                            : r.sku}
+                          <span className="md:hidden">
+                            {r.freeShipping &&
+                              (r.mlItems.length > 0 || r.sku ? ' · Frete grátis' : 'Frete grátis')}
+                          </span>
                         </p>
                       </div>
                     </div>
@@ -540,6 +987,14 @@ function ListingsTable({ rows, stale, selected, onSelectedChange }: ListingsTabl
                     {r.categoryName ?? <span className="text-muted-foreground">Sem categoria</span>}
                   </TableCell>
                   <TableCell className="hidden md:table-cell">{r.listingTypeName}</TableCell>
+                  <TableCell className="hidden md:table-cell" title="Envio pelo Mercado Envios">
+                    <ShippingLabel free={r.freeShipping} />
+                  </TableCell>
+                  {showPublishedAt && (
+                    <TableCell className="hidden whitespace-nowrap sm:table-cell">
+                      <PublishedAt value={r.publishedAt} />
+                    </TableCell>
+                  )}
                   <TableCell className="text-right whitespace-nowrap">
                     {listingPriceLabel(r)}
                   </TableCell>
@@ -548,12 +1003,22 @@ function ListingsTable({ rows, stale, selected, onSelectedChange }: ListingsTabl
                     title={blockers.map((b) => `• ${b.message}`).join('\n') || undefined}
                   >
                     <div className="flex flex-col items-start gap-1 xl:flex-row xl:items-center">
-                      <ListingStatusBadge status={r.status} />
+                      {r.status !== 'draft' && <ListingStatusBadge status={r.status} />}
                       {r.status === 'draft' && (
                         <ReadinessBadge
                           ready={ready}
                           count={r.readiness ? blockers.length : r.blockerCount}
                         />
+                      )}
+                      {r.status !== 'draft' && r.publishError && (
+                        <Badge
+                          variant="outline"
+                          className="border-warning text-warning-foreground"
+                          title={r.publishError.message}
+                        >
+                          <TriangleAlert />
+                          Incompleto
+                        </Badge>
                       )}
                     </div>
                   </TableCell>
@@ -571,19 +1036,49 @@ function ListingsTable({ rows, stale, selected, onSelectedChange }: ListingsTabl
 function ScopeTabs({
   label,
   value,
+  onValueChange,
   children,
 }: {
   label: string
   value: string
+  onValueChange?: (value: string) => void
   children: ReactNode
 }) {
   return (
     <div className="flex items-center gap-2">
       <span className="text-sm text-muted-foreground">{label}</span>
-      <Tabs value={value}>
+      <Tabs value={value} onValueChange={onValueChange}>
         <TabsList aria-label={label}>{children}</TabsList>
       </Tabs>
     </div>
+  )
+}
+
+/** Data e hora em que o anúncio foi publicado ("07/12/2026" e "19:42" abaixo). */
+function PublishedAt({ value }: { value: string | null }) {
+  if (!value) return <span className="text-muted-foreground">—</span>
+  const date = new Date(value)
+  return (
+    <time dateTime={value} className="block leading-tight">
+      {date.toLocaleDateString('pt-BR')}
+      <span className="block text-xs text-muted-foreground">
+        {date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+      </span>
+    </time>
+  )
+}
+
+/** Rascunhos e anúncios ainda no ML podem entrar em ações em lote. */
+function canSelect(row: ListingRow): boolean {
+  return row.status !== 'closed'
+}
+
+/** Frete do anúncio (Mercado Envios): grátis para o comprador ou pago por ele. */
+function ShippingLabel({ free }: { free: boolean }) {
+  return free ? (
+    <Badge className="bg-success text-success-foreground">Grátis</Badge>
+  ) : (
+    <span className="text-sm whitespace-nowrap text-muted-foreground">Pago pelo comprador</span>
   )
 }
 

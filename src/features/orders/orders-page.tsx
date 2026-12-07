@@ -7,8 +7,11 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
+import { ColumnHeader } from '@/components/column-header'
+import { DateRangeFilter } from '@/components/date-range-filter'
+import { EmptyFilterResult } from '@/components/empty-filter-result'
 import { PageHeader } from '@/components/page-header'
 import { ProductThumbnail } from '@/components/product-thumbnail'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -30,12 +33,24 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { ApiError } from '@/lib/api'
 import { formatMoney } from '@/lib/money'
-import type { OrderStatus, OrderSummary } from './orders-api'
+import type { OrderChannel, OrderSort, OrderStatus, OrderSummary } from './orders-api'
 import { OrderStatusBadge } from './order-status-badge'
 import { CHANNEL_LABELS, STATUS_LABELS, STATUS_TABS } from './order-status'
 import { useOrders } from './use-orders'
 
 const PAGE_SIZE = 20
+
+/** Padrão: mais recentes primeiro (fica fora da URL). */
+const DEFAULT_SORT: OrderSort = '-number'
+const ORDER_SORTS: readonly string[] = [
+  'number',
+  '-number',
+  'customer',
+  '-customer',
+  'total',
+  '-total',
+]
+const CHANNELS = Object.keys(CHANNEL_LABELS) as OrderChannel[]
 
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
@@ -45,6 +60,11 @@ export function OrdersPage() {
   const status = statusParam && STATUS_TABS.includes(statusParam) ? statusParam : undefined
   const from = params.get('de') ?? ''
   const to = params.get('ate') ?? ''
+  const channelParam = params.get('canal') as OrderChannel | null
+  const channel = channelParam && CHANNELS.includes(channelParam) ? channelParam : undefined
+  const sortParam = params.get('ordem')
+  const sort: OrderSort =
+    sortParam && ORDER_SORTS.includes(sortParam) ? (sortParam as OrderSort) : DEFAULT_SORT
   const page = Math.max(1, Number(params.get('pagina')) || 1)
   const [search, setSearch] = useState(params.get('busca') ?? '')
   const debouncedSearch = useDebouncedValue(search.trim())
@@ -76,6 +96,8 @@ export function OrdersPage() {
   const query = useOrders({
     search: params.get('busca') ?? undefined,
     status,
+    channel,
+    sort,
     from: from || undefined,
     to: to || undefined,
     page,
@@ -83,7 +105,75 @@ export function OrdersPage() {
   })
   const data = query.data
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
-  const filtered = !!params.get('busca') || !!status || !!from || !!to
+  const filtered = !!params.get('busca') || !!status || !!channel || !!from || !!to
+
+  function changeSort(v: string) {
+    updateParams({ ordem: v === DEFAULT_SORT ? null : v })
+  }
+
+  function clearFilters() {
+    setSearch('')
+    updateParams({ busca: null, status: null, canal: null, de: null, ate: null })
+  }
+
+  const head = (
+    <>
+      <ColumnHeader
+        label="Pedido"
+        className="pl-6"
+        sort={{
+          field: 'number',
+          ascLabel: 'Mais antigos primeiro',
+          descLabel: 'Mais recentes primeiro',
+        }}
+        currentSort={sort}
+        onSortChange={changeSort}
+        customFilter={{
+          active: !!from || !!to,
+          content: (
+            <DateRangeFilter
+              from={from || null}
+              to={to || null}
+              onChange={(de, ate) => updateParams({ de, ate })}
+            />
+          ),
+        }}
+      />
+      <ColumnHeader
+        label="Canal"
+        className="hidden sm:table-cell"
+        filter={{
+          options: CHANNELS.map((c) => ({ value: c, label: CHANNEL_LABELS[c] })),
+          value: channel ?? null,
+          onChange: (v) => updateParams({ canal: v }),
+          allLabel: 'Todos os canais',
+        }}
+      />
+      <ColumnHeader
+        label="Cliente"
+        sort={{ field: 'customer', ascLabel: 'Cliente A → Z', descLabel: 'Cliente Z → A' }}
+        currentSort={sort}
+        onSortChange={changeSort}
+      />
+      <TableHead className="hidden md:table-cell">Itens</TableHead>
+      <ColumnHeader
+        label="Status"
+        filter={{
+          options: STATUS_TABS.map((s) => ({ value: s, label: STATUS_LABELS[s] })),
+          value: status ?? null,
+          onChange: (v) => updateParams({ status: v }),
+        }}
+      />
+      <ColumnHeader
+        label="Total"
+        className="pr-6 text-right"
+        align="end"
+        sort={{ field: 'total', ascLabel: 'Menor total', descLabel: 'Maior total' }}
+        currentSort={sort}
+        onSortChange={changeSort}
+      />
+    </>
+  )
 
   return (
     <div className="space-y-6">
@@ -178,19 +268,21 @@ export function OrdersPage() {
         </Alert>
       ) : !data ? (
         <OrdersTableSkeleton />
-      ) : data.items.length === 0 ? (
-        filtered ? (
-          <Card>
-            <CardContent className="py-12 text-center text-muted-foreground">
-              Nenhum pedido encontrado com esses filtros.
-            </CardContent>
-          </Card>
-        ) : (
-          <EmptyOrders />
-        )
+      ) : data.items.length === 0 && !filtered ? (
+        <EmptyOrders />
       ) : (
         <>
-          <OrdersTable orders={data.items} stale={query.isPlaceholderData} />
+          <OrdersTable
+            orders={data.items}
+            head={head}
+            empty={
+              <EmptyFilterResult
+                message="Nenhum pedido encontrado com esses filtros."
+                onClear={clearFilters}
+              />
+            }
+            stale={query.isPlaceholderData}
+          />
           <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
             <span>
               {data.total} {data.total === 1 ? 'pedido' : 'pedidos'}
@@ -232,22 +324,33 @@ function Count({ value }: { value: number | undefined }) {
   return <span className="text-muted-foreground tabular-nums">{value}</span>
 }
 
-function OrdersTable({ orders, stale }: { orders: OrderSummary[]; stale: boolean }) {
+function OrdersTable({
+  orders,
+  head,
+  empty,
+  stale,
+}: {
+  orders: OrderSummary[]
+  /** Cabeçalhos das colunas (ordenação e filtros ficam na página). */
+  head: ReactNode
+  /** Mostrado no lugar das linhas quando os filtros não encontram nada. */
+  empty: ReactNode
+  stale: boolean
+}) {
   const navigate = useNavigate()
   return (
     <Card className={stale ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
       <CardContent className="px-0">
         <Table>
           <TableHeader>
-            <TableRow>
-              <TableHead className="pl-6">Pedido</TableHead>
-              <TableHead>Cliente</TableHead>
-              <TableHead className="hidden md:table-cell">Itens</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="pr-6 text-right">Total</TableHead>
-            </TableRow>
+            <TableRow>{head}</TableRow>
           </TableHeader>
           <TableBody>
+            {orders.length === 0 && (
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={100}>{empty}</TableCell>
+              </TableRow>
+            )}
             {orders.map((o) => (
               <TableRow
                 key={o.id}
@@ -263,9 +366,10 @@ function OrdersTable({ orders, stale }: { orders: OrderSummary[]; stale: boolean
                     #{o.number}
                   </Link>
                   <p className="text-xs text-muted-foreground">
-                    {dateTime.format(new Date(o.createdAt))} · {CHANNEL_LABELS[o.channel]}
+                    {dateTime.format(new Date(o.createdAt))}
                   </p>
                 </TableCell>
+                <TableCell className="hidden sm:table-cell">{CHANNEL_LABELS[o.channel]}</TableCell>
                 <TableCell className="max-w-48 truncate">{o.customerName}</TableCell>
                 <TableCell className="hidden max-w-80 md:table-cell">
                   <div className="flex items-center gap-3">

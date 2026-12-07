@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArchiveRestore, ArrowLeft, CircleAlert, LoaderCircle, Rocket, Trash2 } from 'lucide-react'
+import { ArchiveRestore, ArrowLeft, CircleAlert, LoaderCircle, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -65,6 +65,9 @@ import {
 } from './listing-draft'
 import { LISTING_TYPES, listingKeys, listingsApi, type ListingView } from './listings-api'
 import { ListingStatusBadge } from './listing-status-badge'
+import { storedFailure } from './publication'
+import { PublishButton, PublishFailureAlert } from './publish-dialog'
+import { PublishedListing } from './published-listing'
 import { ReadinessPanel } from './readiness-panel'
 import { VariationPricesField } from './variation-prices-field'
 
@@ -86,7 +89,7 @@ function sectionFor(code: string): string | undefined {
   return code.startsWith('attribute:') ? 'secao-ficha' : SECTION_BY_CODE[code]
 }
 
-/** /anuncios/:id — rascunho de anúncio do Mercado Livre. */
+/** /anuncios/:id — rascunho de anúncio do Mercado Livre, ou o anúncio já publicado. */
 export function ListingDraftPage() {
   const { id = '' } = useParams()
   const listing = useQuery({
@@ -113,6 +116,9 @@ export function ListingDraftPage() {
         <Skeleton className="h-64 w-full" />
       </div>
     )
+  }
+  if (listing.data.status !== 'draft') {
+    return <PublishedListing listing={listing.data} product={product.data} />
   }
   // A chave recria o editor quando o anúncio ou o produto ganham nova versão.
   return (
@@ -183,6 +189,7 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
         })),
       })
     : formatMoney(priceCents ?? null)
+  const publishFailure = storedFailure(listing.publishError)
   const attributeInvalid = (id: string) =>
     blocked.has(`attribute:${id}`) && isEmptyValue(draft.attributes[id])
 
@@ -285,7 +292,7 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
             <ListingStatusBadge status={listing.status} />
           </span>
         }
-        description="Ainda não está no Mercado Livre: ninguém vê nem compra. Fotos, descrição, condição, garantia e embalagem são do produto: alterá-las aqui atualiza o cadastro do produto e os demais anúncios dele."
+        description="Ainda não está no Mercado Livre: ninguém vê nem compra até você publicar. Fotos, descrição, condição, garantia e embalagem são do produto: alterá-las aqui atualiza o cadastro do produto e os demais anúncios dele."
         actions={
           <AlertDialog>
             <AlertDialogTrigger asChild>
@@ -315,6 +322,12 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
           <CircleAlert />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
+      )}
+      {publishFailure && (
+        <PublishFailureAlert
+          failure={publishFailure}
+          title="A última tentativa de publicar não deu certo"
+        />
       )}
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -639,25 +652,26 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-10 border-t bg-background/95 backdrop-blur lg:left-64">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-end gap-2 px-4 py-3 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap items-center justify-end gap-2 px-4 py-3 sm:px-6 lg:px-8">
           <span className="mr-auto text-sm text-muted-foreground">
             {dirty
-              ? 'Há alterações não salvas.'
-              : 'A publicação fica disponível depois da aprovação do app no Mercado Livre.'}
+              ? 'Há alterações não salvas: salve antes de publicar.'
+              : listing.readiness.ready
+                ? 'Pronto para publicar.'
+                : 'Resolva as pendências do checklist para publicar.'}
           </span>
           <Button type="button" onClick={save} disabled={!dirty || saving || uploading > 0}>
             {(saving || uploading > 0) && <LoaderCircle className="animate-spin" />}
             {uploading > 0 ? 'Enviando fotos...' : 'Salvar'}
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled
-            title="Disponível após a aprovação do app"
-          >
-            <Rocket />
-            Publicar
-          </Button>
+          <PublishButton
+            listing={listing}
+            label="Publicar"
+            disabled={dirty || saving || uploading > 0 || !listing.readiness.ready}
+            disabledReason={
+              dirty ? 'Salve as alterações antes de publicar' : 'Resolva as pendências do checklist'
+            }
+          />
         </div>
       </div>
     </div>

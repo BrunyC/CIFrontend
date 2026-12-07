@@ -690,7 +690,7 @@ export function AttributeGridPage() {
 
       {dirty.total > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 backdrop-blur">
-          <div className="mx-auto flex max-w-screen-2xl flex-wrap items-center justify-end gap-3 px-6 py-3">
+          <div className="flex flex-wrap items-center justify-end gap-3 px-4 py-3 sm:px-6 lg:px-8">
             <span className="mr-auto text-sm">
               {plural(dirty.total, 'alteração ainda não salva', 'alterações ainda não salvas')}
             </span>

@@ -249,10 +249,17 @@ export interface ImageImportStatus {
   failures: Array<{ product: string; lines: number[]; url: string; error: string }>
 }
 
+/** Ordenação da lista ("-" = decrescente). */
+export type ProductSort =
+  'name' | '-name' | 'sku' | '-sku' | 'price' | '-price' | 'updatedAt' | '-updatedAt'
+
 export interface ListProductsParams {
   search?: string
   status?: CatalogStatus
   kind?: ProductKind
+  /** with = só com variações; without = só produtos simples. */
+  variations?: 'with' | 'without'
+  sort?: ProductSort
   page?: number
   pageSize?: number
 }
