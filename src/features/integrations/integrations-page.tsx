@@ -3,6 +3,7 @@ import {
   Building2,
   CircleAlert,
   CircleCheck,
+  Download,
   LoaderCircle,
   Plug,
   Store,
@@ -186,6 +187,7 @@ function AccountRow({
   const queryClient = useQueryClient()
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [syncing, setSyncing] = useState(false)
   const isActive = account.status === 'active'
 
   async function disconnect() {
@@ -199,6 +201,20 @@ function AccountRow({
       toast.error(err instanceof ApiError ? err.message : 'Não foi possível desconectar.')
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function syncOrders() {
+    setSyncing(true)
+    try {
+      await integrationsApi.syncMeliOrders(account.mlUserId)
+      toast.success(`Importando os pedidos dos últimos 30 dias de ${account.nickname}`, {
+        description: 'Eles aparecem em Pedidos em alguns instantes.',
+      })
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Não foi possível importar os pedidos.')
+    } finally {
+      setSyncing(false)
     }
   }
 
@@ -223,9 +239,15 @@ function AccountRow({
         </p>
       </div>
       {isActive ? (
-        <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
-          Desconectar
-        </Button>
+        <>
+          <Button variant="outline" size="sm" disabled={syncing} onClick={() => void syncOrders()}>
+            {syncing ? <LoaderCircle className="animate-spin" /> : <Download />}
+            Importar pedidos
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
+            Desconectar
+          </Button>
+        </>
       ) : account.disconnectReason !== 'user_request' ? (
         <Button variant="outline" size="sm" onClick={() => void onReconnect()}>
           Reconectar

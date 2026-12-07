@@ -2,7 +2,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
   CircleAlert,
+  ExternalLink,
   Info,
+  Link2Off,
   LoaderCircle,
   PackageCheck,
   PackageX,
@@ -41,6 +43,7 @@ import { ApiError } from '@/lib/api'
 import { documentKind, formatDocument } from '@/lib/brazil'
 import { formatMoney } from '@/lib/money'
 import { inventoryKeys } from '@/features/inventory/use-inventory'
+import { channelItemUrl, channelOrderUrl, isChannelOrder, unlinkedItems } from './channel-order'
 import { EditCustomerDialog } from './edit-customer-dialog'
 import { ordersApi, type OrderDetail, type OrderStatus, type PostalAddress } from './orders-api'
 import { OrderStatusBadge } from './order-status-badge'
@@ -147,6 +150,7 @@ function OrderView({ order }: { order: OrderDetail }) {
   }
 
   const primary = actions.find((a) => !a.destructive)
+  const channelUrl = channelOrderUrl(order)
 
   return (
     <div className="space-y-6">
@@ -158,23 +162,41 @@ function OrderView({ order }: { order: OrderDetail }) {
             <OrderStatusBadge status={order.status} className="text-sm" />
           </span>
         }
-        description={`${dateTime.format(new Date(order.createdAt))} · ${CHANNEL_LABELS[order.channel]}`}
-        actions={actions.map((action) => (
-          <Button
-            key={action.to}
-            variant={
-              action === primary ? 'default' : action.destructive ? 'destructive' : 'outline'
-            }
-            disabled={!!pending}
-            onClick={() => run(action)}
-          >
-            {pending === action.to && <LoaderCircle className="animate-spin" />}
-            {action.label}
-          </Button>
-        ))}
+        description={[
+          dateTime.format(new Date(order.createdAt)),
+          CHANNEL_LABELS[order.channel],
+          order.ref && `venda ${order.ref.externalId}`,
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+        actions={
+          channelUrl ? (
+            <Button variant="outline" asChild>
+              <a href={channelUrl} target="_blank" rel="noreferrer">
+                <ExternalLink />
+                Ver no {CHANNEL_LABELS[order.channel]}
+              </a>
+            </Button>
+          ) : (
+            actions.map((action) => (
+              <Button
+                key={action.to}
+                variant={
+                  action === primary ? 'default' : action.destructive ? 'destructive' : 'outline'
+                }
+                disabled={!!pending}
+                onClick={() => run(action)}
+              >
+                {pending === action.to && <LoaderCircle className="animate-spin" />}
+                {action.label}
+              </Button>
+            ))
+          )
+        }
       />
 
       <StockNotice order={order} />
+      <ChannelNotice order={order} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <Card>
@@ -192,24 +214,30 @@ function OrderView({ order }: { order: OrderDetail }) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {order.items.map((item) => (
-                  <TableRow key={item.variantId}>
+                {order.items.map((item, index) => (
+                  <TableRow key={item.variantId ?? `${item.externalItemId}-${index}`}>
                     <TableCell className="max-w-80 pl-6">
                       <div className="flex items-center gap-3">
                         <ProductThumbnail url={item.imageUrl} alt={item.productName} />
                         <div className="min-w-0">
                           <p className="flex items-center gap-2">
-                            <Link
-                              to={`/produtos/${item.productId}`}
-                              className="truncate font-medium hover:underline"
-                            >
-                              {item.productName}
-                            </Link>
+                            {item.productId ? (
+                              <Link
+                                to={`/produtos/${item.productId}`}
+                                className="truncate font-medium hover:underline"
+                              >
+                                {item.productName}
+                              </Link>
+                            ) : (
+                              <span className="truncate font-medium">{item.productName}</span>
+                            )}
                             {item.kind === 'kit' && <Badge variant="secondary">Kit</Badge>}
+                            {!item.linked && <Badge variant="outline">Sem cadastro</Badge>}
                           </p>
                           <p className="truncate text-xs text-muted-foreground">
-                            <span className="font-mono">{item.sku}</span>
+                            {item.sku ? <span className="font-mono">{item.sku}</span> : 'Sem SKU'}
                             {item.label && ` · ${item.label}`}
+                            <ChannelItemLink order={order} externalItemId={item.externalItemId} />
                           </p>
                         </div>
                       </div>
@@ -235,6 +263,7 @@ function OrderView({ order }: { order: OrderDetail }) {
         </Card>
 
         <div className="space-y-6">
+          <ChannelCard order={order} url={channelUrl} />
           <Card>
             <CardHeader>
               <CardTitle>Cliente</CardTitle>
@@ -337,12 +366,15 @@ function TotalRow({ label, value, strong }: { label: string; value: number; stro
 
 /** O que o status atual significa para o estoque. */
 function StockNotice({ order }: { order: OrderDetail }) {
+  const channel = isChannelOrder(order)
   if (order.status === 'pending_payment') {
     return (
       <Alert variant="warning">
         <Info />
         <AlertDescription>
-          Aguardando pagamento: os itens só saem do estoque quando você confirmar o pagamento.
+          {channel
+            ? `Aguardando pagamento no ${CHANNEL_LABELS[order.channel]}: os itens saem do estoque quando o pagamento for aprovado.`
+            : 'Aguardando pagamento: os itens só saem do estoque quando você confirmar o pagamento.'}
         </AlertDescription>
       </Alert>
     )
@@ -363,7 +395,9 @@ function StockNotice({ order }: { order: OrderDetail }) {
         <AlertTitle>
           {autoCancelled
             ? 'Pedido cancelado automaticamente: produto sem estoque no momento'
-            : 'Faltou estoque quando o pagamento foi confirmado'}
+            : channel
+              ? `Faltou estoque para esta venda do ${CHANNEL_LABELS[order.channel]}`
+              : 'Faltou estoque quando o pagamento foi confirmado'}
         </AlertTitle>
         <AlertDescription>
           <ul className="list-disc pl-4">
@@ -376,6 +410,9 @@ function StockNotice({ order }: { order: OrderDetail }) {
           </ul>
           <p>
             Nada saiu do estoque.
+            {channel &&
+              order.status !== 'cancelled' &&
+              ` A venda já aconteceu no ${CHANNEL_LABELS[order.channel]}: reponha o estoque e envie, ou cancele a venda por lá.`}
             {order.refundStatus === 'pending' &&
               ' Reembolso pendente: devolva o valor pago ao cliente.'}
           </p>
@@ -403,6 +440,123 @@ function StockNotice({ order }: { order: OrderDetail }) {
         Pago em {dateTime.format(new Date(order.paidAt))}: os itens já saíram do estoque.
       </AlertDescription>
     </Alert>
+  )
+}
+
+/** Pedido de canal: o status segue o canal; itens sem cadastro não mexem no estoque. */
+function ChannelNotice({ order }: { order: OrderDetail }) {
+  if (!isChannelOrder(order)) return null
+  const unlinked = unlinkedItems(order)
+  const channel = CHANNEL_LABELS[order.channel]
+  if (unlinked.length === 0) {
+    return (
+      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Info className="size-4 shrink-0" />
+        Pedido importado do {channel}: o status acompanha o que acontece por lá.
+      </p>
+    )
+  }
+  return (
+    <Alert variant="warning">
+      <Link2Off />
+      <AlertTitle>
+        {unlinked.length === 1
+          ? '1 item sem cadastro no catálogo'
+          : `${unlinked.length} itens sem cadastro no catálogo`}
+      </AlertTitle>
+      <AlertDescription>
+        <ul className="list-disc pl-4">
+          {unlinked.map((item, i) => (
+            <li key={`${item.externalItemId}-${i}`}>
+              {item.productName}
+              {item.sku ? (
+                <>
+                  {' '}
+                  (SKU <span className="font-mono">{item.sku}</span>)
+                </>
+              ) : (
+                ' (anúncio sem SKU)'
+              )}
+            </li>
+          ))}
+        </ul>
+        <p>
+          {unlinked.length === 1 ? 'Esse item não sai' : 'Esses itens não saem'} do estoque. Use no
+          anúncio do {channel} o mesmo SKU do produto cadastrado aqui para que as próximas vendas
+          baixem o estoque.
+        </p>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+/** Venda no canal: número, comprador e tarifas. */
+function ChannelCard({ order, url }: { order: OrderDetail; url: string | null }) {
+  if (!isChannelOrder(order) || !order.ref) return null
+  const fees = order.channelFees
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{CHANNEL_LABELS[order.channel]}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+          <dt className="text-muted-foreground">Venda</dt>
+          <dd className="text-right">
+            {url ? (
+              <a
+                href={url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 font-mono hover:underline"
+              >
+                {order.ref.externalId}
+                <ExternalLink className="size-3.5" />
+              </a>
+            ) : (
+              <span className="font-mono">{order.ref.externalId}</span>
+            )}
+          </dd>
+          {order.channelBuyer?.nickname && (
+            <>
+              <dt className="text-muted-foreground">Comprador</dt>
+              <dd className="truncate text-right">{order.channelBuyer.nickname}</dd>
+            </>
+          )}
+          {fees && (
+            <>
+              <dt className="text-muted-foreground">Tarifa de venda</dt>
+              <dd className="text-right tabular-nums">{formatMoney(-fees.saleFee)}</dd>
+              {fees.shippingCost > 0 && (
+                <>
+                  <dt className="text-muted-foreground">Frete pago por você</dt>
+                  <dd className="text-right tabular-nums">{formatMoney(-fees.shippingCost)}</dd>
+                </>
+              )}
+            </>
+          )}
+        </dl>
+      </CardContent>
+    </Card>
+  )
+}
+
+function ChannelItemLink({
+  order,
+  externalItemId,
+}: {
+  order: OrderDetail
+  externalItemId: string | null
+}) {
+  const url = channelItemUrl(order, externalItemId)
+  if (!url) return null
+  return (
+    <>
+      {' · '}
+      <a href={url} target="_blank" rel="noreferrer" className="hover:underline">
+        {externalItemId}
+      </a>
+    </>
   )
 }
 
