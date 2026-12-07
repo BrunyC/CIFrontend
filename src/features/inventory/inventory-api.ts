@@ -46,8 +46,13 @@ export interface StockPage {
   counts: { all: number; inStock: number; outOfStock: number }
 }
 
+/** Ordenação do estoque ("-" = decrescente). */
+export type StockSort =
+  'name' | '-name' | 'sku' | '-sku' | 'onHand' | '-onHand' | 'available' | '-available'
+
 export interface ListStockParams {
   search?: string
+  sort?: StockSort
   situation?: StockSituation
   kind?: StockKind
   /** Só estes SKUs (ids das variações). */

@@ -2,10 +2,7 @@ import { api } from '@/lib/api'
 
 export type ListingType = 'gold_special' | 'gold_pro'
 
-/**
- * Situação do anúncio no canal. Hoje só existem rascunhos (ainda não estão no
- * canal); publicado, pausado e encerrado chegam com a publicação.
- */
+/** Situação do anúncio: rascunho (ainda não está no canal) ou a situação no canal. */
 export type ListingStatus = 'draft' | 'active' | 'paused' | 'closed'
 
 export const LISTING_STATUS_LABELS: Record<ListingStatus, string> = {
@@ -85,6 +82,38 @@ export interface ListingSummary {
   price: number | null
   freeShipping: boolean
   updatedAt: string
+  /** Conta do ML onde foi publicado (null = nunca publicado). */
+  mlUserId: string | null
+  /** Itens no ML, um por variação publicada. */
+  mlItems: PublishedItem[]
+  publishedAt: string | null
+  /** Última falha ao publicar (null = sem erro pendente). */
+  publishError: PublishError | null
+}
+
+/** Item criado no ML (no modelo User Products, um por variação). */
+export interface PublishedItem {
+  variantId: string
+  sku: string
+  /** Ex.: MLB5668388393. */
+  mlItemId: string
+  permalink: string | null
+  /** Situação no ML: active, paused, under_review, closed... */
+  status: string
+}
+
+export interface PublishError {
+  message: string
+  /** Motivos dados pelo ML. */
+  causes: string[]
+  at: string
+}
+
+/** Rascunhos, publicados (ativos, pausados ou encerrados) ou todos. */
+export type ListingScope = 'draft' | 'published' | 'all'
+
+export function isPublished(listing: Pick<ListingSummary, 'status'>): boolean {
+  return listing.status !== 'draft'
 }
 
 /** Variação do produto e o preço dela no anúncio (no ML cada variação vira um item). */
@@ -136,7 +165,30 @@ export interface SyncFromProductResult {
 
 export type ListingSituation = 'ready' | 'pending'
 
+/** Ordenação da lista; "-" na frente = decrescente. */
+export type ListingSort =
+  | 'title'
+  | '-title'
+  | 'price'
+  | '-price'
+  | 'categoryName'
+  | '-categoryName'
+  | 'publishedAt'
+  | '-publishedAt'
+  | 'createdAt'
+  | '-createdAt'
+
 export interface ListingsQuery {
+  /** Padrão no servidor: rascunhos. */
+  scope?: ListingScope
+  sort?: ListingSort
+  listingType?: ListingType
+  freeShipping?: boolean
+  /** Situação no canal (aba Publicados). */
+  status?: 'active' | 'paused' | 'closed'
+  /** ISO; publicados a partir de / até. */
+  publishedFrom?: string
+  publishedTo?: string
   productId?: string
   search?: string
   categoryId?: string
@@ -152,6 +204,8 @@ export interface ListingsPage {
   page: number
   pageSize: number
   counts: { all: number; ready: number; pending: number }
+  /** Rascunhos e publicados (com os filtros de busca e lote). */
+  scopeCounts: { draft: number; published: number }
   categories: Array<{ id: string; name: string; count: number }>
 }
 
@@ -188,6 +242,17 @@ export interface BulkUpdateInput {
 
 export interface BulkUpdateResult {
   updated: number
+  failed: Array<{ id: string; title: string | null; message: string }>
+}
+
+export interface BulkCloseResult {
+  closed: number
+  failed: Array<{ id: string; title: string | null; message: string }>
+}
+
+export interface BulkDeleteResult {
+  deleted: number
+  /** Publicados ou inexistentes: não são excluídos. */
   failed: Array<{ id: string; title: string | null; message: string }>
 }
 
@@ -286,6 +351,13 @@ export const listingsApi = {
   bulkUpdate: (input: BulkUpdateInput) =>
     api<BulkUpdateResult>('/mercadolivre/listings/bulk-update', { method: 'POST', body: input }),
 
+  /** Exclui vários rascunhos (os produtos não são afetados). */
+  bulkDelete: (ids: string[]) =>
+    api<BulkDeleteResult>('/mercadolivre/listings/bulk-delete', {
+      method: 'POST',
+      body: { ids },
+    }),
+
   bulkEdit: (items: GridItemInput[]) =>
     api<BulkEditResult>('/mercadolivre/listings/bulk-edit', {
       method: 'POST',
@@ -307,6 +379,20 @@ export const listingsApi = {
       method: 'POST',
       body: { productId },
     }),
+
+  /** Publica no Mercado Livre (um item por variação); continua uma publicação interrompida. */
+  publish: (id: string, mlUserId?: string) =>
+    api<ListingView>(`/mercadolivre/listings/${enc(id)}/publish`, {
+      method: 'POST',
+      body: mlUserId ? { mlUserId } : {},
+    }),
+
+  /** Remove do Mercado Livre (encerra os itens; o ML não reativa item encerrado). */
+  close: (id: string) =>
+    api<ListingView>(`/mercadolivre/listings/${enc(id)}/close`, { method: 'POST' }),
+
+  bulkClose: (ids: string[]) =>
+    api<BulkCloseResult>('/mercadolivre/listings/bulk-close', { method: 'POST', body: { ids } }),
 
   remove: (id: string) => api<void>(`/mercadolivre/listings/${enc(id)}`, { method: 'DELETE' }),
 

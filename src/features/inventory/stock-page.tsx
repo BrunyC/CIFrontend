@@ -9,8 +9,10 @@ import {
   Search,
   TriangleAlert,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { ColumnHeader } from '@/components/column-header'
+import { EmptyFilterResult } from '@/components/empty-filter-result'
 import { PageHeader } from '@/components/page-header'
 import { ProductThumbnail } from '@/components/product-thumbnail'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -32,7 +34,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import type { StockKind, StockRow, StockSituation } from './inventory-api'
+import type { StockKind, StockRow, StockSituation, StockSort } from './inventory-api'
 import { StockHistorySheet } from './stock-history-sheet'
 import { formatQuantity } from './stock-movement'
 import { StockMovementDialog } from './stock-movement-dialog'
@@ -54,10 +56,26 @@ const KIND_PARAM: Record<KindFilter, StockKind | undefined> = {
   kits: 'kit',
 }
 
+const DEFAULT_SORT: StockSort = 'name'
+const STOCK_SORTS: readonly string[] = [
+  'name',
+  '-name',
+  'sku',
+  '-sku',
+  'onHand',
+  '-onHand',
+  'available',
+  '-available',
+]
+
 export function StockPage() {
   const [params, setParams] = useSearchParams()
   const situation = (params.get('situacao') as SituationFilter | null) ?? 'todos'
   const kindFilter = (params.get('tipo') as KindFilter | null) ?? 'todos'
+  const sortParam = params.get('ordem')
+  /** Padrão: produto A → Z (fica fora da URL). */
+  const sort: StockSort =
+    sortParam && STOCK_SORTS.includes(sortParam) ? (sortParam as StockSort) : DEFAULT_SORT
   const page = Math.max(1, Number(params.get('pagina')) || 1)
   const [search, setSearch] = useState(params.get('busca') ?? '')
   const debouncedSearch = useDebouncedValue(search.trim())
@@ -92,12 +110,72 @@ export function StockPage() {
     search: params.get('busca') ?? undefined,
     situation: SITUATION_PARAM[situation],
     kind: KIND_PARAM[kindFilter],
+    sort,
     page,
     pageSize: PAGE_SIZE,
   })
   const data = query.data
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
   const filtered = !!params.get('busca') || kindFilter !== 'todos' || situation !== 'todos'
+
+  function changeSort(v: string) {
+    updateParams({ ordem: v === DEFAULT_SORT ? null : v })
+  }
+
+  function clearFilters() {
+    setSearch('')
+    updateParams({ busca: null, tipo: null, situacao: null })
+  }
+
+  const head = (
+    <>
+      <ColumnHeader
+        label="Produto"
+        className="pl-6"
+        sort={{ field: 'name', ascLabel: 'Nome A → Z', descLabel: 'Nome Z → A' }}
+        currentSort={sort}
+        onSortChange={changeSort}
+        filter={{
+          options: [
+            { value: 'produtos', label: 'Produtos simples' },
+            { value: 'kits', label: 'Kits' },
+          ],
+          value: kindFilter === 'todos' ? null : kindFilter,
+          onChange: (v) => updateParams({ tipo: v }),
+        }}
+      />
+      <ColumnHeader
+        label="SKU"
+        sort={{ field: 'sku', ascLabel: 'SKU A → Z', descLabel: 'SKU Z → A' }}
+        currentSort={sort}
+        onSortChange={changeSort}
+      />
+      <ColumnHeader
+        label="Em estoque"
+        className="text-right"
+        align="end"
+        sort={{ field: 'onHand', ascLabel: 'Menor saldo', descLabel: 'Maior saldo' }}
+        currentSort={sort}
+        onSortChange={changeSort}
+      />
+      <ColumnHeader
+        label="Disponível"
+        className="text-right"
+        align="end"
+        sort={{ field: 'available', ascLabel: 'Menor disponível', descLabel: 'Maior disponível' }}
+        currentSort={sort}
+        onSortChange={changeSort}
+        filter={{
+          options: [
+            { value: 'com-estoque', label: 'Com estoque' },
+            { value: 'sem-estoque', label: 'Sem estoque' },
+          ],
+          value: situation === 'todos' ? null : situation,
+          onChange: (v) => updateParams({ situacao: v }),
+        }}
+      />
+    </>
+  )
 
   /** Abre a movimentação a partir do histórico (fecha o painel antes). */
   function moveFromHistory(row: StockRow) {
@@ -166,20 +244,19 @@ export function StockPage() {
         </Alert>
       ) : !data ? (
         <StockTableSkeleton />
-      ) : data.items.length === 0 ? (
-        filtered ? (
-          <Card>
-            <CardContent className="py-12 text-center text-muted-foreground">
-              Nenhum SKU encontrado com esses filtros.
-            </CardContent>
-          </Card>
-        ) : (
-          <EmptyStock />
-        )
+      ) : data.items.length === 0 && !filtered ? (
+        <EmptyStock />
       ) : (
         <>
           <StockTable
             rows={data.items}
+            head={head}
+            empty={
+              <EmptyFilterResult
+                message="Nenhum SKU encontrado com esses filtros."
+                onClear={clearFilters}
+              />
+            }
             stale={query.isPlaceholderData}
             onMove={setMoving}
             onHistory={setHistoryOf}
@@ -234,28 +311,34 @@ function Count({ value }: { value: number | undefined }) {
 
 interface StockTableProps {
   rows: StockRow[]
+  /** Cabeçalhos das colunas (ordenação e filtros ficam na página). */
+  head: ReactNode
+  /** Mostrado no lugar das linhas quando os filtros não encontram nada. */
+  empty: ReactNode
   stale: boolean
   onMove: (row: StockRow) => void
   onHistory: (row: StockRow) => void
 }
 
-function StockTable({ rows, stale, onMove, onHistory }: StockTableProps) {
+function StockTable({ rows, head, empty, stale, onMove, onHistory }: StockTableProps) {
   return (
     <Card className={stale ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
       <CardContent className="px-0">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="pl-6">Produto</TableHead>
-              <TableHead>SKU</TableHead>
-              <TableHead className="text-right">Em estoque</TableHead>
-              <TableHead className="text-right">Disponível</TableHead>
+              {head}
               <TableHead className="w-0 pr-6">
                 <span className="sr-only">Ações</span>
               </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
+            {rows.length === 0 && (
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={100}>{empty}</TableCell>
+              </TableRow>
+            )}
             {rows.map((row) => {
               const isKit = row.kind === 'kit'
               return (

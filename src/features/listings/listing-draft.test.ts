@@ -44,6 +44,10 @@ const listing: ListingView = {
   version: 3,
   category: null,
   readiness: { ready: false, blockers: [], warnings: [] },
+  mlUserId: null,
+  mlItems: [],
+  publishedAt: null,
+  publishError: null,
 }
 
 describe('listing-draft', () => {

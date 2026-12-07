@@ -39,7 +39,7 @@ export function ProductListingsCard({
   const [syncing, setSyncing] = useState(false)
   const listings = useQuery({
     queryKey: listingKeys.byProduct(productId),
-    queryFn: ({ signal }) => listingsApi.list({ productId, pageSize: 100 }, signal),
+    queryFn: ({ signal }) => listingsApi.list({ scope: 'all', productId, pageSize: 100 }, signal),
   })
 
   async function create() {
