@@ -23,6 +23,7 @@ import { ProductsPage } from '@/features/catalog/products-page'
 import { ApiError } from '@/lib/api'
 import { DashboardPage } from '@/pages/dashboard-page'
 import { NotFoundPage } from '@/pages/not-found-page'
+import { AccountPage } from '@/features/account/account-page'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -63,6 +64,7 @@ const router = createBrowserRouter(
           <Route path="/anuncios/grade" element={<AttributeGridPage />} />
           <Route path="/anuncios/lote/:jobId" element={<BulkJobPage />} />
           <Route path="/anuncios/:id" element={<ListingDraftPage />} />
+          <Route path="/conta" element={<AccountPage />} />
         </Route>
       </Route>
 
