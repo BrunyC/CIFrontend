@@ -34,7 +34,7 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
                 'relative flex items-center gap-3 rounded-md border border-transparent px-3 py-2 text-sm font-medium transition-colors',
                 isActive
                   ? // Sem fundo: borda verde, texto escuro, ícone verde e marcador amarelo.
-                    'border-primary/60 font-semibold text-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-1 before:rounded-full before:bg-warning'
+                    'border-primary/60 font-semibold text-foreground before:absolute before:inset-y-1.5 before:left-0 before:w-1 before:rounded-full before:bg-cta'
                   : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
               )
             }

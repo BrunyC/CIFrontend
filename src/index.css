@@ -39,6 +39,9 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-cta-foreground: var(--cta-foreground);
+  --color-cta: var(--cta);
+  --color-mark: var(--mark);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -55,17 +58,18 @@
 }
 
 /*
- * Paleta da marca: verde, azul e amarelo.
+ * Paleta da marca: azul forte e amarelo.
  *
- * - Verde (primary/success): ação principal, item ativo, foco, sucesso.
- * - Azul (secondary/info/accent): elementos secundários, badges, links, avisos informativos e todo hover/seleção.
- * - Amarelo (warning): destaque e atenção. Nunca use amarelo como cor de texto
- *   sobre fundo claro: use bg-warning/20 + text-warning-foreground.
+ * - Azul forte (primary): cor da marca. Links, item ativo, foco, colunas
+ *   ordenadas/filtradas, caixas marcadas, barras de progresso e o logo.
+ * - Verde (cta): botão de ação principal (Button padrão), com texto branco
+ *   (cta-foreground). Verde claro (mark): ícone do logo sobre o azul.
+ * - Azul claro (secondary/info/accent): elementos secundários, badges, avisos
+ *   informativos e todo hover/seleção.
+ * - Amarelo (warning): atenção. Nunca use amarelo como cor de texto sobre
+ *   fundo claro: use bg-warning/20 + text-warning-foreground.
+ * - Verde (success): também estados de sucesso (ex.: pronto, pago, concluído).
  * - Vermelho (destructive): somente erros e ações destrutivas.
- *
- * Regra de legibilidade: verde é fundo cheio (com texto branco), borda, ícone
- * ou marcador. Não use texto verde sobre fundo esverdeado (ex.: bg-primary/10
- * + text-primary): nesses casos o texto fica escuro (text-foreground).
  */
 :root {
   --background: oklch(1 0 0);
@@ -74,8 +78,11 @@
   --card-foreground: oklch(0.2 0.02 255);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.2 0.02 255);
-  --primary: oklch(0.48 0.09 158); /* verde (saturação moderada: texto branco legível) */
-  --primary-foreground: oklch(0.99 0.005 155);
+  --primary: oklch(0.47 0.2 263); /* azul forte (texto branco legível) */
+  --primary-foreground: oklch(0.99 0.005 255);
+  --cta: oklch(0.48 0.09 158); /* verde dos botões (texto branco legível) */
+  --cta-foreground: oklch(0.99 0.005 155);
+  --mark: oklch(0.82 0.17 150); /* verde claro do ícone do logo (sobre o azul) */
   --secondary: oklch(0.95 0.03 250); /* azul claro */
   --secondary-foreground: oklch(0.38 0.13 258);
   --muted: oklch(0.97 0.005 250);
@@ -91,21 +98,21 @@
   --warning-foreground: oklch(0.4 0.11 65);
   --border: oklch(0.92 0.01 250);
   --input: oklch(0.9 0.01 250);
-  --ring: oklch(0.62 0.1 158);
-  --chart-1: oklch(0.52 0.1 158);
-  --chart-2: oklch(0.55 0.17 255);
+  --ring: oklch(0.6 0.17 262);
+  --chart-1: oklch(0.47 0.2 263);
+  --chart-2: oklch(0.7 0.1 190);
   --chart-3: oklch(0.86 0.19 88);
   --chart-4: oklch(0.7 0.1 190);
   --chart-5: oklch(0.45 0.03 255);
   --radius: 0.625rem;
   --sidebar: oklch(0.985 0.005 250);
   --sidebar-foreground: oklch(0.2 0.02 255);
-  --sidebar-primary: oklch(0.48 0.09 158);
-  --sidebar-primary-foreground: oklch(0.99 0.005 155);
+  --sidebar-primary: oklch(0.47 0.2 263);
+  --sidebar-primary-foreground: oklch(0.99 0.005 255);
   --sidebar-accent: oklch(0.91 0.065 250);
   --sidebar-accent-foreground: oklch(0.25 0.03 255);
   --sidebar-border: oklch(0.92 0.01 250);
-  --sidebar-ring: oklch(0.62 0.1 158);
+  --sidebar-ring: oklch(0.6 0.17 262);
 }
 
 .dark {
@@ -115,8 +122,11 @@
   --card-foreground: oklch(0.97 0.005 250);
   --popover: oklch(0.21 0.025 255);
   --popover-foreground: oklch(0.97 0.005 250);
-  --primary: oklch(0.72 0.11 158);
-  --primary-foreground: oklch(0.18 0.04 155);
+  --primary: oklch(0.7 0.15 258);
+  --primary-foreground: oklch(0.17 0.04 262);
+  --cta: oklch(0.72 0.11 158);
+  --cta-foreground: oklch(0.18 0.04 155);
+  --mark: oklch(0.85 0.16 150);
   --secondary: oklch(0.3 0.05 255);
   --secondary-foreground: oklch(0.9 0.04 250);
   --muted: oklch(0.27 0.02 255);
@@ -132,20 +142,20 @@
   --warning-foreground: oklch(0.88 0.12 92);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.72 0.11 158);
-  --chart-1: oklch(0.72 0.11 158);
-  --chart-2: oklch(0.7 0.14 250);
+  --ring: oklch(0.7 0.15 258);
+  --chart-1: oklch(0.7 0.15 258);
+  --chart-2: oklch(0.75 0.1 190);
   --chart-3: oklch(0.85 0.18 88);
   --chart-4: oklch(0.75 0.1 190);
   --chart-5: oklch(0.6 0.03 255);
   --sidebar: oklch(0.21 0.025 255);
   --sidebar-foreground: oklch(0.97 0.005 250);
-  --sidebar-primary: oklch(0.72 0.11 158);
-  --sidebar-primary-foreground: oklch(0.18 0.04 155);
+  --sidebar-primary: oklch(0.7 0.15 258);
+  --sidebar-primary-foreground: oklch(0.17 0.04 262);
   --sidebar-accent: oklch(0.36 0.1 255);
   --sidebar-accent-foreground: oklch(0.97 0.005 250);
   --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.72 0.11 158);
+  --sidebar-ring: oklch(0.7 0.15 258);
 }
 
 @layer base {

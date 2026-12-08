@@ -74,6 +74,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { ApiError } from '@/lib/api'
 import { SALES_CHANNEL_ORDER, SALES_CHANNELS, type SalesChannel } from '@/lib/sales-channels'
+import { cn } from '@/lib/utils'
 import { listingPriceLabel } from './listing-draft'
 import { CategoryPicker } from './category-picker'
 import {
@@ -466,22 +467,26 @@ export function ListingsPage() {
         )}
       </div>
 
-      {!drafts && selected.size > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-info/40 bg-accent px-4 py-2.5 text-sm">
-          <span className="mr-1 font-medium">
-            {selected.size === 1
-              ? '1 anúncio selecionado'
-              : `${selected.size} anúncios selecionados`}
-          </span>
-          <Button variant="ghost" size="sm" onClick={() => setSelected(new Map())}>
-            Limpar seleção
-          </Button>
+      {!drafts && (
+        <div
+          className={cn(
+            'flex flex-wrap items-center gap-2 rounded-lg border px-4 py-2.5 text-sm transition-colors',
+            selected.size > 0 ? 'border-info/40 bg-accent' : 'bg-muted/30',
+          )}
+        >
+          <SelectionSummary
+            count={selected.size}
+            one="1 anúncio selecionado"
+            many="anúncios selecionados"
+            hint="Selecione anúncios na lista para remover vários de uma vez"
+            onClear={() => setSelected(new Map())}
+          />
           <div className="flex flex-wrap gap-2 sm:ml-auto">
             {applying && <LoaderCircle className="size-4 animate-spin self-center" />}
             <Button
               variant="outline"
               size="sm"
-              disabled={applying}
+              disabled={applying || selected.size === 0}
               onClick={() => setCloseDialog(true)}
               className="text-destructive hover:text-destructive"
             >
@@ -492,21 +497,25 @@ export function ListingsPage() {
         </div>
       )}
 
-      {drafts && selected.size > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-info/40 bg-accent px-4 py-2.5 text-sm">
-          <span className="mr-1 font-medium">
-            {selected.size === 1
-              ? '1 rascunho selecionado'
-              : `${selected.size} rascunhos selecionados`}
-          </span>
-          <Button variant="ghost" size="sm" onClick={() => setSelected(new Map())}>
-            Limpar seleção
-          </Button>
+      {drafts && (
+        <div
+          className={cn(
+            'flex flex-wrap items-center gap-2 rounded-lg border px-4 py-2.5 text-sm transition-colors',
+            selected.size > 0 ? 'border-info/40 bg-accent' : 'bg-muted/30',
+          )}
+        >
+          <SelectionSummary
+            count={selected.size}
+            one="1 rascunho selecionado"
+            many="rascunhos selecionados"
+            hint="Selecione rascunhos na lista para alterar vários de uma vez"
+            onClear={() => setSelected(new Map())}
+          />
           <div className="flex flex-wrap gap-2 sm:ml-auto">
             {applying && <LoaderCircle className="size-4 animate-spin self-center" />}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" disabled={applying}>
+                <Button variant="outline" size="sm" disabled={applying || selected.size === 0}>
                   Tipo de anúncio
                   <ChevronDown />
                 </Button>
@@ -524,7 +533,7 @@ export function ListingsPage() {
             </DropdownMenu>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" disabled={applying}>
+                <Button variant="outline" size="sm" disabled={applying || selected.size === 0}>
                   Frete grátis
                   <ChevronDown />
                 </Button>
@@ -545,7 +554,7 @@ export function ListingsPage() {
             <Button
               variant="outline"
               size="sm"
-              disabled={applying}
+              disabled={applying || selected.size === 0}
               onClick={() => setCategoryDialog(true)}
             >
               Trocar categoria
@@ -553,7 +562,7 @@ export function ListingsPage() {
             <Button
               variant="outline"
               size="sm"
-              disabled={applying}
+              disabled={applying || selected.size === 0}
               onClick={() => setDeleteDialog(true)}
               className="text-destructive hover:text-destructive"
             >
@@ -564,7 +573,7 @@ export function ListingsPage() {
               size="sm"
               disabled={applying || ![...selected.values()].some(isReadyRow)}
               title={
-                [...selected.values()].some(isReadyRow)
+                selected.size === 0 || [...selected.values()].some(isReadyRow)
                   ? undefined
                   : 'Nenhum dos selecionados está pronto para publicar'
               }
@@ -882,6 +891,31 @@ interface ListingsTableProps {
   showPublishedAt?: boolean
   selected: Map<string, ListingRow>
   onSelectedChange: (selected: Map<string, ListingRow>) => void
+}
+
+/** Quantos itens estão marcados (ou a dica de como usar as ações em lote). */
+function SelectionSummary({
+  count,
+  one,
+  many,
+  hint,
+  onClear,
+}: {
+  count: number
+  one: string
+  many: string
+  hint: string
+  onClear: () => void
+}) {
+  if (count === 0) return <span className="mr-1 text-muted-foreground">{hint}</span>
+  return (
+    <>
+      <span className="mr-1 font-medium">{count === 1 ? one : `${count} ${many}`}</span>
+      <Button variant="ghost" size="sm" onClick={onClear}>
+        Limpar seleção
+      </Button>
+    </>
+  )
 }
 
 function ListingsTable({

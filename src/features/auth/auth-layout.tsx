@@ -17,7 +17,7 @@ export function AuthLayout() {
       <aside className="relative hidden flex-col justify-between overflow-hidden bg-primary p-10 text-primary-foreground lg:flex">
         <div
           aria-hidden
-          className="pointer-events-none absolute -top-24 -right-24 size-96 rounded-full bg-warning/30 blur-3xl"
+          className="pointer-events-none absolute -top-24 -right-24 size-96 rounded-full bg-primary-foreground/15 blur-3xl"
         />
         <div
           aria-hidden
@@ -31,7 +31,7 @@ export function AuthLayout() {
           <ul className="space-y-3">
             {HIGHLIGHTS.map((item) => (
               <li key={item} className="flex gap-3 text-primary-foreground/85">
-                <CircleCheck className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden />
+                <CircleCheck className="mt-0.5 size-5 shrink-0 text-mark" aria-hidden />
                 <span>{item}</span>
               </li>
             ))}
