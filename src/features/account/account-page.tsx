@@ -18,16 +18,10 @@ import {
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { ApiError } from '@/lib/api'
-import { authApi, type Me } from '@/features/auth/auth-api'
+import { authApi, ROLE_LABELS, type Me } from '@/features/auth/auth-api'
 import { useAuth } from '@/features/auth/use-auth'
 
-const ROLE_LABELS: Record<Me['user']['role'], string> = {
-  owner: 'Proprietário',
-  admin: 'Administrador',
-  operator: 'Operador',
-}
-
-/** Dados pessoais do usuário logado: nome, e-mail e senha. */
+/** Minha conta: nome, e-mail e senha do usuário logado. */
 export function AccountPage() {
   const { me } = useAuth()
   if (!me) return null
@@ -35,7 +29,7 @@ export function AccountPage() {
   return (
     <div className="max-w-2xl space-y-6">
       <PageHeader
-        title="Dados pessoais"
+        title="Minha conta"
         description={`Seus dados de acesso na ${me.tenant.name}. Perfil: ${ROLE_LABELS[me.user.role]}.`}
       />
       {/* key: recarrega o formulário quando os dados salvos mudam. */}
@@ -75,7 +69,7 @@ function ProfileCard({ me }: { me: Me }) {
         ...(emailChanged && { currentPassword: values.currentPassword }),
       })
       updateMe(updated)
-      toast.success('Dados pessoais salvos')
+      toast.success('Dados salvos')
     } catch (err) {
       const message = err instanceof ApiError ? err.message : 'Não foi possível salvar.'
       if (message === 'Senha atual incorreta') form.setError('currentPassword', { message })

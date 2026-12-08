@@ -1,4 +1,4 @@
-import { Building2, ChevronsUpDown, LogOut, UserPen } from 'lucide-react'
+import { Building2, ChevronsUpDown, LogOut, UserPen, Users } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useAuth } from '@/features/auth/use-auth'
+import { canManageTeam } from '@/features/team/team'
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/)
@@ -45,12 +46,18 @@ export function UserMenu() {
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => navigate('/conta')}>
           <UserPen />
-          Editar dados pessoais
+          Minha conta
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => navigate('/empresa')}>
           <Building2 />
           Dados da empresa
         </DropdownMenuItem>
+        {canManageTeam(me.user.role) && (
+          <DropdownMenuItem onSelect={() => navigate('/usuarios')}>
+            <Users />
+            Usuários
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => void logout()}>
           <LogOut />

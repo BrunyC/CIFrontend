@@ -2,6 +2,12 @@ import { api } from '@/lib/api'
 
 export type UserRole = 'owner' | 'admin' | 'operator'
 
+export const ROLE_LABELS: Record<UserRole, string> = {
+  owner: 'Proprietário',
+  admin: 'Administrador',
+  operator: 'Operador',
+}
+
 export interface Me {
   user: { id: string; name: string; email: string; role: UserRole }
   tenant: { id: string; name: string }
@@ -36,6 +42,19 @@ export interface ChangePasswordInput {
   newPassword: string
 }
 
+/** Dados do convite mostrados antes de criar a conta. */
+export interface InvitationPreview {
+  companyName: string
+  email: string
+  role: UserRole
+}
+
+export interface AcceptInvitationInput {
+  token: string
+  name: string
+  password: string
+}
+
 export const authApi = {
   login: (input: LoginInput) =>
     api<AccessTokenResponse>('/auth/login', { method: 'POST', body: input, auth: false }),
@@ -46,6 +65,21 @@ export const authApi = {
   logout: () => api<void>('/auth/logout', { method: 'POST', auth: false }),
 
   me: () => api<Me>('/auth/me'),
+
+  /** O token do convite vai no corpo (nunca na URL). */
+  lookupInvitation: (token: string) =>
+    api<InvitationPreview>('/auth/invitations/lookup', {
+      method: 'POST',
+      body: { token },
+      auth: false,
+    }),
+
+  acceptInvitation: (input: AcceptInvitationInput) =>
+    api<AccessTokenResponse>('/auth/invitations/accept', {
+      method: 'POST',
+      body: input,
+      auth: false,
+    }),
 
   updateProfile: (input: UpdateProfileInput) =>
     api<Me>('/auth/me', { method: 'PATCH', body: input }),
