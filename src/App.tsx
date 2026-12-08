@@ -24,6 +24,7 @@ import { ApiError } from '@/lib/api'
 import { DashboardPage } from '@/pages/dashboard-page'
 import { NotFoundPage } from '@/pages/not-found-page'
 import { AccountPage } from '@/features/account/account-page'
+import { CompanyPage } from '@/features/company/company-page'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -65,6 +66,7 @@ const router = createBrowserRouter(
           <Route path="/anuncios/lote/:jobId" element={<BulkJobPage />} />
           <Route path="/anuncios/:id" element={<ListingDraftPage />} />
           <Route path="/conta" element={<AccountPage />} />
+          <Route path="/empresa" element={<CompanyPage />} />
         </Route>
       </Route>
 

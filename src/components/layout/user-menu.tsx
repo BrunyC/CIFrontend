@@ -1,4 +1,4 @@
-import { ChevronsUpDown, LogOut, UserPen } from 'lucide-react'
+import { Building2, ChevronsUpDown, LogOut, UserPen } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
@@ -46,6 +46,10 @@ export function UserMenu() {
         <DropdownMenuItem onSelect={() => navigate('/conta')}>
           <UserPen />
           Editar dados pessoais
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => navigate('/empresa')}>
+          <Building2 />
+          Dados da empresa
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => void logout()}>

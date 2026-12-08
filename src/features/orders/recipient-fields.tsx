@@ -147,13 +147,25 @@ interface AddressProps {
   idPrefix: string
 }
 
-function AddressFields({ value, onChange, errors, prefix, idPrefix }: AddressProps) {
+export function AddressFields({ value, onChange, errors, prefix, idPrefix }: AddressProps) {
   const id = (name: string) => `${idPrefix}-${name}`
   const error = (field: keyof AddressDraft) => errors[`${prefix}.${field}`]
   const zip = value.zipCode.replace(/\D/g, '')
   const lookup = usePostalCode(zip)
   const numberRef = useRef<HTMLInputElement>(null)
   const streetRef = useRef<HTMLInputElement>(null)
+  /**
+   * Campo que recebe o foco depois do preenchimento pelo CEP. O foco só muda
+   * depois que a tela já mostra o endereço: mudar antes dispara o onBlur do
+   * CEP com o endereço antigo, que apagava o que o CEP preencheu.
+   */
+  const focusNext = useRef<HTMLInputElement | null>(null)
+  useEffect(() => {
+    const target = focusNext.current
+    if (!target) return
+    focusNext.current = null
+    target.focus()
+  }, [value])
 
   // Preenche com o endereço do CEP quando o vendedor digita um CEP novo. Ao
   // abrir um endereço salvo, o CEP dele já conta como aplicado.
@@ -169,8 +181,8 @@ function AddressFields({ value, onChange, errors, prefix, idPrefix }: AddressPro
       state: found.state,
       cityCode: found.cityCode ?? '',
     })
-    // Próximo campo a preencher.
-    requestAnimationFrame(() => (found.street ? numberRef : streetRef).current?.focus())
+    // Próximo campo a preencher (focado depois que o endereço aparece).
+    focusNext.current = (found.street ? numberRef : streetRef).current
   })
   useEffect(() => {
     const found = lookup.data

@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest'
+import { buildCompanyInput, EMPTY_COMPANY, formatPhone, toCompanyDraft } from './company'
+import type { CompanyProfile } from './company-api'
+
+const saved: CompanyProfile = {
+  id: 't1',
+  name: 'Loja',
+  legalName: 'Loja Ltda',
+  document: '11222333000181',
+  stateRegistration: 'ISENTO',
+  taxRegime: 'simples_nacional',
+  phone: '11987654321',
+  email: 'contato@loja.com',
+  address: {
+    zipCode: '01310100',
+    street: 'Avenida Paulista',
+    number: '1000',
+    complement: null,
+    district: 'Bela Vista',
+    city: 'São Paulo',
+    state: 'SP',
+    cityCode: '3550308',
+  },
+}
+
+describe('company', () => {
+  it('formata o telefone com DDD', () => {
+    expect(formatPhone('11987654321')).toBe('(11) 98765-4321')
+    expect(formatPhone('1134567890')).toBe('(11) 3456-7890')
+    expect(formatPhone('123')).toBe('123')
+  })
+
+  it('ida e volta: dados salvos viram o mesmo corpo da API', () => {
+    const errors = {}
+    const input = buildCompanyInput(toCompanyDraft(saved), errors)
+    expect(errors).toEqual({})
+    expect({ id: saved.id, ...input }).toEqual(saved)
+  })
+
+  it('campos vazios vão como null (apagam)', () => {
+    const errors = {}
+    expect(buildCompanyInput({ ...EMPTY_COMPANY, name: 'Loja' }, errors)).toEqual({
+      name: 'Loja',
+      legalName: null,
+      document: null,
+      stateRegistration: null,
+      taxRegime: null,
+      phone: null,
+      email: null,
+      address: null,
+    })
+    expect(errors).toEqual({})
+  })
+
+  it('marca os campos inválidos', () => {
+    const errors: Record<string, string> = {}
+    buildCompanyInput(
+      {
+        ...EMPTY_COMPANY,
+        name: ' ',
+        legalName: 'x'.repeat(61),
+        document: '11.222.333/0001-82',
+        stateRegistration: '12AB',
+        phone: '98765-4321',
+        email: 'ruim',
+        address: { ...EMPTY_COMPANY.address, zipCode: '01310-100' },
+      },
+      errors,
+    )
+    expect(Object.keys(errors).sort()).toEqual([
+      'address.city',
+      'address.district',
+      'address.number',
+      'address.state',
+      'address.street',
+      'document',
+      'email',
+      'legalName',
+      'name',
+      'phone',
+      'stateRegistration',
+    ])
+  })
+})
