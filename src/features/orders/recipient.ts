@@ -60,7 +60,7 @@ const isBlank = (address: AddressDraft) => Object.values(address).every((v) => !
  * Confere um endereço e devolve o corpo da API: tudo em branco é "sem
  * endereço" (null); preenchido pela metade marca o que falta.
  */
-function buildAddress(
+export function buildAddress(
   address: AddressDraft,
   prefix: string,
   errors: RecipientErrors,
@@ -127,7 +127,7 @@ export function buildRecipient(draft: RecipientDraft, errors: RecipientErrors): 
   }
 }
 
-function toAddressDraft(address: PostalAddress | null): AddressDraft {
+export function toAddressDraft(address: PostalAddress | null): AddressDraft {
   if (!address) return EMPTY_ADDRESS
   return {
     zipCode: formatZipCode(address.zipCode),
