@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { useCan } from '@/features/auth/permissions'
 import {
   ArrowLeft,
   CircleAlert,
@@ -62,6 +63,25 @@ interface Loaded {
 }
 
 export function ImportProductsPage() {
+  const allowed = useCan('products.import')
+  if (!allowed) {
+    return (
+      <div className="max-w-3xl space-y-6">
+        <PageHeader title="Importar planilha" />
+        <Alert>
+          <Info />
+          <AlertDescription>
+            Você não tem permissão para importar planilhas de produtos. Peça ao proprietário ou a um
+            administrador.
+          </AlertDescription>
+        </Alert>
+      </div>
+    )
+  }
+  return <ImportProducts />
+}
+
+function ImportProducts() {
   const [stage, setStage] = useState<Stage>({ name: 'idle' })
   const [error, setError] = useState<string | null>(null)
   const queryClient = useQueryClient()

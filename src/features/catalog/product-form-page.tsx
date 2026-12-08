@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useCan } from '@/features/auth/permissions'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   Archive,
@@ -378,6 +379,7 @@ function ArchiveButton({
   onChanged: (saved: ProductDetail) => void
 }) {
   const [pending, setPending] = useState(false)
+  const allowed = useCan('products.archive')
   const archived = product.status === 'archived'
 
   async function run() {
@@ -394,6 +396,8 @@ function ArchiveButton({
       setPending(false)
     }
   }
+
+  if (!allowed) return null
 
   if (archived) {
     return (

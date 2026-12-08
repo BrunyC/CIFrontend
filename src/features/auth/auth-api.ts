@@ -1,3 +1,4 @@
+import type { OperatorPermission } from './permissions'
 import { api } from '@/lib/api'
 
 export type UserRole = 'owner' | 'admin' | 'operator'
@@ -9,7 +10,14 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 }
 
 export interface Me {
-  user: { id: string; name: string; email: string; role: UserRole }
+  user: {
+    id: string
+    name: string
+    email: string
+    role: UserRole
+    /** Permissões extras do operador (dono e admin podem tudo). */
+    permissions?: OperatorPermission[]
+  }
   tenant: { id: string; name: string }
 }
 

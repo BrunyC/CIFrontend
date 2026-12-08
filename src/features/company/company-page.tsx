@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCan } from '@/features/auth/permissions'
 import { CircleAlert, Info, LoaderCircle, TriangleAlert } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
@@ -80,7 +81,7 @@ export function CompanyPage() {
 function CompanyForm({ company }: { company: CompanyProfile }) {
   const { me, updateMe } = useAuth()
   const queryClient = useQueryClient()
-  const canEdit = me?.user.role === 'owner' || me?.user.role === 'admin'
+  const canEdit = useCan('company.edit')
   const [initial] = useState(() => toCompanyDraft(company))
   const [draft, setDraft] = useState(initial)
   const [errors, setErrors] = useState<RecipientErrors>({})
@@ -150,7 +151,8 @@ function CompanyForm({ company }: { company: CompanyProfile }) {
         <Alert>
           <Info />
           <AlertDescription>
-            Só o proprietário ou um administrador pode alterar os dados da empresa.
+            Você não tem permissão para alterar os dados da empresa. Peça ao proprietário ou a um
+            administrador.
           </AlertDescription>
         </Alert>
       )}

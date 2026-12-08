@@ -1,4 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { Can } from '@/components/can'
+import { useCan } from '@/features/auth/permissions'
 import {
   Building2,
   CircleAlert,
@@ -110,6 +112,7 @@ export function IntegrationsPage() {
 
 function MercadoLivreCard() {
   const accounts = useMeliAccounts()
+  const canManage = useCan('integrations.manage')
   const [connecting, setConnecting] = useState(false)
   const [connectError, setConnectError] = useState<string | null>(null)
   const notConfigured = accounts.error instanceof ApiError && accounts.error.status === 503
@@ -139,7 +142,7 @@ function MercadoLivreCard() {
           Anúncios, pedidos e estoque. Você autoriza o acesso no site do Mercado Livre; a senha da
           sua conta não passa por aqui.
         </CardDescription>
-        {!notConfigured && !accounts.isPending && (
+        {!notConfigured && !accounts.isPending && canManage && (
           <CardAction>
             <Button onClick={() => void connect()} disabled={connecting}>
               {connecting ? <LoaderCircle className="animate-spin" /> : <Plug />}
@@ -244,14 +247,18 @@ function AccountRow({
             {syncing ? <LoaderCircle className="animate-spin" /> : <Download />}
             Importar pedidos
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
-            Desconectar
-          </Button>
+          <Can permission="integrations.manage">
+            <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
+              Desconectar
+            </Button>
+          </Can>
         </>
       ) : account.disconnectReason !== 'user_request' ? (
-        <Button variant="outline" size="sm" onClick={() => void onReconnect()}>
-          Reconectar
-        </Button>
+        <Can permission="integrations.manage">
+          <Button variant="outline" size="sm" onClick={() => void onReconnect()}>
+            Reconectar
+          </Button>
+        </Can>
       ) : null}
 
       <AlertDialog open={confirming} onOpenChange={(open) => !busy && setConfirming(open)}>

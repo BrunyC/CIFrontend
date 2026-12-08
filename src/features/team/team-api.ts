@@ -1,5 +1,6 @@
 import { api } from '@/lib/api'
 import type { UserRole } from '@/features/auth/auth-api'
+import type { OperatorPermission } from '@/features/auth/permissions'
 
 export type AssignableRole = Exclude<UserRole, 'owner'>
 export type UserStatus = 'active' | 'disabled'
@@ -10,6 +11,8 @@ export interface TeamUser {
   email: string
   role: UserRole
   status: UserStatus
+  /** Permissões extras (só operadores). */
+  permissions: OperatorPermission[]
   lastLoginAt: string | null
   createdAt: string
 }
@@ -44,6 +47,8 @@ export const teamApi = {
   revokeInvitation: (id: string) =>
     api<void>(`/team/invitations/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
-  updateUser: (id: string, input: { role?: AssignableRole; status?: UserStatus }) =>
-    api<TeamUser>(`/team/users/${encodeURIComponent(id)}`, { method: 'PATCH', body: input }),
+  updateUser: (
+    id: string,
+    input: { role?: AssignableRole; status?: UserStatus; permissions?: OperatorPermission[] },
+  ) => api<TeamUser>(`/team/users/${encodeURIComponent(id)}`, { method: 'PATCH', body: input }),
 }
