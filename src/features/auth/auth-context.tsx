@@ -11,6 +11,8 @@ export interface AuthContextValue {
   login: (input: LoginInput) => Promise<void>
   register: (input: RegisterInput) => Promise<void>
   logout: () => Promise<void>
+  /** Atualiza os dados do usuário na sessão (ex.: depois de editar o perfil). */
+  updateMe: (me: Me) => void
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -76,7 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [clearSession])
 
   const value = useMemo(
-    () => ({ status, me, login, register, logout }),
+    () => ({ status, me, login, register, logout, updateMe: setMe }),
     [status, me, login, register, logout],
   )
 
