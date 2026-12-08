@@ -29,7 +29,13 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { ApiError } from '@/lib/api'
 import { formatMoney } from '@/lib/money'
@@ -205,6 +211,29 @@ export function OrdersPage() {
         </InputGroup>
         <div className="flex flex-wrap items-end gap-2 lg:ml-auto">
           <div className="grid gap-1">
+            <Label htmlFor="orders-status" className="text-xs text-muted-foreground">
+              Status
+            </Label>
+            <Select
+              value={status ?? 'todos'}
+              onValueChange={(v) => updateParams({ status: v === 'todos' ? null : v })}
+            >
+              <SelectTrigger id="orders-status" className="w-60">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">
+                  Todos os status <Count value={data?.counts.all} />
+                </SelectItem>
+                {STATUS_TABS.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {STATUS_LABELS[s]} <Count value={data?.counts[s]} />
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-1">
             <Label htmlFor="orders-from" className="text-xs text-muted-foreground">
               De
             </Label>
@@ -237,24 +266,6 @@ export function OrdersPage() {
             </Button>
           )}
         </div>
-      </div>
-
-      <div className="-mx-1 overflow-x-auto overflow-y-hidden px-1 py-1">
-        <Tabs
-          value={status ?? 'todos'}
-          onValueChange={(v) => updateParams({ status: v === 'todos' ? null : v })}
-        >
-          <TabsList>
-            <TabsTrigger value="todos">
-              Todos <Count value={data?.counts.all} />
-            </TabsTrigger>
-            {STATUS_TABS.map((s) => (
-              <TabsTrigger key={s} value={s}>
-                {STATUS_LABELS[s]} <Count value={data?.counts[s]} />
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
       </div>
 
       {query.isError ? (

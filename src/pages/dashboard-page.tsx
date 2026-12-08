@@ -53,11 +53,7 @@ export function DashboardPage() {
     <div className="space-y-8">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight">
-          Olá,{' '}
-          <span className="rounded-sm bg-linear-to-t from-warning/70 from-40% to-transparent to-40% px-1">
-            {firstName}
-          </span>
-          !
+          Olá, <span className="text-cta">{firstName}</span>!
         </h1>
         <p className="text-muted-foreground">
           Vamos configurar a {me?.tenant.name} para vender em todos os canais.

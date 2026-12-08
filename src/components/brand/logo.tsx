@@ -16,7 +16,7 @@ export function Logo({ className, variant = 'default' }: LogoProps) {
       <span
         className={cn(
           'flex size-8 items-center justify-center rounded-lg',
-          inverted ? 'bg-primary-foreground/15 text-warning' : 'bg-primary text-warning',
+          inverted ? 'bg-primary-foreground/15 text-mark' : 'bg-primary text-mark',
         )}
       >
         <Boxes className="size-4.5" aria-hidden />
