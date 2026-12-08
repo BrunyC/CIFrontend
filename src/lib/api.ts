@@ -31,6 +31,7 @@ const API_PREFIX = '/api'
 let accessToken: string | null = null
 let refreshInFlight: Promise<string | null> | null = null
 const sessionExpiredListeners = new Set<() => void>()
+const sessionRenewedListeners = new Set<() => void>()
 
 export function setAccessToken(token: string | null): void {
   accessToken = token
@@ -44,6 +45,15 @@ export function getAccessToken(): string | null {
 export function onSessionExpired(listener: () => void): () => void {
   sessionExpiredListeners.add(listener)
   return () => sessionExpiredListeners.delete(listener)
+}
+
+/**
+ * Chamado quando uma requisição recebeu 401 e a sessão foi renovada. Ex.: o
+ * papel do usuário mudou e o token antigo foi cortado: os dados dele mudaram.
+ */
+export function onSessionRenewed(listener: () => void): () => void {
+  sessionRenewedListeners.add(listener)
+  return () => sessionRenewedListeners.delete(listener)
 }
 
 /**
@@ -106,6 +116,7 @@ export async function api<T>(path: string, opts: ApiRequestOptions = {}): Promis
     if (res.status === 401 && auth) {
       const renewed = await refreshAccessToken()
       if (renewed) {
+        sessionRenewedListeners.forEach((listener) => listener())
         res = await send(renewed)
       } else {
         sessionExpiredListeners.forEach((listener) => listener())

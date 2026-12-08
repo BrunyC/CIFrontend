@@ -3,6 +3,7 @@ import { createBrowserRouter, createRoutesFromElements, Route } from 'react-rout
 import { RouterProvider } from 'react-router/dom'
 import { AppLayout } from '@/components/layout/app-layout'
 import { Toaster } from '@/components/ui/sonner'
+import { AcceptInvitationPage } from '@/features/auth/accept-invitation-page'
 import { AuthLayout } from '@/features/auth/auth-layout'
 import { AuthProvider } from '@/features/auth/auth-context'
 import { LoginPage } from '@/features/auth/login-page'
@@ -25,6 +26,7 @@ import { DashboardPage } from '@/pages/dashboard-page'
 import { NotFoundPage } from '@/pages/not-found-page'
 import { AccountPage } from '@/features/account/account-page'
 import { CompanyPage } from '@/features/company/company-page'
+import { TeamPage } from '@/features/team/team-page'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -49,6 +51,11 @@ const router = createBrowserRouter(
         </Route>
       </Route>
 
+      {/* Fora do GuestOnly: quem está logado vê o aviso para sair antes de aceitar. */}
+      <Route element={<AuthLayout />}>
+        <Route path="/convite" element={<AcceptInvitationPage />} />
+      </Route>
+
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           <Route index element={<DashboardPage />} />
@@ -67,6 +74,7 @@ const router = createBrowserRouter(
           <Route path="/anuncios/:id" element={<ListingDraftPage />} />
           <Route path="/conta" element={<AccountPage />} />
           <Route path="/empresa" element={<CompanyPage />} />
+          <Route path="/usuarios" element={<TeamPage />} />
         </Route>
       </Route>
 
