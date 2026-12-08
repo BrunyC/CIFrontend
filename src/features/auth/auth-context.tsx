@@ -1,6 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { onSessionExpired, onSessionRenewed, refreshAccessToken, setAccessToken } from '@/lib/api'
+import {
+  broadcastLogout,
+  onSessionExpired,
+  onSessionRenewed,
+  refreshAccessToken,
+  setAccessToken,
+} from '@/lib/api'
 import {
   authApi,
   type AcceptInvitationInput,
@@ -104,6 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await authApi.logout()
     } finally {
+      broadcastLogout()
       clearSession()
     }
   }, [clearSession])

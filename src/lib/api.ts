@@ -5,7 +5,10 @@
  * - O refresh token fica num cookie httpOnly que o navegador envia sozinho
  *   para /api/auth/*. O JavaScript não tem acesso a ele.
  * - Ao receber 401, tenta renovar a sessão UMA vez e repete a requisição.
+ * - Várias abas: só uma renova por vez e compartilha o token (ver tab-sync).
  */
+
+import { browserTabSync } from './tab-sync'
 
 export class ApiError extends Error {
   readonly status: number
@@ -32,6 +35,18 @@ let accessToken: string | null = null
 let refreshInFlight: Promise<string | null> | null = null
 const sessionExpiredListeners = new Set<() => void>()
 const sessionRenewedListeners = new Set<() => void>()
+
+const tabs = browserTabSync()
+// Outra aba renovou: adota o token novo (só se esta aba estiver logada).
+tabs.onToken((token) => {
+  if (accessToken !== null) accessToken = token
+})
+// Outra aba saiu: esta também sai.
+tabs.onLogout(() => {
+  if (accessToken === null) return
+  accessToken = null
+  sessionExpiredListeners.forEach((listener) => listener())
+})
 
 export function setAccessToken(token: string | null): void {
   accessToken = token
@@ -66,25 +81,38 @@ export function onSessionRenewed(listener: () => void): () => void {
 export function refreshAccessToken(): Promise<string | null> {
   refreshInFlight ??= (async () => {
     try {
-      const res = await fetch(`${API_PREFIX}/auth/refresh`, {
-        method: 'POST',
-        credentials: 'same-origin',
-      })
-      if (!res.ok) {
-        setAccessToken(null)
-        return null
-      }
-      const data = (await res.json()) as { accessToken: string }
-      setAccessToken(data.accessToken)
-      return data.accessToken
-    } catch {
-      // Falha de rede: não derruba a sessão, só não renova agora.
-      return null
+      // Só uma aba renova por vez; se outra acabou de renovar, usa o token dela.
+      const token = await tabs.refresh(renewFromServer)
+      if (token) setAccessToken(token)
+      return token
     } finally {
       refreshInFlight = null
     }
   })()
   return refreshInFlight
+}
+
+async function renewFromServer(): Promise<string | null> {
+  try {
+    const res = await fetch(`${API_PREFIX}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'same-origin',
+    })
+    if (!res.ok) {
+      setAccessToken(null)
+      return null
+    }
+    const data = (await res.json()) as { accessToken: string }
+    return data.accessToken
+  } catch {
+    // Falha de rede: não derruba a sessão, só não renova agora.
+    return null
+  }
+}
+
+/** Avisa as outras abas que a pessoa saiu (elas voltam para o login). */
+export function broadcastLogout(): void {
+  tabs.announceLogout()
 }
 
 export interface ApiRequestOptions {
