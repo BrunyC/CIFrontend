@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { Can } from '@/components/can'
 import {
   Archive,
   ArchiveRestore,
@@ -242,12 +243,14 @@ export function ProductsPage() {
         description="Cadastre seus produtos, variações e kits. O SKU liga cada produto aos anúncios dos canais."
         actions={
           <>
-            <Button variant="outline" asChild>
-              <Link to="/produtos/importar">
-                <Upload />
-                Importar planilha
-              </Link>
-            </Button>
+            <Can permission="products.import">
+              <Button variant="outline" asChild>
+                <Link to="/produtos/importar">
+                  <Upload />
+                  Importar planilha
+                </Link>
+              </Button>
+            </Can>
             <Button variant="outline" asChild>
               <Link to="/produtos/novo?tipo=kit">
                 <Layers />
@@ -328,15 +331,17 @@ export function ProductsPage() {
               <div className="flex flex-wrap gap-2 sm:ml-auto">
                 {status === 'active' ? (
                   <>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={changingStatus}
-                      onClick={() => setConfirmArchive(true)}
-                    >
-                      {changingStatus ? <LoaderCircle className="animate-spin" /> : <Archive />}
-                      Arquivar
-                    </Button>
+                    <Can permission="products.archive">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={changingStatus}
+                        onClick={() => setConfirmArchive(true)}
+                      >
+                        {changingStatus ? <LoaderCircle className="animate-spin" /> : <Archive />}
+                        Arquivar
+                      </Button>
+                    </Can>
                     <Button
                       size="sm"
                       disabled={bulk.starting}
@@ -347,14 +352,16 @@ export function ProductsPage() {
                     </Button>
                   </>
                 ) : (
-                  <Button size="sm" disabled={changingStatus} onClick={() => void changeStatus()}>
-                    {changingStatus ? (
-                      <LoaderCircle className="animate-spin" />
-                    ) : (
-                      <ArchiveRestore />
-                    )}
-                    Reativar
-                  </Button>
+                  <Can permission="products.archive">
+                    <Button size="sm" disabled={changingStatus} onClick={() => void changeStatus()}>
+                      {changingStatus ? (
+                        <LoaderCircle className="animate-spin" />
+                      ) : (
+                        <ArchiveRestore />
+                      )}
+                      Reativar
+                    </Button>
+                  </Can>
                 )}
               </div>
             </div>
@@ -591,12 +598,14 @@ function EmptyCatalog() {
           </p>
         </div>
         <div className="flex flex-wrap justify-center gap-2">
-          <Button variant="outline" asChild>
-            <Link to="/produtos/importar">
-              <Upload />
-              Importar planilha
-            </Link>
-          </Button>
+          <Can permission="products.import">
+            <Button variant="outline" asChild>
+              <Link to="/produtos/importar">
+                <Upload />
+                Importar planilha
+              </Link>
+            </Button>
+          </Can>
           <Button asChild>
             <Link to="/produtos/novo">
               <Plus />

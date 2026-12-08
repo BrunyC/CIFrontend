@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { useCan } from '@/features/auth/permissions'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArchiveRestore, ArrowLeft, CircleAlert, LoaderCircle, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -131,6 +132,7 @@ export function ListingDraftPage() {
 }
 
 function ListingEditor({ listing, product }: { listing: ListingView; product: ProductDetail }) {
+  const canReactivate = useCan('products.archive')
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [draft, setDraft] = useState<DraftState>(() => toDraftState(listing))
@@ -611,7 +613,8 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
             onFix={(code) => (sectionFor(code) ? () => goTo(code) : undefined)}
             productLink={`/produtos/${product.id}`}
             action={(code) =>
-              code === 'product_archived' && (
+              code === 'product_archived' &&
+              canReactivate && (
                 <Button
                   type="button"
                   variant="outline"

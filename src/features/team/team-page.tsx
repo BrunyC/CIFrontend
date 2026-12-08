@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Copy, LoaderCircle, Link2, TriangleAlert, UserPlus } from 'lucide-react'
+import { Check, Copy, KeyRound, LoaderCircle, Link2, TriangleAlert, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/page-header'
@@ -45,6 +45,12 @@ import {
 } from '@/components/ui/table'
 import { ApiError } from '@/lib/api'
 import { ROLE_LABELS } from '@/features/auth/auth-api'
+import {
+  OPERATOR_PERMISSIONS,
+  PERMISSION_LABELS,
+  type OperatorPermission,
+} from '@/features/auth/permissions'
+import { Checkbox } from '@/components/ui/checkbox'
 import { useAuth } from '@/features/auth/use-auth'
 import { teamApi, type AssignableRole, type Invitation, type Team, type TeamUser } from './team-api'
 import { assignableRoles, canManageMember, canManageTeam, invitationLink } from './team'
@@ -138,10 +144,20 @@ function UsersCard({ users }: { users: TeamUser[] }) {
   const current = me ? { id: me.user.id, role: me.user.role } : undefined
   const roles = assignableRoles(me?.user.role)
   const [disabling, setDisabling] = useState<TeamUser | null>(null)
+  const [editingPermissions, setEditingPermissions] = useState<TeamUser | null>(null)
 
   const update = useMutation({
-    mutationFn: (v: { user: TeamUser; role?: AssignableRole; status?: TeamUser['status'] }) =>
-      teamApi.updateUser(v.user.id, { role: v.role, status: v.status }),
+    mutationFn: (v: {
+      user: TeamUser
+      role?: AssignableRole
+      status?: TeamUser['status']
+      permissions?: OperatorPermission[]
+    }) =>
+      teamApi.updateUser(v.user.id, {
+        role: v.role,
+        status: v.status,
+        permissions: v.permissions,
+      }),
     onSuccess: (saved, v) => {
       queryClient.setQueryData<Team>(
         teamKey,
@@ -149,12 +165,15 @@ function UsersCard({ users }: { users: TeamUser[] }) {
           team && { ...team, users: team.users.map((u) => (u.id === saved.id ? saved : u)) },
       )
       setDisabling(null)
+      setEditingPermissions(null)
       toast.success(
-        v.status === 'disabled'
-          ? `Acesso de ${saved.name} desativado`
-          : v.status === 'active'
-            ? `Acesso de ${saved.name} reativado`
-            : `${saved.name} agora é ${ROLE_LABELS[saved.role].toLowerCase()}`,
+        v.permissions
+          ? `Permissões de ${saved.name} salvas`
+          : v.status === 'disabled'
+            ? `Acesso de ${saved.name} desativado`
+            : v.status === 'active'
+              ? `Acesso de ${saved.name} reativado`
+              : `${saved.name} agora é ${ROLE_LABELS[saved.role].toLowerCase()}`,
       )
     },
     onError: (err) => toast.error(errorMessage(err, 'Não foi possível alterar o usuário.')),
@@ -235,7 +254,19 @@ function UsersCard({ users }: { users: TeamUser[] }) {
                       <Badge variant="destructive">Desativado</Badge>
                     )}
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="text-right whitespace-nowrap">
+                    {manageable && user.role === 'operator' && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="mr-1"
+                        disabled={busy}
+                        onClick={() => setEditingPermissions(user)}
+                      >
+                        <KeyRound />
+                        Permissões ({user.permissions.length})
+                      </Button>
+                    )}
                     {manageable &&
                       (user.status === 'active' ? (
                         <Button
@@ -264,6 +295,13 @@ function UsersCard({ users }: { users: TeamUser[] }) {
           </TableBody>
         </Table>
       </CardContent>
+
+      <PermissionsDialog
+        user={editingPermissions}
+        saving={update.isPending}
+        onClose={() => !update.isPending && setEditingPermissions(null)}
+        onSave={(user, permissions) => update.mutate({ user, permissions })}
+      />
 
       <AlertDialog
         open={!!disabling}
@@ -579,5 +617,108 @@ function LinkDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** Liga e desliga as permissões extras de um operador. */
+function PermissionsDialog({
+  user,
+  saving,
+  onClose,
+  onSave,
+}: {
+  user: TeamUser | null
+  saving: boolean
+  onClose: () => void
+  onSave: (user: TeamUser, permissions: OperatorPermission[]) => void
+}) {
+  return (
+    <Dialog open={!!user} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        {/* key: recomeça as marcações a cada usuário aberto. */}
+        {user && (
+          <PermissionsForm
+            key={user.id}
+            user={user}
+            saving={saving}
+            onClose={onClose}
+            onSave={onSave}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function PermissionsForm({
+  user,
+  saving,
+  onClose,
+  onSave,
+}: {
+  user: TeamUser
+  saving: boolean
+  onClose: () => void
+  onSave: (user: TeamUser, permissions: OperatorPermission[]) => void
+}) {
+  const [checked, setChecked] = useState(() => new Set(user.permissions))
+  const toggle = (p: OperatorPermission, on: boolean) =>
+    setChecked((prev) => {
+      const next = new Set(prev)
+      if (on) next.add(p)
+      else next.delete(p)
+      return next
+    })
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Permissões de {user.name}</DialogTitle>
+        <DialogDescription>
+          O operador já cadastra produtos, cria e edita rascunhos de anúncio, lança estoque e trata
+          pedidos. Marque o que mais essa pessoa pode fazer. Vale em poucos segundos.
+        </DialogDescription>
+      </DialogHeader>
+      <div className="space-y-1">
+        {OPERATOR_PERMISSIONS.map((p) => (
+          <label
+            key={p}
+            htmlFor={`perm-${p}`}
+            className="flex cursor-pointer items-start gap-3 rounded-md p-2 hover:bg-accent/50"
+          >
+            <Checkbox
+              id={`perm-${p}`}
+              className="mt-0.5"
+              checked={checked.has(p)}
+              disabled={saving}
+              onCheckedChange={(v) => toggle(p, v === true)}
+            />
+            <span className="space-y-0.5">
+              <span className="block text-sm font-medium">{PERMISSION_LABELS[p].label}</span>
+              <span className="block text-sm text-muted-foreground">
+                {PERMISSION_LABELS[p].description}
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
+      <DialogFooter>
+        <Button variant="outline" disabled={saving} onClick={onClose}>
+          Cancelar
+        </Button>
+        <Button
+          disabled={saving}
+          onClick={() =>
+            onSave(
+              user,
+              OPERATOR_PERMISSIONS.filter((p) => checked.has(p)),
+            )
+          }
+        >
+          {saving && <LoaderCircle className="animate-spin" />}
+          Salvar permissões
+        </Button>
+      </DialogFooter>
+    </>
   )
 }

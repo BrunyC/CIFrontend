@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { useCan } from '@/features/auth/permissions'
 import {
   ArrowLeft,
   CircleAlert,
@@ -106,7 +107,11 @@ function OrderView({ order }: { order: OrderDetail }) {
   const [pending, setPending] = useState<OrderStatus | null>(null)
   const [prompt, setPrompt] = useState<StatusAction | null>(null)
   const [editingCustomer, setEditingCustomer] = useState(false)
-  const actions = statusActions(order.status, order.nextStatuses)
+  const canCancel = useCan('orders.cancel')
+  // Sem a permissão, o cancelamento nem aparece (o backend também recusa).
+  const actions = statusActions(order.status, order.nextStatuses).filter(
+    (a) => canCancel || a.to !== 'cancelled',
+  )
 
   // O estoque respondeu (baixou ou cancelou por falta): saldo e lista mudaram.
   const lastStockStatus = useRef(order.stockStatus)

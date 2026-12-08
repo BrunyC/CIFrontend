@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Can } from '@/components/can'
 import {
   ChevronDown,
   ChevronLeft,
@@ -483,16 +484,18 @@ export function ListingsPage() {
           />
           <div className="flex flex-wrap gap-2 sm:ml-auto">
             {applying && <LoaderCircle className="size-4 animate-spin self-center" />}
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={applying || selected.size === 0}
-              onClick={() => setCloseDialog(true)}
-              className="text-destructive hover:text-destructive"
-            >
-              <CircleOff />
-              Remover do Mercado Livre
-            </Button>
+            <Can permission="listings.close">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={applying || selected.size === 0}
+                onClick={() => setCloseDialog(true)}
+                className="text-destructive hover:text-destructive"
+              >
+                <CircleOff />
+                Remover do Mercado Livre
+              </Button>
+            </Can>
           </div>
         </div>
       )}
@@ -569,19 +572,21 @@ export function ListingsPage() {
               <Trash2 />
               Excluir
             </Button>
-            <Button
-              size="sm"
-              disabled={applying || ![...selected.values()].some(isReadyRow)}
-              title={
-                selected.size === 0 || [...selected.values()].some(isReadyRow)
-                  ? undefined
-                  : 'Nenhum dos selecionados está pronto para publicar'
-              }
-              onClick={() => setPublishDialog(true)}
-            >
-              <Rocket />
-              Publicar
-            </Button>
+            <Can permission="listings.publish">
+              <Button
+                size="sm"
+                disabled={applying || ![...selected.values()].some(isReadyRow)}
+                title={
+                  selected.size === 0 || [...selected.values()].some(isReadyRow)
+                    ? undefined
+                    : 'Nenhum dos selecionados está pronto para publicar'
+                }
+                onClick={() => setPublishDialog(true)}
+              >
+                <Rocket />
+                Publicar
+              </Button>
+            </Can>
           </div>
         </div>
       )}

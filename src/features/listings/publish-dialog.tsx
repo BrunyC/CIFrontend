@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { useCan } from '@/features/auth/permissions'
 import { CircleAlert, CircleOff, LoaderCircle, Rocket } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
@@ -42,6 +43,7 @@ export function PublishButton({
 }) {
   const queryClient = useQueryClient()
   const accounts = useMeliAccounts()
+  const allowed = useCan('listings.publish')
   const [open, setOpen] = useState(false)
   const [chosen, setChosen] = useState<string>('')
   const [publishing, setPublishing] = useState(false)
@@ -93,8 +95,14 @@ export function PublishButton({
           setFailure(null)
           setOpen(true)
         }}
-        disabled={disabled}
-        title={disabled ? disabledReason : undefined}
+        disabled={disabled || !allowed}
+        title={
+          !allowed
+            ? 'Você não tem permissão para publicar. Peça ao proprietário ou a um administrador.'
+            : disabled
+              ? disabledReason
+              : undefined
+        }
       >
         <Rocket />
         {label}
@@ -208,6 +216,7 @@ export function PublishFailureAlert({
  */
 export function CloseListingButton({ listing }: { listing: ListingView }) {
   const queryClient = useQueryClient()
+  const allowed = useCan('listings.close')
   const [open, setOpen] = useState(false)
   const [closing, setClosing] = useState(false)
   const [failure, setFailure] = useState<PublishFailure | null>(null)
@@ -228,6 +237,8 @@ export function CloseListingButton({ listing }: { listing: ListingView }) {
       setClosing(false)
     }
   }
+
+  if (!allowed) return null
 
   return (
     <>
