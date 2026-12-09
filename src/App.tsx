@@ -27,7 +27,7 @@ import { NotFoundPage } from '@/pages/not-found-page'
 import { AccountPage } from '@/features/account/account-page'
 import { CompanyPage } from '@/features/company/company-page'
 import { TeamPage } from '@/features/team/team-page'
-import { NfePendingPage } from '@/features/fiscal/nfe-pending-page'
+import { NfePage } from '@/features/fiscal/nfe-page'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -68,7 +68,7 @@ const router = createBrowserRouter(
           <Route path="/pedidos/novo" element={<OrderFormPage />} />
           <Route path="/pedidos/:id" element={<OrderDetailPage />} />
           <Route path="/estoque" element={<StockPage />} />
-          <Route path="/nota-fiscal" element={<NfePendingPage />} />
+          <Route path="/nota-fiscal" element={<NfePage />} />
           <Route path="/integracoes" element={<IntegrationsPage />} />
           <Route path="/anuncios" element={<ListingsPage />} />
           <Route path="/anuncios/grade" element={<AttributeGridPage />} />

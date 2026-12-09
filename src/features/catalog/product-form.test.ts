@@ -196,7 +196,16 @@ describe('product-form', () => {
       condition: 'new',
       warranty: { type: 'none', duration: null, unit: null },
       package: null,
-      fiscal: { ncm: null, origin: null, cest: null },
+      fiscal: {
+        ncm: null,
+        origin: null,
+        cest: null,
+        cfopInState: null,
+        cfopOutOfState: null,
+        csosn: null,
+        ibsCbsCst: null,
+        ibsCbsClassTrib: null,
+      },
       variationAttributes: [],
       images: [],
       variants: [
@@ -223,7 +232,16 @@ describe('product-form', () => {
       condition: 'used',
       warranty: { type: 'factory', duration: 12, unit: 'months' },
       package: { weightGrams: 450, lengthCm: 15, widthCm: 12, heightCm: 10 },
-      fiscal: { ncm: '61091000', origin: 2, cest: '2803800' },
+      fiscal: {
+        ncm: '61091000',
+        origin: 2,
+        cest: '2803800',
+        cfopInState: '5102',
+        cfopOutOfState: '6102',
+        csosn: '102',
+        ibsCbsCst: '000',
+        ibsCbsClassTrib: '000001',
+      },
       kind: 'standard',
       status: 'active',
       variationAttributes: ['Cor'],
@@ -292,17 +310,32 @@ describe('product-form', () => {
       ncm: ' 6912.00.00 ',
       origin: '0',
       cest: '',
+      cfopInState: '5.405',
+      cfopOutOfState: ' 6404 ',
+      csosn: '500',
+      ibsCbsCst: '000',
+      ibsCbsClassTrib: '000.001',
       variants: [{ ...emptyFormValues().variants[0], sku: 'C1' }],
     }
     expect(toProductInput(values, 'standard').fiscal).toEqual({
       ncm: '69120000',
       origin: 0,
       cest: null,
+      cfopInState: '5405',
+      cfopOutOfState: '6404',
+      csosn: '500',
+      ibsCbsCst: '000',
+      ibsCbsClassTrib: '000001',
     })
     expect(toProductInput(emptyFormValues(), 'standard').fiscal).toEqual({
       ncm: null,
       origin: null,
       cest: null,
+      cfopInState: null,
+      cfopOutOfState: null,
+      csosn: null,
+      ibsCbsCst: null,
+      ibsCbsClassTrib: null,
     })
   })
 
@@ -324,6 +357,15 @@ describe('product-form', () => {
     expect(errorsOf({ ncm: '6109.10' })).toEqual(['ncm'])
     expect(errorsOf({ ncm: 'abcdefgh' })).toEqual(['ncm'])
     expect(errorsOf({ cest: '123' })).toEqual(['cest'])
+    expect(errorsOf({ cfopInState: '5102', cfopOutOfState: '6102' })).toEqual([])
+    expect(errorsOf({ cfopInState: '6102', cfopOutOfState: '5102' })).toEqual([
+      'cfopInState',
+      'cfopOutOfState',
+    ])
+    expect(errorsOf({ ibsCbsCst: '000', ibsCbsClassTrib: '000001' })).toEqual([])
+    expect(errorsOf({ ibsCbsCst: '00' })).toEqual(['ibsCbsCst'])
+    expect(errorsOf({ ibsCbsCst: '000', ibsCbsClassTrib: '200001' })).toEqual(['ibsCbsClassTrib'])
+    expect(errorsOf({ ibsCbsClassTrib: '000001' })).toEqual(['ibsCbsCst'])
     expect(errorsOf({}, '7891234567890')).toEqual(['variants.0.barcode'])
     expect(isValidGtin('96385074')).toBe(true)
     expect(isValidGtin('17891234567892')).toBe(true)

@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  buildCompanyInput,
-  buildFiscalInput,
-  DEFAULT_FISCAL,
-  EMPTY_COMPANY,
-  formatPhone,
-  toCompanyDraft,
-  toFiscalDraft,
-} from './company'
+import { buildCompanyInput, EMPTY_COMPANY, formatPhone, toCompanyDraft } from './company'
 import type { CompanyProfile } from './company-api'
 
 const saved: CompanyProfile = {
@@ -33,9 +25,6 @@ const saved: CompanyProfile = {
     series: 2,
     nextNumber: 1532,
     operationNature: 'Venda de mercadoria',
-    cfopInState: '5405',
-    cfopOutOfState: '6108',
-    csosn: '500',
     additionalInfo: 'Linha 1\nLinha 2',
   },
 }
@@ -51,7 +40,9 @@ describe('company', () => {
     const errors = {}
     const input = buildCompanyInput(toCompanyDraft(saved), errors)
     expect(errors).toEqual({})
-    expect({ id: saved.id, ...input }).toEqual(saved)
+    // Os padrões da nota são editados na tela Nota fiscal: o formulário da empresa não os envia.
+    expect(input).not.toHaveProperty('fiscal')
+    expect({ ...saved, ...input }).toEqual(saved)
   })
 
   it('campos vazios vão como null (apagam)', () => {
@@ -65,7 +56,6 @@ describe('company', () => {
       phone: null,
       email: null,
       address: null,
-      fiscal: DEFAULT_FISCAL,
     })
     expect(errors).toEqual({})
   })
@@ -97,50 +87,6 @@ describe('company', () => {
       'name',
       'phone',
       'stateRegistration',
-    ])
-  })
-
-  it('regra fiscal: padroniza CFOP e natureza', () => {
-    const errors = {}
-    expect(
-      buildFiscalInput(
-        {
-          ...toFiscalDraft(DEFAULT_FISCAL),
-          cfopInState: '5.405',
-          operationNature: '  Venda   de produção ',
-          additionalInfo: '  ',
-        },
-        errors,
-      ),
-    ).toMatchObject({
-      cfopInState: '5405',
-      operationNature: 'Venda de produção',
-      additionalInfo: null,
-    })
-    expect(errors).toEqual({})
-  })
-
-  it('regra fiscal: marca os campos inválidos', () => {
-    const errors: Record<string, string> = {}
-    buildFiscalInput(
-      {
-        ...toFiscalDraft(DEFAULT_FISCAL),
-        series: '1000',
-        nextNumber: '0',
-        operationNature: ' ',
-        cfopInState: '6102',
-        cfopOutOfState: '5102',
-        additionalInfo: 'x'.repeat(2001),
-      },
-      errors,
-    )
-    expect(Object.keys(errors).sort()).toEqual([
-      'fiscal.additionalInfo',
-      'fiscal.cfopInState',
-      'fiscal.cfopOutOfState',
-      'fiscal.nextNumber',
-      'fiscal.operationNature',
-      'fiscal.series',
     ])
   })
 })

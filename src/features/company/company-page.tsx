@@ -30,25 +30,14 @@ import { formatDocument, cleanDocument } from '@/lib/brazil'
 import { useAuth } from '@/features/auth/use-auth'
 import { AddressFields } from '@/features/orders/recipient-fields'
 import type { RecipientErrors } from '@/features/orders/recipient'
-import { Textarea } from '@/components/ui/textarea'
 import {
   buildCompanyInput,
   formatPhone,
-  MAX_ADDITIONAL_INFO,
   MAX_LEGAL_NAME,
-  MAX_OPERATION_NATURE,
   toCompanyDraft,
   type CompanyDraft,
-  type FiscalDraft,
 } from './company'
-import {
-  companyApi,
-  CSOSN_LABELS,
-  TAX_REGIME_LABELS,
-  type CompanyProfile,
-  type Csosn,
-  type TaxRegime,
-} from './company-api'
+import { companyApi, TAX_REGIME_LABELS, type CompanyProfile, type TaxRegime } from './company-api'
 
 const companyKey = ['company'] as const
 const NO_REGIME = 'nenhum'
@@ -285,14 +274,6 @@ function CompanyForm({ company }: { company: CompanyProfile }) {
             </FieldSet>
           </CardContent>
         </Card>
-
-        <FiscalCard
-          value={draft.fiscal}
-          onChange={(fiscal) => set('fiscal', fiscal)}
-          errors={errors}
-          canEdit={canEdit}
-          taxRegime={draft.taxRegime}
-        />
       </fieldset>
 
       {canEdit && (
@@ -316,140 +297,5 @@ function CompanyForm({ company }: { company: CompanyProfile }) {
         </div>
       )}
     </form>
-  )
-}
-
-/** Regimes cuja nota a plataforma já sabe montar. */
-const NFE_REGIMES: Array<TaxRegime | ''> = ['simples_nacional', 'mei']
-
-/**
- * Regra fiscal: série, numeração e códigos que vão em toda NF-e de venda.
- * Só Simples Nacional e MEI (ICMS pelo CSOSN).
- */
-function FiscalCard({
-  value,
-  onChange,
-  errors,
-  canEdit,
-  taxRegime,
-}: {
-  value: FiscalDraft
-  onChange: (value: FiscalDraft) => void
-  errors: RecipientErrors
-  canEdit: boolean
-  taxRegime: TaxRegime | ''
-}) {
-  const set = <K extends keyof FiscalDraft>(field: K, v: FiscalDraft[K]) =>
-    onChange({ ...value, [field]: v })
-  const error = (field: keyof FiscalDraft) => errors[`fiscal.${field}`]
-
-  const field = (
-    name: 'series' | 'nextNumber' | 'operationNature' | 'cfopInState' | 'cfopOutOfState',
-    label: string,
-    props: { maxLength: number; description?: string; numeric?: boolean; className?: string },
-  ) => (
-    <Field data-invalid={!!error(name)} className={props.className}>
-      <FieldLabel htmlFor={`company-fiscal-${name}`}>{label}</FieldLabel>
-      <Input
-        id={`company-fiscal-${name}`}
-        autoComplete="off"
-        inputMode={props.numeric ? 'numeric' : undefined}
-        maxLength={props.maxLength}
-        value={value[name]}
-        aria-invalid={!!error(name)}
-        onChange={(e) => set(name, e.target.value)}
-      />
-      {props.description && !error(name) && (
-        <FieldDescription>{props.description}</FieldDescription>
-      )}
-      <FieldError>{error(name)}</FieldError>
-    </Field>
-  )
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Nota fiscal</CardTitle>
-        <CardDescription>
-          O que vai em toda NF-e de venda. Os códigos já vêm com o padrão da venda comum de
-          mercadoria no Simples Nacional; confirme com o seu contador antes da primeira emissão.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {taxRegime && !NFE_REGIMES.includes(taxRegime) && (
-          <Alert>
-            <Info />
-            <AlertDescription>
-              Por enquanto a nota só é preparada para empresas do Simples Nacional ou MEI.
-            </AlertDescription>
-          </Alert>
-        )}
-        <FieldGroup className="grid gap-4 sm:grid-cols-2">
-          {field('series', 'Série', {
-            maxLength: 3,
-            numeric: true,
-            description: 'De 0 a 999. Quem está começando costuma usar a série 1.',
-          })}
-          {field('nextNumber', 'Próximo número', {
-            maxLength: 9,
-            numeric: true,
-            description: 'Se já emitia notas em outro sistema, continue a numeração de lá.',
-          })}
-          {field('operationNature', 'Natureza da operação', {
-            maxLength: MAX_OPERATION_NATURE + 20,
-            className: 'sm:col-span-2',
-          })}
-          {field('cfopInState', 'CFOP para o mesmo estado', {
-            maxLength: 5,
-            numeric: true,
-            description: 'Cliente no estado da empresa (padrão 5102).',
-          })}
-          {field('cfopOutOfState', 'CFOP para outro estado', {
-            maxLength: 5,
-            numeric: true,
-            description: 'Cliente em outro estado (padrão 6102).',
-          })}
-          <Field className="sm:col-span-2">
-            <FieldLabel htmlFor="company-fiscal-csosn">CSOSN (situação do ICMS)</FieldLabel>
-            <Select
-              value={value.csosn}
-              onValueChange={(v) => set('csosn', v as Csosn)}
-              disabled={!canEdit}
-            >
-              <SelectTrigger id="company-fiscal-csosn" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(Object.keys(CSOSN_LABELS) as Csosn[]).map((c) => (
-                  <SelectItem key={c} value={c}>
-                    {CSOSN_LABELS[c]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field data-invalid={!!error('additionalInfo')} className="sm:col-span-2">
-            <FieldLabel htmlFor="company-fiscal-additionalInfo">
-              Informações complementares
-            </FieldLabel>
-            <Textarea
-              id="company-fiscal-additionalInfo"
-              rows={3}
-              maxLength={MAX_ADDITIONAL_INFO}
-              value={value.additionalInfo}
-              aria-invalid={!!error('additionalInfo')}
-              onChange={(e) => set('additionalInfo', e.target.value)}
-            />
-            {!error('additionalInfo') && (
-              <FieldDescription>
-                Impressas em toda nota. Ex.: &quot;Documento emitido por ME ou EPP optante pelo
-                Simples Nacional.&quot; (o contador diz o texto certo).
-              </FieldDescription>
-            )}
-            <FieldError>{error('additionalInfo')}</FieldError>
-          </Field>
-        </FieldGroup>
-      </CardContent>
-    </Card>
   )
 }
