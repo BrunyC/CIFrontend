@@ -59,7 +59,7 @@ export const NAV_GROUPS: NavGroup[] = [
 export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((group) => group.items)
 
 /** Telas do menu do usuário (fora do menu lateral), para o título da barra superior. */
-const ACCOUNT_ITEMS: NavItem[] = [
+export const ACCOUNT_ITEMS: NavItem[] = [
   { label: 'Minha conta', to: '/conta', icon: UserPen },
   { label: 'Dados da empresa', to: '/empresa', icon: Building2 },
   { label: 'Usuários', to: '/usuarios', icon: Users },

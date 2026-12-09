@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest'
+import { matchesQuery, menuShortcuts, normalize } from './command-menu-items'
+
+const find = (q: string) =>
+  menuShortcuts()
+    .filter((s) => matchesQuery(s.keywords, q))
+    .map((s) => s.label)
+
+describe('busca de telas e atalhos', () => {
+  it('ignora acentos e maiúsculas', () => {
+    expect(normalize('Anúncios')).toBe('anuncios')
+    expect(find('ANUNCIOS')).toContain('Anúncios')
+    expect(find('nota')).toContain('Nota fiscal')
+  })
+
+  it('acha atalhos por palavras relacionadas', () => {
+    expect(find('planilha')).toEqual(['Importar produtos por planilha'])
+    expect(find('criar')).toEqual(
+      expect.arrayContaining(['Novo pedido', 'Novo produto', 'Novo kit']),
+    )
+  })
+
+  it('todas as palavras precisam aparecer', () => {
+    expect(find('novo kit')).toEqual(['Novo kit'])
+  })
+
+  it('não oferece telas "em breve"', () => {
+    expect(find('financeiro')).toEqual([])
+  })
+
+  it('sem busca: atalhos primeiro, depois as telas', () => {
+    const all = menuShortcuts()
+    expect(all[0].kind).toBe('action')
+    expect(all.at(-1)?.kind).toBe('page')
+  })
+})

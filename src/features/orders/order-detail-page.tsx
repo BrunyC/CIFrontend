@@ -15,6 +15,7 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { toast } from 'sonner'
+import { useBreadcrumb } from '@/components/layout/breadcrumb-context'
 import { PageHeader } from '@/components/page-header'
 import { ProductThumbnail } from '@/components/product-thumbnail'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -76,6 +77,7 @@ const backLink = (
 export function OrderDetailPage() {
   const { id } = useParams()
   const query = useOrder(id)
+  useBreadcrumb(query.data ? `#${query.data.number}` : null)
 
   if (query.isError) {
     const notFound = query.error instanceof ApiError && query.error.status === 404
