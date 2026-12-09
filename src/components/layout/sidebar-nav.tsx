@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router'
 import { cn } from '@/lib/utils'
 import { NAV_GROUPS, type NavItem } from './nav-items'
+import { useNavCounters, type NavCounter } from './use-nav-counters'
 
 interface SidebarNavProps {
   /** Chamado ao clicar num item (usado para fechar o menu no celular). */
@@ -8,6 +9,7 @@ interface SidebarNavProps {
 }
 
 export function SidebarNav({ onNavigate }: SidebarNavProps) {
+  const counters = useNavCounters()
   return (
     <nav className="flex flex-col gap-5" aria-label="Menu principal">
       {NAV_GROUPS.map((group, i) => (
@@ -18,7 +20,12 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
             </p>
           )}
           {group.items.map((item) => (
-            <SidebarItem key={item.to} item={item} onNavigate={onNavigate} />
+            <SidebarItem
+              key={item.to}
+              item={item}
+              counter={counters[item.to]}
+              onNavigate={onNavigate}
+            />
           ))}
         </div>
       ))}
@@ -28,9 +35,11 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
 
 function SidebarItem({
   item: { label, to, icon: Icon, soon },
+  counter,
   onNavigate,
 }: {
   item: NavItem
+  counter?: NavCounter
   onNavigate?: () => void
 }) {
   return soon ? (
@@ -63,6 +72,20 @@ function SidebarItem({
         <>
           <Icon className={cn('size-4', isActive && 'text-primary')} aria-hidden />
           {label}
+          {counter && (
+            <span
+              title={counter.label}
+              className={cn(
+                'ml-auto min-w-5 rounded-full px-1.5 py-0.5 text-center text-[11px] leading-none font-semibold tabular-nums',
+                counter.tone === 'action'
+                  ? 'bg-cta text-cta-foreground'
+                  : 'bg-warning/20 text-warning',
+              )}
+            >
+              {counter.count}
+              <span className="sr-only"> ({counter.label})</span>
+            </span>
+          )}
         </>
       )}
     </NavLink>
