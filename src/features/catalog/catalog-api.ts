@@ -207,6 +207,11 @@ export interface ImportRow {
   ncm?: string
   origem?: string
   cest?: string
+  cfop_estado?: string
+  cfop_fora_estado?: string
+  csosn?: string
+  cst_ibs_cbs?: string
+  cclasstrib?: string
 }
 
 export type ImportRowStatus = 'create' | 'created' | 'update' | 'updated' | 'skipped' | 'error'
