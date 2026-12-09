@@ -6,7 +6,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { AcceptInvitationPage } from '@/features/auth/accept-invitation-page'
 import { AuthLayout } from '@/features/auth/auth-layout'
 import { AuthProvider } from '@/features/auth/auth-context'
-import { LoginPage } from '@/features/auth/login-page'
+import { LandingPage } from '@/features/auth/landing-page'
 import { RegisterPage } from '@/features/auth/register-page'
 import { GuestOnly, RequireAuth } from '@/features/auth/route-guards'
 import { ImportProductsPage } from '@/features/catalog/import-products-page'
@@ -46,8 +46,8 @@ const router = createBrowserRouter(
   createRoutesFromElements(
     <>
       <Route element={<GuestOnly />}>
+        <Route path="/login" element={<LandingPage />} />
         <Route element={<AuthLayout />}>
-          <Route path="/login" element={<LoginPage />} />
           <Route path="/cadastro" element={<RegisterPage />} />
         </Route>
       </Route>
@@ -91,7 +91,7 @@ export default function App() {
       <AuthProvider>
         <RouterProvider router={router} />
       </AuthProvider>
-      <Toaster richColors position="top-right" />
+      <Toaster theme="dark" richColors position="top-right" />
     </QueryClientProvider>
   )
 }

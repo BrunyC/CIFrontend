@@ -1,4 +1,5 @@
 import {
+  Building2,
   FileText,
   LayoutDashboard,
   Megaphone,
@@ -6,6 +7,8 @@ import {
   Plug,
   ShoppingCart,
   Tag,
+  UserPen,
+  Users,
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
@@ -18,13 +21,53 @@ export interface NavItem {
   soon?: boolean
 }
 
-export const NAV_ITEMS: NavItem[] = [
-  { label: 'Visão geral', to: '/', icon: LayoutDashboard },
-  { label: 'Pedidos', to: '/pedidos', icon: ShoppingCart },
-  { label: 'Produtos', to: '/produtos', icon: Tag },
-  { label: 'Anúncios', to: '/anuncios', icon: Megaphone },
-  { label: 'Estoque', to: '/estoque', icon: Package },
-  { label: 'Nota fiscal', to: '/nota-fiscal', icon: FileText },
-  { label: 'Financeiro', to: '/financeiro', icon: Wallet, soon: true },
-  { label: 'Integrações', to: '/integracoes', icon: Plug },
+export interface NavGroup {
+  /** Sem título: grupo de abertura (Visão geral). */
+  title?: string
+  items: NavItem[]
+}
+
+export const NAV_GROUPS: NavGroup[] = [
+  { items: [{ label: 'Visão geral', to: '/', icon: LayoutDashboard }] },
+  {
+    title: 'Vendas',
+    items: [
+      { label: 'Pedidos', to: '/pedidos', icon: ShoppingCart },
+      { label: 'Anúncios', to: '/anuncios', icon: Megaphone },
+    ],
+  },
+  {
+    title: 'Catálogo',
+    items: [
+      { label: 'Produtos', to: '/produtos', icon: Tag },
+      { label: 'Estoque', to: '/estoque', icon: Package },
+    ],
+  },
+  {
+    title: 'Fiscal e financeiro',
+    items: [
+      { label: 'Nota fiscal', to: '/nota-fiscal', icon: FileText },
+      { label: 'Financeiro', to: '/financeiro', icon: Wallet, soon: true },
+    ],
+  },
+  {
+    title: 'Configurações',
+    items: [{ label: 'Integrações', to: '/integracoes', icon: Plug }],
+  },
 ]
+
+export const NAV_ITEMS: NavItem[] = NAV_GROUPS.flatMap((group) => group.items)
+
+/** Telas do menu do usuário (fora do menu lateral), para o título da barra superior. */
+const ACCOUNT_ITEMS: NavItem[] = [
+  { label: 'Minha conta', to: '/conta', icon: UserPen },
+  { label: 'Dados da empresa', to: '/empresa', icon: Building2 },
+  { label: 'Usuários', to: '/usuarios', icon: Users },
+]
+
+/** Seção da tela atual (ex.: /pedidos/123 → Pedidos). */
+export function sectionFor(pathname: string): NavItem | undefined {
+  return [...NAV_ITEMS, ...ACCOUNT_ITEMS].find(({ to }) =>
+    to === '/' ? pathname === '/' : pathname === to || pathname.startsWith(`${to}/`),
+  )
+}
