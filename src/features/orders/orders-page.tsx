@@ -376,6 +376,15 @@ function OrdersTable({
                   >
                     #{o.number}
                   </Link>
+                  {o.inGroup && (
+                    <span
+                      className="ml-1.5 inline-flex align-[-2px] text-muted-foreground"
+                      title="Comprado junto com outros pedidos (carrinho)"
+                    >
+                      <ShoppingCart className="size-3.5" aria-hidden />
+                      <span className="sr-only">Carrinho</span>
+                    </span>
+                  )}
                   <p className="text-xs text-muted-foreground">
                     {dateTime.format(new Date(o.createdAt))}
                   </p>

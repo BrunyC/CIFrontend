@@ -20,6 +20,8 @@ export interface OrderSummary {
   otherItems: number
   /** Centavos. */
   total: number
+  /** Comprado junto com outros pedidos no canal (carrinho). */
+  inGroup: boolean
   createdAt: string
 }
 
@@ -122,6 +124,8 @@ export interface OrderDetail {
   /** Pedido de canal: tarifas (centavos) e comprador como o canal informou. */
   channelFees: { saleFee: number; shippingCost: number } | null
   channelBuyer: { externalId: string; nickname: string | null } | null
+  /** Outros pedidos do mesmo carrinho do canal (vazio fora de carrinho). */
+  group: OrderSummary[]
   itemsTotal: number
   shippingPrice: number
   discount: number
