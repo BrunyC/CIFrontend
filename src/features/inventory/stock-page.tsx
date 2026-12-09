@@ -1,4 +1,13 @@
-import { ArrowLeftRight, History, Info, Package, Plus, Search, TriangleAlert } from 'lucide-react'
+import {
+  ArrowLeftRight,
+  History,
+  Info,
+  Package,
+  Plus,
+  Search,
+  TriangleAlert,
+  Warehouse,
+} from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ColumnHeader } from '@/components/column-header'
@@ -27,6 +36,7 @@ import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import type { StockKind, StockRow, StockSituation, StockSort } from './inventory-api'
+import { StockCheckSheet } from './stock-check-sheet'
 import { StockHistorySheet } from './stock-history-sheet'
 import { formatQuantity } from './stock-movement'
 import { StockMovementDialog } from './stock-movement-dialog'
@@ -73,6 +83,7 @@ export function StockPage() {
   const debouncedSearch = useDebouncedValue(search.trim())
   const [moving, setMoving] = useState<StockRow | null>(null)
   const [historyOf, setHistoryOf] = useState<StockRow | null>(null)
+  const [checking, setChecking] = useState(false)
 
   /** Atualiza os filtros na URL. Mudar filtro volta para a página 1. */
   function updateParams(changes: Record<string, string | null>) {
@@ -180,6 +191,12 @@ export function StockPage() {
       <PageHeader
         title="Estoque"
         description="Saldo de cada SKU no depósito principal. É ele que os canais recebem como disponível para venda."
+        actions={
+          <Button variant="outline" onClick={() => setChecking(true)}>
+            <Warehouse />
+            Conferir com o Mercado Livre
+          </Button>
+        }
       />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -267,6 +284,7 @@ export function StockPage() {
       )}
 
       <StockMovementDialog row={moving} onClose={() => setMoving(null)} />
+      <StockCheckSheet open={checking} onOpenChange={setChecking} />
       <StockHistorySheet
         row={historyOf}
         onClose={() => setHistoryOf(null)}

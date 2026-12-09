@@ -322,6 +322,7 @@ export const listingKeys = {
   detail: (id: string) => ['meli-listing', id] as const,
   category: (id: string) => ['meli-category', id] as const,
   bulkJob: (id: string) => ['meli-listing-bulk', id] as const,
+  stockCheck: () => ['meli-stock-check'] as const,
 }
 
 const enc = encodeURIComponent
@@ -333,6 +334,39 @@ function toQueryString(query: ListingsQuery): string {
   }
   const text = params.toString()
   return text ? `?${text}` : ''
+}
+
+/** Situação de um item publicado na conferência do estoque. */
+export type StockCheckState = 'ok' | 'divergent' | 'fulfillment' | 'unavailable'
+
+export interface StockCheckItem {
+  listingId: string
+  title: string
+  sku: string
+  variantId: string
+  mlItemId: string
+  permalink: string | null
+  mlStatus: string | null
+  /** Quantidade que o ML mostra (null = não foi possível ler). */
+  mlQuantity: number | null
+  /** Disponível na plataforma. */
+  available: number
+  state: StockCheckState
+  /** Motivo da última falha ao enviar o estoque ao ML. */
+  stockError: string | null
+  stockSyncedAt: string | null
+}
+
+export interface StockCheckView {
+  checkedAt: string
+  summary: Record<StockCheckState, number>
+  items: StockCheckItem[]
+}
+
+export interface StockSyncResult {
+  updated: number
+  unchanged: number
+  failed: number
 }
 
 export const listingsApi = {
@@ -390,6 +424,14 @@ export const listingsApi = {
   /** Remove do Mercado Livre (encerra os itens; o ML não reativa item encerrado). */
   close: (id: string) =>
     api<ListingView>(`/mercadolivre/listings/${enc(id)}/close`, { method: 'POST' }),
+
+  /** Compara a quantidade de cada item publicado no ML com o disponível da plataforma. */
+  stockCheck: (signal?: AbortSignal) =>
+    api<StockCheckView>('/mercadolivre/stock-check', { signal }),
+
+  /** Reenvia ao ML o disponível atual dos anúncios (corrige divergências). */
+  syncStock: (ids: string[]) =>
+    api<StockSyncResult>('/mercadolivre/listings/sync-stock', { method: 'POST', body: { ids } }),
 
   bulkClose: (ids: string[]) =>
     api<BulkCloseResult>('/mercadolivre/listings/bulk-close', { method: 'POST', body: { ids } }),
