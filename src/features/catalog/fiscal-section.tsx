@@ -23,7 +23,18 @@ import {
 } from '@/components/ui/select'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import type { CestOption, NcmDetail } from './catalog-api'
-import { formatCest, formatNcm, onlyDigits, ORIGINS, type ProductFormValues } from './product-form'
+import {
+  CSOSN_LABELS,
+  formatCest,
+  formatNcm,
+  onlyDigits,
+  IBS_CBS_REQUIRED_FROM,
+  ORIGINS,
+  SUGGESTED_IBS_CBS,
+  SUGGESTED_ITEM_TAX,
+  type Csosn,
+  type ProductFormValues,
+} from './product-form'
 import { useNcm, useNcmSearch } from './use-catalog'
 
 interface Props {
@@ -71,8 +82,8 @@ export function FiscalSection({ form }: Props) {
       <CardHeader>
         <CardTitle>Dados fiscais</CardTitle>
         <CardDescription>
-          Usados na nota fiscal (NCM e origem são obrigatórios para emitir). Na dúvida sobre a
-          classificação, confirme com seu contador.
+          Usados na nota fiscal (NCM, origem, CFOP e CSOSN são obrigatórios para emitir). Na dúvida
+          sobre a classificação, confirme com seu contador.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -163,6 +174,9 @@ export function FiscalSection({ form }: Props) {
             </Field>
           )}
         />
+
+        <SaleTaxFields form={form} />
+        <IbsCbsFields form={form} />
 
         <p className="text-xs text-muted-foreground">
           Tabelas: NCM do Siscomex; CEST do Convênio ICMS 142/2018 (dados abertos do projeto
@@ -320,5 +334,162 @@ function NcmPicker({ onSelect }: { onSelect: (code: string) => void }) {
         </Command>
       </PopoverContent>
     </Popover>
+  )
+}
+
+/** Valor do Select para "não informado" (o Select não aceita valor vazio). */
+const NO_CSOSN = 'none'
+
+/**
+ * CFOP (mesmo estado e outro estado) e CSOSN do produto: obrigatórios para
+ * emitir. A sugestão da venda comum só é aplicada pelo botão.
+ */
+function SaleTaxFields({ form }: Props) {
+  const [inState, outOfState, csosn] = useWatch({
+    control: form.control,
+    name: ['cfopInState', 'cfopOutOfState', 'csosn'],
+  })
+  const complete = !!inState && !!outOfState && !!csosn
+
+  function applySuggestion() {
+    const opts = { shouldDirty: true, shouldValidate: true }
+    if (!inState) form.setValue('cfopInState', SUGGESTED_ITEM_TAX.cfopInState, opts)
+    if (!outOfState) form.setValue('cfopOutOfState', SUGGESTED_ITEM_TAX.cfopOutOfState, opts)
+    if (!csosn) form.setValue('csosn', SUGGESTED_ITEM_TAX.csosn, opts)
+  }
+
+  const cfopField = (name: 'cfopInState' | 'cfopOutOfState', label: string, hint: string) => (
+    <Controller
+      name={name}
+      control={form.control}
+      render={({ field, fieldState }) => (
+        <Field data-invalid={fieldState.invalid}>
+          <FieldLabel htmlFor={name}>{label}</FieldLabel>
+          <Input
+            {...field}
+            id={name}
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={5}
+            placeholder={hint}
+            aria-invalid={fieldState.invalid}
+          />
+          <FieldError errors={[fieldState.error]} />
+        </Field>
+      )}
+    />
+  )
+
+  return (
+    <div className="space-y-3 border-t pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-muted-foreground">
+          Venda comum de mercadoria no Simples Nacional costuma usar CFOP 5102 e 6102 e CSOSN 102;
+          produto com ICMS por substituição tributária usa outros (ex.: 5405, 6404 e 500).
+        </p>
+        {!complete && (
+          <Button type="button" variant="outline" size="sm" onClick={applySuggestion}>
+            Usar 5102, 6102 e 102
+          </Button>
+        )}
+      </div>
+      <FieldGroup className="grid gap-4 sm:grid-cols-3">
+        {cfopField('cfopInState', 'CFOP para o mesmo estado', '5102')}
+        {cfopField('cfopOutOfState', 'CFOP para outro estado', '6102')}
+        <Controller
+          name="csosn"
+          control={form.control}
+          render={({ field }) => (
+            <Field>
+              <FieldLabel htmlFor="csosn">CSOSN</FieldLabel>
+              <Select
+                value={field.value === '' ? NO_CSOSN : field.value}
+                onValueChange={(v) => field.onChange(v === NO_CSOSN ? '' : (v as Csosn))}
+              >
+                <SelectTrigger id="csosn" className="w-full min-w-0">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_CSOSN}>Não informado</SelectItem>
+                  {(Object.keys(CSOSN_LABELS) as Csosn[]).map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {CSOSN_LABELS[c]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          )}
+        />
+      </FieldGroup>
+    </div>
+  )
+}
+
+/**
+ * CST e classificação tributária (cClassTrib) do IBS/CBS. As alíquotas não
+ * ficam no produto: vêm da tabela oficial na emissão.
+ */
+function IbsCbsFields({ form }: Props) {
+  const [cst, classTrib] = useWatch({
+    control: form.control,
+    name: ['ibsCbsCst', 'ibsCbsClassTrib'],
+  })
+
+  function applySuggestion() {
+    const opts = { shouldDirty: true, shouldValidate: true }
+    form.setValue('ibsCbsCst', SUGGESTED_IBS_CBS.cst, opts)
+    form.setValue('ibsCbsClassTrib', SUGGESTED_IBS_CBS.classTrib, opts)
+  }
+
+  const field = (
+    name: 'ibsCbsCst' | 'ibsCbsClassTrib',
+    label: string,
+    hint: string,
+    maxLength: number,
+  ) => (
+    <Controller
+      name={name}
+      control={form.control}
+      render={({ field, fieldState }) => (
+        <Field data-invalid={fieldState.invalid}>
+          <FieldLabel htmlFor={name}>{label}</FieldLabel>
+          <Input
+            {...field}
+            id={name}
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={maxLength}
+            placeholder={hint}
+            aria-invalid={fieldState.invalid}
+          />
+          <FieldError errors={[fieldState.error]} />
+        </Field>
+      )}
+    />
+  )
+
+  return (
+    <div className="space-y-3 border-t pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="space-y-1">
+          <p className="text-sm font-medium">IBS e CBS (reforma tributária)</p>
+          <p className="text-sm text-muted-foreground">
+            Obrigatórios na nota a partir de {IBS_CBS_REQUIRED_FROM}; até lá, a falta aparece só
+            como aviso. Venda comum com tributação integral usa CST 000 e classificação 000001.
+            Confirme com o contador.
+          </p>
+        </div>
+        {(!cst || !classTrib) && (
+          <Button type="button" variant="outline" size="sm" onClick={applySuggestion}>
+            Usar 000 e 000001
+          </Button>
+        )}
+      </div>
+      <FieldGroup className="grid gap-4 sm:grid-cols-3">
+        {field('ibsCbsCst', 'CST do IBS/CBS', '000', 3)}
+        {field('ibsCbsClassTrib', 'Classificação tributária (cClassTrib)', '000001', 7)}
+      </FieldGroup>
+    </div>
   )
 }

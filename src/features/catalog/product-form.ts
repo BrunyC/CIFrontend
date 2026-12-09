@@ -85,6 +85,14 @@ export interface ProductFormValues {
   /** Código da origem ("0" a "8"); vazio = não informada. */
   origin: string
   cest: string
+  /** CFOP e CSOSN como digitados; vazio = não informado (vira pendência da nota). */
+  cfopInState: string
+  cfopOutOfState: string
+  /** Código do CSOSN; vazio = não informado. */
+  csosn: string
+  /** IBS/CBS (reforma tributária) como digitados; vazio = não informado. */
+  ibsCbsCst: string
+  ibsCbsClassTrib: string
   hasVariations: boolean
   attributes: AttributeDraft[]
   /** Galeria do produto; a primeira é a foto principal. */
@@ -156,6 +164,19 @@ export function productFormSchema(kind: ProductKind) {
       cest: z
         .string()
         .refine((v) => /^(\d{7})?$/.test(onlyDigits(v)), 'Use os 7 dígitos. Ex.: 28.038.00'),
+      cfopInState: z
+        .string()
+        .refine((v) => /^(5\d{3})?$/.test(onlyDigits(v)), '4 dígitos começando com 5. Ex.: 5102'),
+      cfopOutOfState: z
+        .string()
+        .refine((v) => /^(6\d{3})?$/.test(onlyDigits(v)), '4 dígitos começando com 6. Ex.: 6102'),
+      csosn: z.string().refine((v) => v === '' || v in CSOSN_LABELS, 'CSOSN inválido'),
+      ibsCbsCst: z
+        .string()
+        .refine((v) => /^(\d{3})?$/.test(onlyDigits(v)), 'Use os 3 dígitos. Ex.: 000'),
+      ibsCbsClassTrib: z
+        .string()
+        .refine((v) => /^(\d{6})?$/.test(onlyDigits(v)), 'Use os 6 dígitos. Ex.: 000001'),
       hasVariations: z.boolean(),
       attributes: z.array(z.object({ name: z.string(), values: z.string() })),
       images: z
@@ -174,6 +195,7 @@ export function productFormSchema(kind: ProductKind) {
     .superRefine((data, ctx) => {
       validateWarranty(data, ctx)
       validatePackage(data, ctx)
+      validateIbsCbs(data, ctx)
       if (data.hasVariations) {
         validateAttributes(data.attributes, ctx)
         const names = data.attributes.map((a) => a.name.trim().toLowerCase()).join('|')
@@ -231,6 +253,25 @@ function validateWarranty(
       code: 'custom',
       path: ['warrantyDuration'],
       message: `Informe de 1 a ${max} ${UNIT_LABEL[data.warrantyUnit]}`,
+    })
+  }
+}
+
+/** A classificação tributária começa pelo CST (os 3 primeiros dígitos). */
+function validateIbsCbs(
+  data: Pick<ProductFormValues, 'ibsCbsCst' | 'ibsCbsClassTrib'>,
+  ctx: z.RefinementCtx,
+): void {
+  const cst = onlyDigits(data.ibsCbsCst)
+  const classTrib = onlyDigits(data.ibsCbsClassTrib)
+  if (classTrib.length !== 6) return
+  if (!cst) {
+    ctx.addIssue({ code: 'custom', path: ['ibsCbsCst'], message: 'Informe o CST' })
+  } else if (cst.length === 3 && !classTrib.startsWith(cst)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['ibsCbsClassTrib'],
+      message: `Deve começar pelo CST (${cst})`,
     })
   }
 }
@@ -421,6 +462,11 @@ export function emptyFormValues(): ProductFormValues {
     ncm: '',
     origin: '',
     cest: '',
+    cfopInState: '',
+    cfopOutOfState: '',
+    csosn: '',
+    ibsCbsCst: '',
+    ibsCbsClassTrib: '',
     hasVariations: false,
     attributes: [],
     images: [],
@@ -450,6 +496,11 @@ export function toFormValues(product: ProductDetail): ProductFormValues {
     ncm: formatNcm(product.fiscal.ncm),
     origin: product.fiscal.origin === null ? '' : String(product.fiscal.origin),
     cest: formatCest(product.fiscal.cest),
+    cfopInState: product.fiscal.cfopInState ?? '',
+    cfopOutOfState: product.fiscal.cfopOutOfState ?? '',
+    csosn: product.fiscal.csosn ?? '',
+    ibsCbsCst: product.fiscal.ibsCbsCst ?? '',
+    ibsCbsClassTrib: product.fiscal.ibsCbsClassTrib ?? '',
     hasVariations,
     attributes: product.variationAttributes.map((name) => ({
       name,
@@ -543,6 +594,11 @@ function toFiscal(values: ProductFormValues): ProductFiscal {
     ncm: onlyDigits(values.ncm) || null,
     origin: values.origin === '' ? null : (Number(values.origin) as FiscalOrigin),
     cest: onlyDigits(values.cest) || null,
+    cfopInState: onlyDigits(values.cfopInState) || null,
+    cfopOutOfState: onlyDigits(values.cfopOutOfState) || null,
+    csosn: (values.csosn || null) as Csosn | null,
+    ibsCbsCst: onlyDigits(values.ibsCbsCst) || null,
+    ibsCbsClassTrib: onlyDigits(values.ibsCbsClassTrib) || null,
   }
 }
 
@@ -600,3 +656,37 @@ export const ORIGINS: Array<{ value: string; label: string }> = [
   { value: '7', label: '7 - Estrangeira, comprada no Brasil, sem similar nacional' },
   { value: '8', label: '8 - Nacional, importação acima de 70%' },
 ]
+
+/** Situação do ICMS no Simples Nacional. */
+export const CSOSN_LABELS = {
+  '101': '101 - Tributada com permissão de crédito',
+  '102': '102 - Tributada sem permissão de crédito',
+  '103': '103 - Isenção do ICMS para faixa de receita bruta',
+  '201': '201 - Com permissão de crédito e com ICMS por substituição',
+  '202': '202 - Sem permissão de crédito e com ICMS por substituição',
+  '203': '203 - Isenção para faixa de receita e com ICMS por substituição',
+  '300': '300 - Imune',
+  '400': '400 - Não tributada',
+  '500': '500 - ICMS cobrado antes por substituição ou antecipação',
+  '900': '900 - Outros',
+} as const
+export type Csosn = keyof typeof CSOSN_LABELS
+
+/**
+ * Sugestão para a venda comum de mercadoria no Simples: a tela oferece para
+ * preencher, nada é aplicado sozinho. Confirme com o contador.
+ */
+export const SUGGESTED_ITEM_TAX = {
+  cfopInState: '5102',
+  cfopOutOfState: '6102',
+  csosn: '102',
+} as const
+
+/**
+ * IBS/CBS (reforma tributária): obrigatório na NF-e do Simples a partir desta
+ * data; até lá a falta é só aviso na prévia da nota.
+ */
+export const IBS_CBS_REQUIRED_FROM = '01/01/2027'
+
+/** Venda comum com tributação integral. Confirme com o contador. */
+export const SUGGESTED_IBS_CBS = { cst: '000', classTrib: '000001' } as const

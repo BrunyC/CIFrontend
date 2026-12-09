@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, CircleCheck, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/page-header'
 import { ProductThumbnail } from '@/components/product-thumbnail'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -15,20 +15,57 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ApiError } from '@/lib/api'
 import { catalogApi } from '@/features/catalog/catalog-api'
 import { STATUS_LABELS } from '@/features/orders/order-status'
 import { nfeApi } from './nfe-api'
 import { NfeIssueList } from './nfe-issue-list'
+import { NfeSettingsForm } from './nfe-settings-form'
 
 /** Quantos produtos pendentes a tela lista (o total aparece no título). */
 const PRODUCTS_SHOWN = 50
 
+/** Abas da tela (na URL: ?aba=padroes abre os padrões direto). */
+type Tab = 'pendencias' | 'padroes'
+
+/** Tudo sobre a nota fiscal: o que falta para emitir e os padrões da nota. */
+export function NfePage() {
+  const [params, setParams] = useSearchParams()
+  const tab: Tab = params.get('aba') === 'padroes' ? 'padroes' : 'pendencias'
+
+  return (
+    <div className="max-w-4xl space-y-6">
+      <PageHeader
+        title="Nota fiscal"
+        description="A emissão ainda não está ligada: deixe tudo pronto para quando estiver."
+      />
+      <Tabs
+        value={tab}
+        onValueChange={(v) =>
+          setParams(v === 'padroes' ? { aba: 'padroes' } : {}, { replace: true })
+        }
+      >
+        <TabsList>
+          <TabsTrigger value="pendencias">Pendências</TabsTrigger>
+          <TabsTrigger value="padroes">Padrões da nota</TabsTrigger>
+        </TabsList>
+        <TabsContent value="pendencias" className="mt-4">
+          <PendingTab />
+        </TabsContent>
+        <TabsContent value="padroes" className="mt-4">
+          <NfeSettingsForm />
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+}
+
 /**
- * Tudo o que falta para emitir NF-e: dados da empresa, produtos sem NCM ou
+ * O que falta para emitir NF-e: dados da empresa, produtos sem NCM ou
  * origem e pedidos pagos (ainda não enviados) com cliente incompleto.
  */
-export function NfePendingPage() {
+function PendingTab() {
   const pending = useQuery({
     queryKey: ['nfe-pending'],
     queryFn: ({ signal }) => nfeApi.pending(signal),
@@ -40,15 +77,10 @@ export function NfePendingPage() {
   })
 
   return (
-    <div className="max-w-4xl space-y-6">
-      <PageHeader
-        title="Nota fiscal"
-        description="O que falta para emitir NF-e. A emissão ainda não está ligada: deixe tudo pronto para quando estiver."
-      />
-
+    <div className="space-y-6">
       <Section
         title="Empresa"
-        description="Dados do emitente e regra fiscal, usados em toda nota."
+        description="Dados do emitente, usados em toda nota."
         query={pending}
         count={pending.data?.company.length}
         action={<GoTo to="/empresa">Dados da empresa</GoTo>}
@@ -58,11 +90,11 @@ export function NfePendingPage() {
       </Section>
 
       <Section
-        title="Produtos sem NCM ou origem"
-        description="Sem esses dados o produto não pode sair na nota. Só produtos ativos."
+        title="Produtos com dados fiscais incompletos"
+        description="Falta NCM, origem, CFOP ou CSOSN: sem eles o produto não sai na nota. Só produtos ativos."
         query={products}
         count={products.data?.total}
-        done="Todos os produtos ativos têm NCM e origem."
+        done="Todos os produtos ativos têm NCM, origem, CFOP e CSOSN."
       >
         {products.data && (
           <ul className="divide-y">

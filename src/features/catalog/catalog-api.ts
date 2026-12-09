@@ -1,4 +1,5 @@
-import { api } from '@/lib/api'
+﻿import { api } from '@/lib/api'
+import type { Csosn } from './product-form'
 
 export type ProductKind = 'standard' | 'kit'
 export type ProductCondition = 'new' | 'used' | 'refurbished'
@@ -26,6 +27,15 @@ export interface ProductFiscal {
   ncm: string | null
   origin: FiscalOrigin | null
   cest: string | null
+  /** CFOP da venda no mesmo estado (5xxx). NCM, origem, CFOP e CSOSN são obrigatórios para emitir. */
+  cfopInState: string | null
+  /** CFOP da venda para outro estado (6xxx). */
+  cfopOutOfState: string | null
+  csosn: Csosn | null
+  /** CST do IBS/CBS (3 dígitos): obrigatório na nota a partir de 01/01/2027. */
+  ibsCbsCst: string | null
+  /** Classificação tributária (cClassTrib, 6 dígitos que começam pelo CST). */
+  ibsCbsClassTrib: string | null
 }
 /** NCM da tabela oficial (Siscomex), com a descrição completa. */
 export interface NcmOption {
@@ -259,7 +269,7 @@ export interface ListProductsParams {
   kind?: ProductKind
   /** with = só com variações; without = só produtos simples. */
   variations?: 'with' | 'without'
-  /** pending = sem NCM ou sem origem (não sai na nota fiscal). */
+  /** pending = falta NCM, origem, CFOP ou CSOSN (não sai na nota fiscal). */
   fiscal?: 'pending'
   sort?: ProductSort
   page?: number

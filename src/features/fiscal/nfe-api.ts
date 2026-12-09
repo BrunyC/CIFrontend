@@ -19,13 +19,24 @@ export interface NfePreviewItem {
   ncm: string | null
   cest: string | null
   origin: number | null
+  /** Do produto, conforme o estado do cliente; null enquanto falta. */
   cfop: string | null
-  csosn: string
+  csosn: string | null
+  /** CST e classificação tributária do IBS/CBS. */
+  ibsCbsCst: string | null
+  ibsCbsClassTrib: string | null
   unit: string
   quantity: number
   /** Centavos. */
   unitPrice: number
+  /** Quantidade x unitário. */
   total: number
+  /** Parte do frete do pedido que cabe ao item. */
+  shipping: number
+  /** Parte do desconto do pedido que cabe ao item. */
+  discount: number
+  /** Kit: sai como um item só, com os dados fiscais do cadastro do kit. */
+  kit: boolean
 }
 
 /** Como ficaria a NF-e do pedido (não emite nada). */
@@ -33,12 +44,13 @@ export interface NfePreview {
   /** Sem pendências: dá para emitir quando a emissão for ligada. */
   ready: boolean
   issues: NfeIssue[]
+  /** Ainda não impedem a emissão (ex.: IBS/CBS antes da obrigatoriedade). */
+  warnings: NfeIssue[]
   series: number
   number: number
   operationNature: string
   /** null enquanto falta o estado da empresa ou do cliente. */
   interstate: boolean | null
-  cfop: string | null
   issuer: {
     legalName: string | null
     document: string | null

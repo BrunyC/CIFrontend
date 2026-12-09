@@ -28,7 +28,7 @@ import { formatMoney } from '@/lib/money'
 import { ORIGINS } from '@/features/catalog/product-form'
 import { addressLines } from '@/features/orders/recipient'
 import type { OrderDetail, PostalAddress } from '@/features/orders/orders-api'
-import { nfeApi, type NfePreview } from './nfe-api'
+import { nfeApi, type NfeIssue, type NfePreview } from './nfe-api'
 import { NfeIssueList } from './nfe-issue-list'
 
 const nfePreviewKey = (orderId: string, version: number) =>
@@ -89,6 +89,7 @@ export function NfePreviewCard({ order }: { order: OrderDetail }) {
                 <NfeIssueList issues={preview.issues} />
               </div>
             )}
+            <Warnings issues={preview.warnings} />
             <SummaryLine preview={preview} />
           </>
         )}
@@ -102,11 +103,8 @@ function SummaryLine({ preview }: { preview: NfePreview }) {
   return (
     <p className="text-muted-foreground">
       Série {preview.series}, nº {preview.number} · {preview.operationNature}
-      {preview.cfop && (
-        <>
-          {' '}
-          · CFOP {preview.cfop} ({preview.interstate ? 'outro estado' : 'mesmo estado'})
-        </>
+      {preview.interstate !== null && (
+        <> · {preview.interstate ? 'Venda para outro estado' : 'Venda no mesmo estado'}</>
       )}
     </p>
   )
@@ -124,6 +122,10 @@ function NfePreviewDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
+  const hasShipping = preview.totals.shipping > 0
+  const hasDiscount = preview.totals.discount > 0
+  // Colunas antes do valor no rodapé (9 fixas, mais frete e desconto quando há).
+  const span = 8 + Number(hasShipping) + Number(hasDiscount)
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
@@ -145,11 +147,13 @@ function NfePreviewDialog({
             <Info label="Número" value={String(preview.number)} />
             <Info label="Natureza da operação" value={preview.operationNature} wide />
             <Info
-              label="CFOP"
+              label="Destino"
               value={
-                preview.cfop
-                  ? `${preview.cfop} (${preview.interstate ? 'venda para outro estado' : 'venda no mesmo estado'})`
-                  : 'Depende dos estados da empresa e do cliente'
+                preview.interstate === null
+                  ? 'Depende dos estados da empresa e do cliente'
+                  : preview.interstate
+                    ? 'Venda para outro estado (CFOP de fora do estado de cada produto)'
+                    : 'Venda no mesmo estado (CFOP do estado de cada produto)'
               }
               wide
             />
@@ -174,6 +178,7 @@ function NfePreviewDialog({
 
           <div className="overflow-x-auto rounded-md border">
             <Table>
+              {/* Frete e desconto do pedido divididos entre os itens (como vão na nota). */}
               <TableHeader>
                 <TableRow>
                   <TableHead>Produto</TableHead>
@@ -181,16 +186,29 @@ function NfePreviewDialog({
                   <TableHead>Origem</TableHead>
                   <TableHead>CFOP</TableHead>
                   <TableHead>CSOSN</TableHead>
+                  <TableHead title="CST e classificação tributária (cClassTrib)">IBS/CBS</TableHead>
                   <TableHead className="text-right">Qtd.</TableHead>
                   <TableHead className="text-right">Unitário</TableHead>
                   <TableHead className="text-right">Total</TableHead>
+                  {hasShipping && <TableHead className="text-right">Frete</TableHead>}
+                  {hasDiscount && <TableHead className="text-right">Desconto</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {preview.items.map((item) => (
                   <TableRow key={item.position}>
                     <TableCell className="max-w-64">
-                      <p className="truncate">{item.description}</p>
+                      <p className="flex items-center gap-2">
+                        <span className="truncate">{item.description}</span>
+                        {item.kit && (
+                          <Badge
+                            variant="secondary"
+                            title="O kit sai como um item só, com o NCM e a origem do cadastro do kit"
+                          >
+                            Kit
+                          </Badge>
+                        )}
+                      </p>
                       {item.sku && (
                         <p className="font-mono text-xs text-muted-foreground">{item.sku}</p>
                       )}
@@ -204,6 +222,13 @@ function NfePreviewDialog({
                     </TableCell>
                     <Code value={item.cfop} />
                     <Code value={item.csosn} />
+                    <Code
+                      value={
+                        item.ibsCbsCst && item.ibsCbsClassTrib
+                          ? `${item.ibsCbsCst} / ${item.ibsCbsClassTrib}`
+                          : null
+                      }
+                    />
                     <TableCell className="text-right tabular-nums">
                       {item.quantity} {item.unit}
                     </TableCell>
@@ -213,16 +238,18 @@ function NfePreviewDialog({
                     <TableCell className="text-right whitespace-nowrap tabular-nums">
                       {formatMoney(item.total)}
                     </TableCell>
+                    {hasShipping && <Money value={item.shipping} />}
+                    {hasDiscount && <Money value={-item.discount} />}
                   </TableRow>
                 ))}
               </TableBody>
               <TableFooter className="bg-transparent">
-                <Total label="Produtos" value={preview.totals.products} />
-                <Total label="Frete" value={preview.totals.shipping} />
+                <Total span={span} label="Produtos" value={preview.totals.products} />
+                <Total span={span} label="Frete" value={preview.totals.shipping} />
                 {preview.totals.discount > 0 && (
-                  <Total label="Desconto" value={-preview.totals.discount} />
+                  <Total span={span} label="Desconto" value={-preview.totals.discount} />
                 )}
-                <Total label="Total da nota" value={preview.totals.total} strong />
+                <Total span={span} label="Total da nota" value={preview.totals.total} strong />
               </TableFooter>
             </Table>
           </div>
@@ -242,9 +269,21 @@ function NfePreviewDialog({
               <NfeIssueList issues={preview.issues} />
             </div>
           )}
+          <Warnings issues={preview.warnings} />
         </div>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** Avisos que ainda não impedem a emissão. */
+function Warnings({ issues }: { issues: NfeIssue[] }) {
+  if (issues.length === 0) return null
+  return (
+    <div className="space-y-2">
+      <p className="text-muted-foreground">Avisos (ainda não impedem a emissão):</p>
+      <NfeIssueList issues={issues} />
+    </div>
   )
 }
 
@@ -297,10 +336,28 @@ function Missing({ text = 'Falta' }: { text?: string }) {
   return <span className="text-amber-700 dark:text-amber-400">{text}</span>
 }
 
-function Total({ label, value, strong }: { label: string; value: number; strong?: boolean }) {
+function Money({ value }: { value: number }) {
+  return (
+    <TableCell className="text-right whitespace-nowrap tabular-nums">
+      {formatMoney(value)}
+    </TableCell>
+  )
+}
+
+function Total({
+  label,
+  value,
+  strong,
+  span,
+}: {
+  label: string
+  value: number
+  strong?: boolean
+  span: number
+}) {
   return (
     <TableRow className="border-0 hover:bg-transparent">
-      <TableCell colSpan={7} className={strong ? 'text-right font-medium' : 'text-right'}>
+      <TableCell colSpan={span} className={strong ? 'text-right font-medium' : 'text-right'}>
         {label}
       </TableCell>
       <TableCell
