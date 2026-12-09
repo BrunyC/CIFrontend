@@ -28,6 +28,11 @@ describe('parseProductSheet', () => {
       altura_cm: '3',
       ncm: '6109.10.00',
       origem: '0',
+      cfop_estado: '5102',
+      cfop_fora_estado: '6102',
+      csosn: '102',
+      cst_ibs_cbs: '000',
+      cclasstrib: '000001',
       imagens:
         'https://www.example.com/fotos/camiseta-azul-frente.jpg|https://www.example.com/fotos/camiseta-azul-costas.jpg',
     })
@@ -45,6 +50,18 @@ describe('parseProductSheet', () => {
       preco: '39,90',
     })
     expect(ignoredColumns).toEqual(['Estoque'])
+  })
+
+  it('aceita nomes alternativos das colunas fiscais', () => {
+    const { rows } = parseProductSheet(
+      'produto;sku;CFOP mesmo estado;CFOP interestadual;CST IBS/CBS;Classificação tributária\nCaneca;C1;5102;6102;000;000001',
+    )
+    expect(rows[0]).toMatchObject({
+      cfop_estado: '5102',
+      cfop_fora_estado: '6102',
+      cst_ibs_cbs: '000',
+      cclasstrib: '000001',
+    })
   })
 
   it('pula linhas vazias mantendo o número da linha do Excel', () => {

@@ -276,6 +276,11 @@ function UploadStep({ reading, onFile }: { reading: boolean; onFile: (file: File
               meses" ou "sem garantia") e embalagem (peso em kg e medidas em cm).
             </li>
             <li>
+              Nota fiscal: ncm, origem (0 a 8), cest, cfop_estado e cfop_fora_estado (ex.: 5102 e
+              6102), csosn (ex.: 102) e IBS/CBS: cst_ibs_cbs (ex.: 000) e cclasstrib (ex.: 000001,
+              começa pelo CST). Se o Excel tirar os zeros da esquerda, a importação completa.
+            </li>
+            <li>
               SKUs já cadastrados são ignorados, a menos que você escolha atualizá-los na
               pré-visualização. Na atualização, célula vazia mantém o valor atual.
             </li>
