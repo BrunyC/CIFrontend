@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest'
+import { attentionItems, niceMax, percentChange } from './dashboard-api'
+
+describe('percentChange', () => {
+  it('compara com o período anterior', () => {
+    expect(percentChange(150, 100)).toBe(50)
+    expect(percentChange(50, 100)).toBe(-50)
+  })
+  it('sem nada no período anterior não compara', () => {
+    expect(percentChange(100, 0)).toBeNull()
+  })
+})
+
+describe('niceMax', () => {
+  it('arredonda para um teto legível', () => {
+    expect(niceMax(0)).toBe(1)
+    expect(niceMax(7)).toBe(10)
+    expect(niceMax(180)).toBe(200)
+    expect(niceMax(2300)).toBe(2500)
+    expect(niceMax(599000)).toBe(1000000)
+  })
+})
+
+describe('attentionItems', () => {
+  it('só mostra o que tem algo a fazer, do urgente ao informativo', () => {
+    const items = attentionItems({
+      dashboard: { toShip: 3, awaitingPayment: 2, stockShortage: 1, refundPending: 0 },
+      paid: 2,
+      readyToShip: 1,
+      outOfStock: 0,
+      meliAccounts: [{ status: 'active' }],
+    })
+    expect(items.map((i) => i.id)).toEqual(['stock-shortage', 'paid', 'ready', 'awaiting-payment'])
+    expect(items[0].to).toBe('/pedidos?status=paid')
+  })
+
+  it('sem conta do ML ativa: pede para conectar primeiro', () => {
+    expect(attentionItems({ meliAccounts: [] })[0]).toMatchObject({
+      id: 'meli',
+      label: 'Conecte sua conta do Mercado Livre',
+    })
+    expect(attentionItems({ meliAccounts: [{ status: 'disconnected' }] })[0].label).toBe(
+      'Conta do Mercado Livre desconectada',
+    )
+  })
+
+  it('enquanto as contas carregam não acusa desconexão', () => {
+    expect(attentionItems({})).toEqual([])
+  })
+})

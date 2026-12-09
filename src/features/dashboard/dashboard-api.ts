@@ -1,0 +1,188 @@
+import { api } from '@/lib/api'
+import type { OrderChannel } from '@/features/orders/orders-api'
+
+export interface SalesTotals {
+  /** Centavos. */
+  revenue: number
+  orders: number
+  /** Centavos; 0 sem vendas. */
+  averageTicket: number
+}
+
+export interface DailySales {
+  /** AAAA-MM-DD (Brasília). */
+  date: string
+  revenue: number
+  orders: number
+}
+
+export interface OrdersDashboard {
+  today: SalesTotals
+  /** Últimos 30 dias, hoje incluso. */
+  period: SalesTotals
+  /** Os 30 dias anteriores. */
+  previousPeriod: SalesTotals
+  /** 30 dias, do mais antigo a hoje. */
+  daily: DailySales[]
+  byChannel: Array<{ channel: OrderChannel; revenue: number; orders: number }>
+  topProducts: Array<{
+    productId: string | null
+    name: string
+    imageUrl: string | null
+    quantity: number
+    revenue: number
+  }>
+  attention: {
+    toShip: number
+    awaitingPayment: number
+    stockShortage: number
+    refundPending: number
+  }
+}
+
+export const dashboardKeys = {
+  summary: ['orders-dashboard'] as const,
+}
+
+export const dashboardApi = {
+  summary: (signal?: AbortSignal) => api<OrdersDashboard>('/orders/dashboard', { signal }),
+}
+
+/**
+ * Variação percentual do período atual sobre o anterior. null quando não
+ * houve nada no anterior (não dá para comparar).
+ */
+export function percentChange(current: number, previous: number): number | null {
+  if (previous === 0) return null
+  return Math.round(((current - previous) / previous) * 100)
+}
+
+export type AttentionTone = 'urgent' | 'warning' | 'info'
+
+export interface AttentionItem {
+  id: string
+  label: string
+  count: number
+  to: string
+  tone: AttentionTone
+}
+
+export interface AttentionSources {
+  dashboard?: OrdersDashboard['attention']
+  /** Pedidos pagos (a preparar) e prontos para enviar. */
+  paid?: number
+  readyToShip?: number
+  /** Pedidos com algo a corrigir para a nota + pendências da empresa. */
+  invoiceOrders?: number
+  companyIssues?: number
+  productsFiscalPending?: number
+  outOfStock?: number
+  listingsReady?: number
+  /** Contas do ML: undefined enquanto carrega. */
+  meliAccounts?: Array<{ status: 'active' | 'disconnected' }>
+}
+
+/**
+ * O que precisa da atenção do vendedor, do mais urgente ao informativo.
+ * Só entra o que tem algo a fazer (contagem acima de zero).
+ */
+export function attentionItems(s: AttentionSources): AttentionItem[] {
+  const items: AttentionItem[] = [
+    {
+      id: 'stock-shortage',
+      label: 'Vendas sem estoque suficiente',
+      count: s.dashboard?.stockShortage ?? 0,
+      to: '/pedidos?status=paid',
+      tone: 'urgent',
+    },
+    {
+      id: 'paid',
+      label: 'Pedidos pagos para preparar',
+      count: s.paid ?? 0,
+      to: '/pedidos?status=paid',
+      tone: 'urgent',
+    },
+    {
+      id: 'ready',
+      label: 'Pedidos prontos para enviar',
+      count: s.readyToShip ?? 0,
+      to: '/pedidos?status=ready_to_ship',
+      tone: 'urgent',
+    },
+    {
+      id: 'refund',
+      label: 'Reembolsos a devolver ao cliente',
+      count: s.dashboard?.refundPending ?? 0,
+      to: '/pedidos?status=cancelled',
+      tone: 'warning',
+    },
+    {
+      id: 'company',
+      label: 'Dados da empresa faltando para a nota',
+      count: s.companyIssues ?? 0,
+      to: '/empresa',
+      tone: 'warning',
+    },
+    {
+      id: 'invoice',
+      label: 'Pedidos com pendência para a nota',
+      count: s.invoiceOrders ?? 0,
+      to: '/nota-fiscal',
+      tone: 'warning',
+    },
+    {
+      id: 'fiscal',
+      label: 'Produtos sem dados fiscais',
+      count: s.productsFiscalPending ?? 0,
+      to: '/nota-fiscal',
+      tone: 'warning',
+    },
+    {
+      id: 'out-of-stock',
+      label: 'SKUs sem estoque',
+      count: s.outOfStock ?? 0,
+      to: '/estoque?situacao=sem-estoque',
+      tone: 'info',
+    },
+    {
+      id: 'listings-ready',
+      label: 'Rascunhos de anúncio prontos para publicar',
+      count: s.listingsReady ?? 0,
+      to: '/anuncios?situacao=prontos',
+      tone: 'info',
+    },
+    {
+      id: 'awaiting-payment',
+      label: 'Pedidos aguardando pagamento',
+      count: s.dashboard?.awaitingPayment ?? 0,
+      to: '/pedidos?status=pending_payment',
+      tone: 'info',
+    },
+  ]
+  const accounts = s.meliAccounts
+  if (accounts) {
+    const disconnected = accounts.filter((a) => a.status === 'disconnected').length
+    const active = accounts.length - disconnected
+    if (active === 0) {
+      items.unshift({
+        id: 'meli',
+        label:
+          accounts.length === 0
+            ? 'Conecte sua conta do Mercado Livre'
+            : 'Conta do Mercado Livre desconectada',
+        count: accounts.length === 0 ? 1 : disconnected,
+        to: '/integracoes',
+        tone: 'urgent',
+      })
+    }
+  }
+  return items.filter((i) => i.count > 0)
+}
+
+/** Teto "redondo" para a escala do gráfico (1, 2, 2,5, 5 × 10ⁿ). */
+export function niceMax(value: number): number {
+  if (value <= 0) return 1
+  const magnitude = 10 ** Math.floor(Math.log10(value))
+  const step = [1, 2, 2.5, 5, 10].find((m) => m * magnitude >= value) ?? 10
+  return step * magnitude
+}
