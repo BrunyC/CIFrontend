@@ -1,10 +1,15 @@
-import { ArrowLeft, CircleOff, ExternalLink } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft, CircleOff, ExternalLink, LoaderCircle, Pencil, RefreshCw } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router'
+import { toast } from 'sonner'
 import { ChannelBadge } from '@/components/channel-badge'
 import { PageHeader } from '@/components/page-header'
 import { ProductThumbnail } from '@/components/product-thumbnail'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { MoneyInput } from '@/components/money-input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Table,
@@ -14,14 +19,24 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { formatMoney } from '@/lib/money'
+import { centsToInput, formatMoney, parseMoneyInput } from '@/lib/money'
+import { useCan } from '@/features/auth/permissions'
 import type { ProductDetail } from '@/features/catalog/catalog-api'
 import { useMeliAccounts } from '@/features/integrations/use-integrations'
 import { listingPriceLabel } from './listing-draft'
-import { LISTING_TYPES, type ListingView } from './listings-api'
+import { LISTING_TYPES, listingKeys, listingsApi, type ListingView } from './listings-api'
 import { ListingStatusBadge } from './listing-status-badge'
-import { itemCountLabel, itemStatusLabel, itemUrl, storedFailure } from './publication'
+import {
+  itemCountLabel,
+  itemStatusLabel,
+  itemUrl,
+  publishFailureOf,
+  storedFailure,
+} from './publication'
+import { PauseToggleButton, UpdateOnMlButton } from './published-actions'
 import { CloseListingButton, PublishButton, PublishFailureAlert } from './publish-dialog'
+
+const SINGLE = 'single'
 
 /** /anuncios/:id de um anúncio já publicado: os itens no ML e o que faltou. */
 export function PublishedListing({
@@ -31,6 +46,11 @@ export function PublishedListing({
   listing: ListingView
   product: ProductDetail
 }) {
+  const queryClient = useQueryClient()
+  const canPublish = useCan('listings.publish')
+  /** Preços em edição (texto do campo) por variação; null = sem editar. */
+  const [prices, setPrices] = useState<Record<string, string> | null>(null)
+  const [saving, setSaving] = useState(false)
   const accounts = useMeliAccounts()
   const account = accounts.data?.find((a) => a.mlUserId === listing.mlUserId)
   const byVariant = new Map(listing.mlItems.map((i) => [i.variantId, i]))
@@ -38,6 +58,66 @@ export function PublishedListing({
   const missing = variants ? variants.filter((v) => !byVariant.has(v.id)) : []
   const closed = listing.status === 'closed'
   const failure = closed ? null : storedFailure(listing.publishError)
+  const rows = variants ?? [
+    { id: SINGLE, sku: listing.mlItems[0]?.sku ?? '', label: '', price: listing.price },
+  ]
+
+  function startEditing() {
+    setPrices(Object.fromEntries(rows.map((r) => [r.id, centsToInput(r.price)])))
+  }
+
+  /** Salva os preços no anúncio e já leva ao Mercado Livre. */
+  async function savePrices() {
+    if (!prices) return
+    const parsed = rows.map((r) => ({ id: r.id, price: parseMoneyInput(prices[r.id] ?? '') }))
+    if (parsed.some((p) => !p.price || p.price <= 0)) {
+      toast.error('Informe um preço válido para cada variação')
+      return
+    }
+    setSaving(true)
+    try {
+      const saved = await listingsApi.update(listing.id, {
+        version: listing.version,
+        title: listing.title,
+        categoryId: listing.categoryId,
+        listingType: listing.listingType,
+        freeShipping: listing.freeShipping,
+        attributes: listing.attributes,
+        variationMapping: listing.variationMapping,
+        price: variants ? null : (parsed[0].price as number),
+        variationPrices: variants
+          ? parsed.map((p) => ({ variantId: p.id, price: p.price as number }))
+          : undefined,
+      })
+      queryClient.setQueryData(listingKeys.detail(listing.id), saved)
+      setPrices(null)
+      try {
+        queryClient.setQueryData(
+          listingKeys.detail(listing.id),
+          await listingsApi.updatePublished(listing.id),
+        )
+        toast.success('Preço atualizado')
+      } catch (err) {
+        // Salvo aqui, mas não no ML: o aviso de pendente fica na tela.
+        toast.error(
+          `Preço salvo, mas o Mercado Livre não atualizou: ${publishFailureOf(err).message}`,
+        )
+        void queryClient.invalidateQueries({ queryKey: listingKeys.detail(listing.id) })
+      }
+      void queryClient.invalidateQueries({ queryKey: listingKeys.lists() })
+    } catch (err) {
+      toast.error(publishFailureOf(err).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const syncedAt = listing.mlSyncedAt
+    ? new Date(listing.mlSyncedAt).toLocaleString('pt-BR', {
+        dateStyle: 'short',
+        timeStyle: 'short',
+      })
+    : null
   const publishedAt = listing.publishedAt
     ? new Date(listing.publishedAt).toLocaleString('pt-BR', {
         dateStyle: 'short',
@@ -78,6 +158,8 @@ export function PublishedListing({
           !closed && (
             <>
               <CloseListingButton listing={listing} />
+              <PauseToggleButton listing={listing} />
+              <UpdateOnMlButton listing={listing} emphasis={listing.mlOutdated} />
               {missing.length > 0 && (
                 <PublishButton
                   listing={listing}
@@ -100,6 +182,17 @@ export function PublishedListing({
         />
       )}
 
+      {listing.mlOutdated && !closed && (
+        <Alert>
+          <RefreshCw />
+          <AlertDescription>
+            O produto ou o anúncio mudou depois do último envio ao Mercado Livre
+            {syncedAt ? ` (${syncedAt})` : ''}. Use "Atualizar no Mercado Livre" para levar preço,
+            fotos, ficha técnica, garantia e descrição atuais.
+          </AlertDescription>
+        </Alert>
+      )}
+
       {closed && (
         <Alert>
           <CircleOff />
@@ -112,15 +205,23 @@ export function PublishedListing({
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <Card>
-          <CardHeader>
-            <CardTitle>No Mercado Livre</CardTitle>
-            <CardDescription>
-              {variants
-                ? 'Cada variação é um anúncio da mesma família, com preço e estoque próprios.'
-                : 'O anúncio criado a partir deste produto.'}{' '}
-              Alterações de preço e estoque ainda não são enviadas ao Mercado Livre: ajuste por lá
-              por enquanto.
-            </CardDescription>
+          <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1.5">
+              <CardTitle>No Mercado Livre</CardTitle>
+              <CardDescription>
+                {variants
+                  ? 'Cada variação é um anúncio da mesma família, com preço e estoque próprios.'
+                  : 'O anúncio criado a partir deste produto.'}{' '}
+                O estoque vai sozinho a cada mudança. Título, categoria e tipo de anúncio não mudam
+                depois de publicar.
+              </CardDescription>
+            </div>
+            {canPublish && !closed && !prices && (
+              <Button type="button" variant="outline" size="sm" onClick={startEditing}>
+                <Pencil />
+                {variants ? 'Editar preços' : 'Editar preço'}
+              </Button>
+            )}
           </CardHeader>
           <CardContent>
             <Table>
@@ -133,14 +234,10 @@ export function PublishedListing({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {(
-                  variants ?? [
-                    { id: '', sku: listing.mlItems[0]?.sku ?? '', label: '', price: listing.price },
-                  ]
-                ).map((v) => {
+                {rows.map((v) => {
                   const item = variants ? byVariant.get(v.id) : listing.mlItems[0]
                   return (
-                    <TableRow key={v.id || 'single'}>
+                    <TableRow key={v.id}>
                       <TableCell>
                         <div className="font-medium">{v.label || v.sku}</div>
                         {v.label && <div className="text-xs text-muted-foreground">{v.sku}</div>}
@@ -170,13 +267,43 @@ export function PublishedListing({
                         )}
                       </TableCell>
                       <TableCell className="text-right tabular-nums">
-                        {formatMoney(v.price)}
+                        {prices ? (
+                          <div className="ml-auto w-36">
+                            <MoneyInput
+                              value={prices[v.id] ?? ''}
+                              onChange={(e) => setPrices({ ...prices, [v.id]: e.target.value })}
+                              aria-label={`Preço de ${v.label || v.sku}`}
+                              disabled={saving}
+                            />
+                          </div>
+                        ) : (
+                          formatMoney(v.price)
+                        )}
                       </TableCell>
                     </TableRow>
                   )
                 })}
               </TableBody>
             </Table>
+            {prices && (
+              <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
+                <span className="mr-auto text-xs text-muted-foreground">
+                  O novo preço é enviado ao Mercado Livre ao salvar.
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setPrices(null)}
+                  disabled={saving}
+                >
+                  Cancelar
+                </Button>
+                <Button type="button" onClick={savePrices} disabled={saving}>
+                  {saving && <LoaderCircle className="animate-spin" />}
+                  {saving ? 'Enviando...' : 'Salvar e enviar'}
+                </Button>
+              </div>
+            )}
           </CardContent>
         </Card>
 

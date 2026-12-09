@@ -78,6 +78,8 @@ export interface AttentionSources {
   productsFiscalPending?: number
   outOfStock?: number
   listingsReady?: number
+  /** Anúncios publicados com envio (anúncio ou estoque) recusado pelo ML. */
+  listingsRejected?: number
   /** Contas do ML: undefined enquanto carrega. */
   meliAccounts?: Array<{ status: 'active' | 'disconnected' }>
 }
@@ -128,6 +130,13 @@ export function attentionItems(s: AttentionSources): AttentionItem[] {
       label: 'Pedidos com pendência para a nota',
       count: s.invoiceOrders ?? 0,
       to: '/nota-fiscal',
+      tone: 'warning',
+    },
+    {
+      id: 'listings-rejected',
+      label: 'Anúncios com envio recusado pelo Mercado Livre',
+      count: s.listingsRejected ?? 0,
+      to: '/anuncios?status=publicados&situacao=recusados',
       tone: 'warning',
     },
     {

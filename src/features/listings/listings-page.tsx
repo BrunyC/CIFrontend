@@ -8,7 +8,10 @@ import {
   LoaderCircle,
   Megaphone,
   Package,
+  Pause,
   PencilLine,
+  Play,
+  RefreshCw,
   Rocket,
   Search,
   Table2,
@@ -103,6 +106,7 @@ const ALL_CATEGORIES = 'todas'
 const SITUATION_PARAM: Record<string, ListingSituation> = {
   prontos: 'ready',
   pendentes: 'pending',
+  recusados: 'rejected',
 }
 
 /** Filtro de situação na aba Publicados (`?estado=`). */
@@ -133,7 +137,11 @@ export function ListingsPage() {
   const queryClient = useQueryClient()
   const scope: ListingScope = SCOPE_PARAM[params.get('status') ?? ''] ?? 'draft'
   const drafts = scope === 'draft'
-  const situationParam = drafts ? (params.get('situacao') ?? 'todos') : 'todos'
+  const situationParam = drafts
+    ? (params.get('situacao') ?? 'todos')
+    : params.get('situacao') === 'recusados'
+      ? 'recusados'
+      : 'todos'
   const categoryId = params.get('categoria') ?? undefined
   const bulkJobId = params.get('lote') ?? undefined
   const page = Math.max(1, Number(params.get('pagina')) || 1)
@@ -292,6 +300,39 @@ export function ListingsPage() {
     }
   }
 
+  /** Pausa ou reativa no ML os anúncios selecionados; os que falharem continuam selecionados. */
+  async function setStatusSelected(status: 'paused' | 'active') {
+    setApplying(true)
+    const ids = [...selected.keys()]
+    try {
+      const result =
+        status === 'paused' ? await listingsApi.bulkPause(ids) : await listingsApi.bulkActivate(ids)
+      for (const id of ids) void queryClient.invalidateQueries({ queryKey: listingKeys.detail(id) })
+      await queryClient.invalidateQueries({ queryKey: listingKeys.lists() })
+      const verb = status === 'paused' ? 'pausado' : 'reativado'
+      const done =
+        result.updated === 1 ? `1 anúncio ${verb}` : `${result.updated} anúncios ${verb}s`
+      if (result.failed.length === 0) {
+        toast.success(done)
+        setSelected(new Map())
+      } else {
+        toast.warning(`${done}, ${result.failed.length} não`, {
+          description: result.failed
+            .slice(0, 3)
+            .map((f) => `${f.title ?? 'Anúncio'}: ${f.message}`)
+            .join('\n'),
+        })
+        setSelected(new Map([...selected].filter(([id]) => result.failed.some((f) => f.id === id))))
+      }
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.message : 'Não foi possível alterar a situação dos anúncios.',
+      )
+    } finally {
+      setApplying(false)
+    }
+  }
+
   /** Exclui os rascunhos selecionados; os que falharem continuam selecionados. */
   async function removeSelected() {
     setApplying(true)
@@ -402,8 +443,8 @@ export function ListingsPage() {
           <CircleDot />
           <AlertDescription>
             Você está vendo anúncios <strong>publicados</strong> no {SALES_CHANNELS[CHANNEL].label}.
-            Alterações de preço e estoque ainda não são enviadas ao canal: ajuste por lá por
-            enquanto.
+            O estoque vai sozinho; quando o produto ou o preço mudar, abra o anúncio e clique em
+            Atualizar no Mercado Livre.
           </AlertDescription>
         </Alert>
       )}
@@ -452,6 +493,20 @@ export function ListingsPage() {
             ))}
           </SelectContent>
         </Select>
+        {!drafts && (situationParam === 'recusados' || !!data?.scopeCounts.rejected) && (
+          <Tabs
+            className="lg:ml-auto"
+            value={situationParam}
+            onValueChange={(v) => updateParams({ situacao: v === 'todos' ? null : v })}
+          >
+            <TabsList>
+              <TabsTrigger value="todos">Todos</TabsTrigger>
+              <TabsTrigger value="recusados">
+                Recusados pelo ML{data && ` (${data.scopeCounts.rejected})`}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        )}
         {drafts && (
           <Tabs
             className="lg:ml-auto"
@@ -480,11 +535,31 @@ export function ListingsPage() {
             count={selected.size}
             one="1 anúncio selecionado"
             many="anúncios selecionados"
-            hint="Selecione anúncios na lista para remover vários de uma vez"
+            hint="Selecione anúncios na lista para pausar, reativar ou remover vários de uma vez"
             onClear={() => setSelected(new Map())}
           />
           <div className="flex flex-wrap gap-2 sm:ml-auto">
             {applying && <LoaderCircle className="size-4 animate-spin self-center" />}
+            <Can permission="listings.publish">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={applying || selected.size === 0}
+                onClick={() => void setStatusSelected('paused')}
+              >
+                <Pause />
+                Pausar
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={applying || selected.size === 0}
+                onClick={() => void setStatusSelected('active')}
+              >
+                <Play />
+                Reativar
+              </Button>
+            </Can>
             <Can permission="listings.close">
               <Button
                 variant="outline"
@@ -1047,6 +1122,16 @@ function ListingsTable({
                         >
                           <TriangleAlert />
                           Incompleto
+                        </Badge>
+                      )}
+                      {r.mlOutdated && (
+                        <Badge
+                          variant="outline"
+                          className="border-info text-info"
+                          title="O produto ou o anúncio mudou depois do último envio. Abra o anúncio e clique em Atualizar no Mercado Livre."
+                        >
+                          <RefreshCw />
+                          Desatualizado
                         </Badge>
                       )}
                     </div>

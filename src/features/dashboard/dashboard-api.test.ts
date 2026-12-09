@@ -44,6 +44,17 @@ describe('attentionItems', () => {
     )
   })
 
+  it('anúncios recusados pelo ML levam à lista filtrada dos publicados', () => {
+    expect(attentionItems({ listingsRejected: 2 })).toEqual([
+      expect.objectContaining({
+        id: 'listings-rejected',
+        count: 2,
+        to: '/anuncios?status=publicados&situacao=recusados',
+        tone: 'warning',
+      }),
+    ])
+  })
+
   it('enquanto as contas carregam não acusa desconexão', () => {
     expect(attentionItems({})).toEqual([])
   })
