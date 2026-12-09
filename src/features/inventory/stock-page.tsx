@@ -1,18 +1,10 @@
-import {
-  ArrowLeftRight,
-  ChevronLeft,
-  ChevronRight,
-  History,
-  Info,
-  Package,
-  Plus,
-  Search,
-  TriangleAlert,
-} from 'lucide-react'
+import { ArrowLeftRight, History, Info, Package, Plus, Search, TriangleAlert } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { ColumnHeader } from '@/components/column-header'
 import { EmptyFilterResult } from '@/components/empty-filter-result'
+import { EmptyState } from '@/components/empty-state'
+import { ListFooter } from '@/components/list-footer'
 import { PageHeader } from '@/components/page-header'
 import { ProductThumbnail } from '@/components/product-thumbnail'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -261,36 +253,16 @@ export function StockPage() {
             onMove={setMoving}
             onHistory={setHistoryOf}
           />
-          <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
-            <span>
-              {formatQuantity(data.total)} {data.total === 1 ? 'SKU' : 'SKUs'}
-            </span>
-            {totalPages > 1 && (
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="icon-sm"
-                  disabled={page <= 1}
-                  onClick={() => updateParams({ pagina: String(page - 1) })}
-                  aria-label="Página anterior"
-                >
-                  <ChevronLeft />
-                </Button>
-                <span>
-                  Página {page} de {totalPages}
-                </span>
-                <Button
-                  variant="outline"
-                  size="icon-sm"
-                  disabled={page >= totalPages}
-                  onClick={() => updateParams({ pagina: String(page + 1) })}
-                  aria-label="Próxima página"
-                >
-                  <ChevronRight />
-                </Button>
-              </div>
-            )}
-          </div>
+          <ListFooter
+            summary={
+              <>
+                {formatQuantity(data.total)} {data.total === 1 ? 'SKU' : 'SKUs'}
+              </>
+            }
+            page={page}
+            totalPages={totalPages}
+            onPageChange={(p) => updateParams({ pagina: String(p) })}
+          />
         </>
       )}
 
@@ -322,9 +294,9 @@ interface StockTableProps {
 
 function StockTable({ rows, head, empty, stale, onMove, onHistory }: StockTableProps) {
   return (
-    <Card className={stale ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
+    <Card className={cn('transition-opacity xl:overflow-visible', stale && 'opacity-60')}>
       <CardContent className="px-0">
-        <Table>
+        <Table list>
           <TableHeader>
             <TableRow>
               {head}
@@ -478,25 +450,20 @@ function StockTableSkeleton() {
 
 function EmptyStock() {
   return (
-    <Card>
-      <CardContent className="flex flex-col items-center gap-4 py-14 text-center">
-        <span className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <Package className="size-6" aria-hidden />
-        </span>
-        <div className="space-y-1">
-          <p className="font-medium">Nenhum SKU no estoque</p>
-          <p className="max-w-md text-sm text-muted-foreground">
-            Cada variação cadastrada em Produtos aparece aqui automaticamente. Cadastre seus
-            produtos e registre a entrada da mercadoria.
-          </p>
-        </div>
+    <EmptyState
+      icon={Package}
+      title="Nenhum SKU no estoque"
+      actions={
         <Button asChild>
           <Link to="/produtos/novo">
             <Plus />
             Cadastrar produto
           </Link>
         </Button>
-      </CardContent>
-    </Card>
+      }
+    >
+      Cada variação cadastrada em Produtos aparece aqui automaticamente. Cadastre seus produtos e
+      registre a entrada da mercadoria.
+    </EmptyState>
   )
 }

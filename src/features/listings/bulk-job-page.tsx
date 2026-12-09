@@ -1,10 +1,9 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+﻿import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
   ArrowRight,
   CircleAlert,
   CircleCheck,
-  LoaderCircle,
   Megaphone,
   TriangleAlert,
 } from 'lucide-react'
@@ -14,6 +13,7 @@ import { PageHeader } from '@/components/page-header'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
   TableBody,
@@ -72,10 +72,18 @@ export function BulkJobPage() {
           </AlertDescription>
         </Alert>
       ) : !job ? (
-        <Card>
-          <CardContent className="flex items-center gap-3 py-6 text-sm text-muted-foreground">
-            <LoaderCircle className="size-4 animate-spin" />
-            Carregando...
+        <Card aria-label="Carregando lote">
+          <CardHeader className="space-y-2">
+            <Skeleton className="h-6 w-48" />
+            <Skeleton className="h-4 w-80 max-w-full" />
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <Skeleton className="h-2 w-full rounded-full" />
+            <div className="grid grid-cols-3 gap-3">
+              {Array.from({ length: 3 }, (_, i) => (
+                <Skeleton key={i} className="h-16" />
+              ))}
+            </div>
           </CardContent>
         </Card>
       ) : (

@@ -2,13 +2,12 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { Can } from '@/components/can'
 import {
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   CircleOff,
   CircleDot,
   Info,
   LoaderCircle,
   Megaphone,
+  Package,
   PencilLine,
   Rocket,
   Search,
@@ -22,6 +21,8 @@ import { toast } from 'sonner'
 import { ChannelBadge } from '@/components/channel-badge'
 import { ColumnHeader } from '@/components/column-header'
 import { EmptyFilterResult } from '@/components/empty-filter-result'
+import { EmptyState } from '@/components/empty-state'
+import { ListFooter } from '@/components/list-footer'
 import { DateRangeFilter } from '@/components/date-range-filter'
 import { PageHeader } from '@/components/page-header'
 import { ProductThumbnail } from '@/components/product-thumbnail'
@@ -609,30 +610,39 @@ export function ListingsPage() {
           </CardContent>
         </Card>
       ) : data.items.length === 0 && !filtered && !bulkJobId ? (
-        <Card>
-          <CardContent className="py-12 text-center text-muted-foreground">
-            {!drafts ? (
-              <div className="space-y-3">
-                <p>Nenhum anúncio publicado ainda.</p>
-                <p className="text-sm">
-                  Abra um rascunho pronto e clique em Publicar para colocá-lo no{' '}
-                  {SALES_CHANNELS[CHANNEL].label}.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <p>Nenhum rascunho de anúncio ainda.</p>
-                <p className="text-sm">
-                  Selecione produtos na lista de{' '}
-                  <Link to="/produtos" className="font-medium text-primary hover:underline">
-                    Produtos
-                  </Link>{' '}
-                  e use "Criar rascunhos de anúncio" para criar vários de uma vez.
-                </p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        !drafts ? (
+          <EmptyState
+            icon={Rocket}
+            title="Nenhum anúncio publicado ainda"
+            actions={
+              <Button asChild>
+                <Link to="/anuncios">
+                  <PencilLine />
+                  Ver rascunhos
+                </Link>
+              </Button>
+            }
+          >
+            Abra um rascunho pronto e clique em Publicar para colocá-lo no{' '}
+            {SALES_CHANNELS[CHANNEL].label}.
+          </EmptyState>
+        ) : (
+          <EmptyState
+            icon={Megaphone}
+            title="Nenhum rascunho de anúncio ainda"
+            actions={
+              <Button asChild>
+                <Link to="/produtos">
+                  <Package />
+                  Escolher produtos
+                </Link>
+              </Button>
+            }
+          >
+            Selecione produtos na lista de Produtos e use "Criar rascunhos de anúncio" para criar
+            vários de uma vez.
+          </EmptyState>
+        )
       ) : (
         <>
           <ListingsTable
@@ -777,43 +787,23 @@ export function ListingsPage() {
             selected={selected}
             onSelectedChange={setSelected}
           />
-          <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
-            <span>
-              {data.total}{' '}
-              {drafts
-                ? data.total === 1
-                  ? 'rascunho'
-                  : 'rascunhos'
-                : data.total === 1
-                  ? 'anúncio publicado'
-                  : 'anúncios publicados'}
-            </span>
-            {totalPages > 1 && (
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="icon-sm"
-                  disabled={page <= 1}
-                  onClick={() => updateParams({ pagina: String(page - 1) })}
-                  aria-label="Página anterior"
-                >
-                  <ChevronLeft />
-                </Button>
-                <span>
-                  Página {page} de {totalPages}
-                </span>
-                <Button
-                  variant="outline"
-                  size="icon-sm"
-                  disabled={page >= totalPages}
-                  onClick={() => updateParams({ pagina: String(page + 1) })}
-                  aria-label="Próxima página"
-                >
-                  <ChevronRight />
-                </Button>
-              </div>
-            )}
-          </div>
+          <ListFooter
+            summary={
+              <>
+                {data.total}{' '}
+                {drafts
+                  ? data.total === 1
+                    ? 'rascunho'
+                    : 'rascunhos'
+                  : data.total === 1
+                    ? 'anúncio publicado'
+                    : 'anúncios publicados'}
+              </>
+            }
+            page={page}
+            totalPages={totalPages}
+            onPageChange={(p) => updateParams({ pagina: String(p) })}
+          />
         </>
       )}
 
@@ -955,9 +945,9 @@ function ListingsTable({
   }
 
   return (
-    <Card className={stale ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
+    <Card className={cn('transition-opacity xl:overflow-visible', stale && 'opacity-60')}>
       <CardContent className="px-0">
-        <Table>
+        <Table list>
           <TableHeader>
             <TableRow>
               <TableHead className="w-10 pl-6">
