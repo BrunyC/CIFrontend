@@ -14,6 +14,7 @@ import { useMemo, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
+import { useBreadcrumb } from '@/components/layout/breadcrumb-context'
 import { PageHeader } from '@/components/page-header'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import {
@@ -69,6 +70,7 @@ export function ProductFormPage() {
   const { id } = useParams()
   const [params] = useSearchParams()
   const query = useProduct(id)
+  useBreadcrumb(id ? query.data?.name : null)
 
   if (id && query.isPending) return <FormSkeleton />
   if (id && query.isError) {

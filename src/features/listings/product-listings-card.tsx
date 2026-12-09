@@ -8,6 +8,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api'
 import { listingPriceLabel } from './listing-draft'
 import { listingKeys, listingsApi } from './listings-api'
@@ -158,7 +159,10 @@ export function ProductListingsCard({
           </Alert>
         )}
         {listings.isPending ? (
-          <p className="text-sm text-muted-foreground">Carregando...</p>
+          <div className="space-y-2" aria-label="Carregando anúncios">
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-12 w-full" />
+          </div>
         ) : listings.isError ? (
           <p className="text-sm text-destructive">Não foi possível carregar os anúncios.</p>
         ) : listings.data.items.length === 0 ? (

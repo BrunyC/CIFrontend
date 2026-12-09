@@ -1,17 +1,11 @@
-import {
-  ChevronLeft,
-  ChevronRight,
-  Plus,
-  Search,
-  ShoppingCart,
-  TriangleAlert,
-  X,
-} from 'lucide-react'
+import { Plus, Search, ShoppingCart, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ColumnHeader } from '@/components/column-header'
 import { DateRangeFilter } from '@/components/date-range-filter'
 import { EmptyFilterResult } from '@/components/empty-filter-result'
+import { EmptyState } from '@/components/empty-state'
+import { ListFooter } from '@/components/list-footer'
 import { PageHeader } from '@/components/page-header'
 import { ProductThumbnail } from '@/components/product-thumbnail'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -39,6 +33,7 @@ import {
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { ApiError } from '@/lib/api'
 import { formatMoney } from '@/lib/money'
+import { cn } from '@/lib/utils'
 import type { OrderChannel, OrderSort, OrderStatus, OrderSummary } from './orders-api'
 import { OrderStatusBadge } from './order-status-badge'
 import { CHANNEL_LABELS, STATUS_LABELS, STATUS_TABS } from './order-status'
@@ -294,36 +289,16 @@ export function OrdersPage() {
             }
             stale={query.isPlaceholderData}
           />
-          <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
-            <span>
-              {data.total} {data.total === 1 ? 'pedido' : 'pedidos'}
-            </span>
-            {totalPages > 1 && (
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="icon-sm"
-                  disabled={page <= 1}
-                  onClick={() => updateParams({ pagina: String(page - 1) })}
-                  aria-label="Página anterior"
-                >
-                  <ChevronLeft />
-                </Button>
-                <span>
-                  Página {page} de {totalPages}
-                </span>
-                <Button
-                  variant="outline"
-                  size="icon-sm"
-                  disabled={page >= totalPages}
-                  onClick={() => updateParams({ pagina: String(page + 1) })}
-                  aria-label="Próxima página"
-                >
-                  <ChevronRight />
-                </Button>
-              </div>
-            )}
-          </div>
+          <ListFooter
+            summary={
+              <>
+                {data.total} {data.total === 1 ? 'pedido' : 'pedidos'}
+              </>
+            }
+            page={page}
+            totalPages={totalPages}
+            onPageChange={(p) => updateParams({ pagina: String(p) })}
+          />
         </>
       )}
     </div>
@@ -350,9 +325,9 @@ function OrdersTable({
 }) {
   const navigate = useNavigate()
   return (
-    <Card className={stale ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
+    <Card className={cn('transition-opacity xl:overflow-visible', stale && 'opacity-60')}>
       <CardContent className="px-0">
-        <Table>
+        <Table list>
           <TableHeader>
             <TableRow>{head}</TableRow>
           </TableHeader>
@@ -442,25 +417,20 @@ function OrdersTableSkeleton() {
 
 function EmptyOrders() {
   return (
-    <Card>
-      <CardContent className="flex flex-col items-center gap-4 py-14 text-center">
-        <span className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <ShoppingCart className="size-6" aria-hidden />
-        </span>
-        <div className="space-y-1">
-          <p className="font-medium">Nenhum pedido ainda</p>
-          <p className="max-w-md text-sm text-muted-foreground">
-            Os pedidos dos canais aparecem aqui quando a integração estiver ligada. Enquanto isso,
-            lance vendas de balcão ou WhatsApp como pedido manual.
-          </p>
-        </div>
+    <EmptyState
+      icon={ShoppingCart}
+      title="Nenhum pedido ainda"
+      actions={
         <Button asChild>
           <Link to="/pedidos/novo">
             <Plus />
             Lançar pedido manual
           </Link>
         </Button>
-      </CardContent>
-    </Card>
+      }
+    >
+      Os pedidos dos canais aparecem aqui quando a integração estiver ligada. Enquanto isso, lance
+      vendas de balcão ou WhatsApp como pedido manual.
+    </EmptyState>
   )
 }

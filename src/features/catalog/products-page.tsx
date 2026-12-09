@@ -1,10 +1,8 @@
-import { useQueryClient } from '@tanstack/react-query'
+﻿import { useQueryClient } from '@tanstack/react-query'
 import { Can } from '@/components/can'
 import {
   Archive,
   ArchiveRestore,
-  ChevronLeft,
-  ChevronRight,
   Layers,
   LoaderCircle,
   Megaphone,
@@ -18,6 +16,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ColumnHeader } from '@/components/column-header'
 import { EmptyFilterResult } from '@/components/empty-filter-result'
+import { EmptyState } from '@/components/empty-state'
+import { ListFooter } from '@/components/list-footer'
 import { PageHeader } from '@/components/page-header'
 import { ProductThumbnail } from '@/components/product-thumbnail'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -50,6 +50,7 @@ import { toast } from 'sonner'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { ApiError } from '@/lib/api'
 import { formatMoneyRange } from '@/lib/money'
+import { cn } from '@/lib/utils'
 import { useBulkCreate } from '@/features/listings/use-bulk-create'
 import {
   catalogApi,
@@ -410,36 +411,16 @@ export function ProductsPage() {
             selected={selected}
             onSelectedChange={setSelected}
           />
-          <div className="flex items-center justify-between gap-4 text-sm text-muted-foreground">
-            <span>
-              {data.total} {data.total === 1 ? 'produto' : 'produtos'}
-            </span>
-            {totalPages > 1 && (
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="icon-sm"
-                  disabled={page <= 1}
-                  onClick={() => updateParams({ pagina: String(page - 1) })}
-                  aria-label="Página anterior"
-                >
-                  <ChevronLeft />
-                </Button>
-                <span>
-                  Página {page} de {totalPages}
-                </span>
-                <Button
-                  variant="outline"
-                  size="icon-sm"
-                  disabled={page >= totalPages}
-                  onClick={() => updateParams({ pagina: String(page + 1) })}
-                  aria-label="Próxima página"
-                >
-                  <ChevronRight />
-                </Button>
-              </div>
-            )}
-          </div>
+          <ListFooter
+            summary={
+              <>
+                {data.total} {data.total === 1 ? 'produto' : 'produtos'}
+              </>
+            }
+            page={page}
+            totalPages={totalPages}
+            onPageChange={(p) => updateParams({ pagina: String(p) })}
+          />
         </>
       )}
     </div>
@@ -489,9 +470,9 @@ function ProductsTable({
   }
 
   return (
-    <Card className={stale ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
+    <Card className={cn('transition-opacity xl:overflow-visible', stale && 'opacity-60')}>
       <CardContent className="px-0">
-        <Table>
+        <Table list>
           <TableHeader>
             <TableRow>
               {selected && (
@@ -585,19 +566,11 @@ function ProductsTableSkeleton() {
 
 function EmptyCatalog() {
   return (
-    <Card>
-      <CardContent className="flex flex-col items-center gap-4 py-14 text-center">
-        <span className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-          <Package className="size-6" aria-hidden />
-        </span>
-        <div className="space-y-1">
-          <p className="font-medium">Nenhum produto cadastrado</p>
-          <p className="max-w-md text-sm text-muted-foreground">
-            Cadastre seus produtos com o mesmo SKU usado nos anúncios. Assim os pedidos dos canais
-            baixam o estoque certo automaticamente.
-          </p>
-        </div>
-        <div className="flex flex-wrap justify-center gap-2">
+    <EmptyState
+      icon={Package}
+      title="Nenhum produto cadastrado"
+      actions={
+        <>
           <Can permission="products.import">
             <Button variant="outline" asChild>
               <Link to="/produtos/importar">
@@ -612,8 +585,11 @@ function EmptyCatalog() {
               Cadastrar primeiro produto
             </Link>
           </Button>
-        </div>
-      </CardContent>
-    </Card>
+        </>
+      }
+    >
+      Cadastre seus produtos com o mesmo SKU usado nos anúncios. Assim os pedidos dos canais baixam
+      o estoque certo automaticamente.
+    </EmptyState>
   )
 }

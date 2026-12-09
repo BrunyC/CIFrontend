@@ -8,6 +8,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { MoneyInput } from '@/components/money-input'
 import { ChannelBadge } from '@/components/channel-badge'
+import { useBreadcrumb } from '@/components/layout/breadcrumb-context'
 import { PageHeader } from '@/components/page-header'
 import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
 import { leaveWithoutPrompt } from '@/lib/unsaved-changes'
@@ -98,6 +99,7 @@ export function ListingDraftPage() {
     queryFn: ({ signal }) => listingsApi.get(id, signal),
   })
   const product = useProduct(listing.data?.productId)
+  useBreadcrumb(listing.data?.title)
 
   if (listing.isError || product.isError) {
     const notFound = listing.error instanceof ApiError && listing.error.status === 404
