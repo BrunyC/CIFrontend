@@ -1,27 +1,32 @@
 import { Menu } from 'lucide-react'
 import { useState } from 'react'
-import { Outlet } from 'react-router'
+import { Link, Outlet, useLocation } from 'react-router'
 import { BrandStripe } from '@/components/brand/brand-stripe'
-import { Logo } from '@/components/brand/logo'
+import { APP_NAME, Logo } from '@/components/brand/logo'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
+import { sectionFor } from './nav-items'
 import { SidebarNav } from './sidebar-nav'
 import { UserMenu } from './user-menu'
 
 /** Layout da área logada: menu lateral (gaveta no celular) + barra superior. */
 export function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const section = sectionFor(useLocation().pathname)
 
   return (
-    <div className="min-h-svh bg-muted/40">
+    <div className="min-h-svh bg-background">
       <BrandStripe className="fixed inset-x-0 top-0 z-30" />
-      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r bg-background lg:flex">
+      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r bg-sidebar pt-1 lg:flex">
         <div className="flex h-16 items-center border-b px-5">
-          <Logo />
+          <Link to="/" aria-label="Visão geral">
+            <Logo />
+          </Link>
         </div>
-        <div className="flex-1 overflow-y-auto p-3">
+        <div className="flex-1 overflow-y-auto px-3 py-4">
           <SidebarNav />
         </div>
+        <SidebarFooter />
       </aside>
 
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -31,7 +36,7 @@ export function AppLayout() {
           <div className="flex h-16 items-center border-b px-5">
             <Logo />
           </div>
-          <div className="p-3">
+          <div className="px-3 py-4">
             <SidebarNav onNavigate={() => setMobileOpen(false)} />
           </div>
         </SheetContent>
@@ -49,6 +54,12 @@ export function AppLayout() {
             <Menu />
           </Button>
           <Logo className="lg:hidden" />
+          {section && (
+            <div className="hidden items-center gap-2 text-sm font-medium text-muted-foreground lg:flex">
+              <section.icon className="size-4 text-primary" aria-hidden />
+              {section.label}
+            </div>
+          )}
           <div className="ml-auto">
             <UserMenu />
           </div>
@@ -58,6 +69,17 @@ export function AppLayout() {
           <Outlet />
         </main>
       </div>
+    </div>
+  )
+}
+
+/** Rodapé do menu lateral. */
+function SidebarFooter() {
+  return (
+    <div className="border-t p-4 text-xs text-muted-foreground">
+      <p>
+        © {new Date().getFullYear()} {APP_NAME}
+      </p>
     </div>
   )
 }

@@ -16,12 +16,12 @@ export function Logo({ className, variant = 'default' }: LogoProps) {
       <span
         className={cn(
           'flex size-8 items-center justify-center rounded-lg',
-          inverted ? 'bg-primary-foreground/15 text-mark' : 'bg-primary text-mark',
+          inverted ? 'bg-white/15 text-mark' : 'bg-brand text-mark',
         )}
       >
         <Boxes className="size-4.5" aria-hidden />
       </span>
-      <span className={cn(inverted && 'text-primary-foreground')}>{APP_NAME}</span>
+      <span className={cn(inverted && 'text-white')}>{APP_NAME}</span>
     </div>
   )
 }
