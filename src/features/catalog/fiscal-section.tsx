@@ -23,25 +23,12 @@ import {
 } from '@/components/ui/select'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import type { CestOption, NcmDetail } from './catalog-api'
-import { formatCest, formatNcm, onlyDigits, type ProductFormValues } from './product-form'
+import { formatCest, formatNcm, onlyDigits, ORIGINS, type ProductFormValues } from './product-form'
 import { useNcm, useNcmSearch } from './use-catalog'
 
 interface Props {
   form: UseFormReturn<ProductFormValues>
 }
-
-/** Tabela de origem da mercadoria da SEFAZ (textos resumidos). */
-const ORIGINS: Array<{ value: string; label: string }> = [
-  { value: '0', label: '0 - Nacional' },
-  { value: '1', label: '1 - Estrangeira, importação direta' },
-  { value: '2', label: '2 - Estrangeira, comprada no Brasil' },
-  { value: '3', label: '3 - Nacional, importação acima de 40% e até 70%' },
-  { value: '4', label: '4 - Nacional, processo produtivo básico (PPB)' },
-  { value: '5', label: '5 - Nacional, importação de até 40%' },
-  { value: '6', label: '6 - Estrangeira, importação direta, sem similar nacional' },
-  { value: '7', label: '7 - Estrangeira, comprada no Brasil, sem similar nacional' },
-  { value: '8', label: '8 - Nacional, importação acima de 70%' },
-]
 
 /** Valor do Select para "não informada" (o Select não aceita valor vazio). */
 const NO_ORIGIN = 'none'

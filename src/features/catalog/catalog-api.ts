@@ -259,6 +259,8 @@ export interface ListProductsParams {
   kind?: ProductKind
   /** with = só com variações; without = só produtos simples. */
   variations?: 'with' | 'without'
+  /** pending = sem NCM ou sem origem (não sai na nota fiscal). */
+  fiscal?: 'pending'
   sort?: ProductSort
   page?: number
   pageSize?: number
