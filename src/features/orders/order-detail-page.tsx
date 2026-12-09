@@ -9,6 +9,7 @@ import {
   LoaderCircle,
   PackageCheck,
   PackageX,
+  ShoppingCart,
   Undo2,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -275,6 +276,7 @@ function OrderView({ order }: { order: OrderDetail }) {
 
         <div className="space-y-6">
           <ChannelCard order={order} url={channelUrl} />
+          <GroupCard order={order} />
           <Card>
             <CardHeader>
               <CardTitle>Cliente</CardTitle>
@@ -547,6 +549,46 @@ function ChannelCard({ order, url }: { order: OrderDetail; url: string | null })
             </>
           )}
         </dl>
+      </CardContent>
+    </Card>
+  )
+}
+
+/** Carrinho do canal: os outros pedidos que o comprador fez junto com este. */
+function GroupCard({ order }: { order: OrderDetail }) {
+  if (order.group.length === 0) return null
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <ShoppingCart className="size-4" aria-hidden />
+          Carrinho
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <p className="text-muted-foreground">
+          Comprado junto com {order.group.length === 1 ? 'outro pedido' : 'outros pedidos'}. No{' '}
+          {CHANNEL_LABELS[order.channel]} eles costumam sair no mesmo envio.
+        </p>
+        <ul className="space-y-2">
+          {order.group.map((o) => (
+            <li key={o.id} className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <Link to={`/pedidos/${o.id}`} className="font-medium hover:underline">
+                  #{o.number}
+                </Link>
+                <p className="truncate text-xs text-muted-foreground">
+                  {o.firstItem.productName}
+                  {o.otherItems > 0 && ` +${o.otherItems}`}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <OrderStatusBadge status={o.status} />
+                <span className="tabular-nums">{formatMoney(o.total)}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
       </CardContent>
     </Card>
   )
