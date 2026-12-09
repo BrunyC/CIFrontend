@@ -1,0 +1,189 @@
+import { useQuery } from '@tanstack/react-query'
+import { ArrowRight, CircleCheck, TriangleAlert } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Link } from 'react-router'
+import { PageHeader } from '@/components/page-header'
+import { ProductThumbnail } from '@/components/product-thumbnail'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import { ApiError } from '@/lib/api'
+import { catalogApi } from '@/features/catalog/catalog-api'
+import { STATUS_LABELS } from '@/features/orders/order-status'
+import { nfeApi } from './nfe-api'
+import { NfeIssueList } from './nfe-issue-list'
+
+/** Quantos produtos pendentes a tela lista (o total aparece no título). */
+const PRODUCTS_SHOWN = 50
+
+/**
+ * Tudo o que falta para emitir NF-e: dados da empresa, produtos sem NCM ou
+ * origem e pedidos pagos (ainda não enviados) com cliente incompleto.
+ */
+export function NfePendingPage() {
+  const pending = useQuery({
+    queryKey: ['nfe-pending'],
+    queryFn: ({ signal }) => nfeApi.pending(signal),
+  })
+  const products = useQuery({
+    queryKey: ['nfe-pending-products'],
+    queryFn: ({ signal }) =>
+      catalogApi.list({ fiscal: 'pending', sort: 'name', pageSize: PRODUCTS_SHOWN }, signal),
+  })
+
+  return (
+    <div className="max-w-4xl space-y-6">
+      <PageHeader
+        title="Nota fiscal"
+        description="O que falta para emitir NF-e. A emissão ainda não está ligada: deixe tudo pronto para quando estiver."
+      />
+
+      <Section
+        title="Empresa"
+        description="Dados do emitente e regra fiscal, usados em toda nota."
+        query={pending}
+        count={pending.data?.company.length}
+        action={<GoTo to="/empresa">Dados da empresa</GoTo>}
+        done="Dados da empresa completos."
+      >
+        {pending.data && <NfeIssueList issues={pending.data.company} />}
+      </Section>
+
+      <Section
+        title="Produtos sem NCM ou origem"
+        description="Sem esses dados o produto não pode sair na nota. Só produtos ativos."
+        query={products}
+        count={products.data?.total}
+        done="Todos os produtos ativos têm NCM e origem."
+      >
+        {products.data && (
+          <ul className="divide-y">
+            {products.data.items.map((p) => (
+              <li key={p.id}>
+                <Link
+                  to={`/produtos/${p.id}`}
+                  className="flex items-center gap-3 py-2 text-sm hover:bg-muted/50"
+                >
+                  <ProductThumbnail url={p.imageUrl} alt={p.name} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{p.name}</span>
+                    {p.skus[0] && (
+                      <span className="block truncate font-mono text-xs text-muted-foreground">
+                        {p.skus.join(', ')}
+                      </span>
+                    )}
+                  </span>
+                  <span className="flex items-center gap-0.5 text-primary">
+                    Corrigir
+                    <ArrowRight className="size-3" aria-hidden />
+                  </span>
+                </Link>
+              </li>
+            ))}
+            {products.data.total > products.data.items.length && (
+              <li className="pt-3 text-sm text-muted-foreground">
+                Mostrando {products.data.items.length} de {products.data.total}. Corrija estes e a
+                lista anda.
+              </li>
+            )}
+          </ul>
+        )}
+      </Section>
+
+      <Section
+        title="Pedidos pagos aguardando nota"
+        description="Pedidos pagos ou prontos para envio com algo a corrigir no cliente ou nos itens."
+        query={pending}
+        count={pending.data?.orders.length}
+        done="Nenhum pedido pago com pendência."
+      >
+        {pending.data && (
+          <ul className="divide-y">
+            {pending.data.orders.map((o) => (
+              <li key={o.id} className="space-y-2 py-3">
+                <p className="flex flex-wrap items-center gap-2 text-sm">
+                  <Link to={`/pedidos/${o.id}`} className="font-medium hover:underline">
+                    Pedido #{o.number}
+                  </Link>
+                  <span className="text-muted-foreground">{o.customerName}</span>
+                  <Badge variant="outline">{STATUS_LABELS[o.status]}</Badge>
+                </p>
+                <NfeIssueList issues={o.issues} orderLink={`/pedidos/${o.id}`} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+    </div>
+  )
+}
+
+function Section({
+  title,
+  description,
+  query,
+  count,
+  action,
+  done,
+  children,
+}: {
+  title: string
+  description: string
+  query: { isError: boolean; error: unknown; data?: unknown }
+  count: number | undefined
+  action?: ReactNode
+  /** Mensagem quando não há pendência. */
+  done: string
+  children: ReactNode
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          {title}
+          {!!count && <Badge variant="secondary">{count}</Badge>}
+        </CardTitle>
+        <CardDescription>{description}</CardDescription>
+        {action && <CardAction>{action}</CardAction>}
+      </CardHeader>
+      <CardContent>
+        {query.isError ? (
+          <Alert variant="destructive">
+            <TriangleAlert />
+            <AlertDescription>
+              {query.error instanceof ApiError
+                ? query.error.message
+                : 'Não foi possível carregar as pendências.'}
+            </AlertDescription>
+          </Alert>
+        ) : count === undefined ? (
+          <Skeleton className="h-16 w-full" />
+        ) : count === 0 ? (
+          <p className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
+            <CircleCheck className="size-4" aria-hidden />
+            {done}
+          </p>
+        ) : (
+          children
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function GoTo({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <Link to={to} className="inline-flex items-center gap-1 text-sm text-primary hover:underline">
+      {children}
+      <ArrowRight className="size-3" aria-hidden />
+    </Link>
+  )
+}

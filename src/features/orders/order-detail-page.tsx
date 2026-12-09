@@ -44,6 +44,7 @@ import { ApiError } from '@/lib/api'
 import { documentKind, formatDocument } from '@/lib/brazil'
 import { formatMoney } from '@/lib/money'
 import { inventoryKeys } from '@/features/inventory/use-inventory'
+import { NfePreviewCard } from '@/features/fiscal/nfe-preview-card'
 import { channelItemUrl, channelOrderUrl, isChannelOrder, unlinkedItems } from './channel-order'
 import { EditCustomerDialog } from './edit-customer-dialog'
 import { ordersApi, type OrderDetail, type OrderStatus, type PostalAddress } from './orders-api'
@@ -204,68 +205,73 @@ function OrderView({ order }: { order: OrderDetail }) {
       <ChannelNotice order={order} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-        <Card>
-          <CardHeader>
-            <CardTitle>Itens</CardTitle>
-          </CardHeader>
-          <CardContent className="px-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="pl-6">Produto</TableHead>
-                  <TableHead className="text-right">Qtd.</TableHead>
-                  <TableHead className="text-right">Preço</TableHead>
-                  <TableHead className="pr-6 text-right">Total</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {order.items.map((item, index) => (
-                  <TableRow key={item.variantId ?? `${item.externalItemId}-${index}`}>
-                    <TableCell className="max-w-80 pl-6">
-                      <div className="flex items-center gap-3">
-                        <ProductThumbnail url={item.imageUrl} alt={item.productName} />
-                        <div className="min-w-0">
-                          <p className="flex items-center gap-2">
-                            {item.productId ? (
-                              <Link
-                                to={`/produtos/${item.productId}`}
-                                className="truncate font-medium hover:underline"
-                              >
-                                {item.productName}
-                              </Link>
-                            ) : (
-                              <span className="truncate font-medium">{item.productName}</span>
-                            )}
-                            {item.kind === 'kit' && <Badge variant="secondary">Kit</Badge>}
-                            {!item.linked && <Badge variant="outline">Sem cadastro</Badge>}
-                          </p>
-                          <p className="truncate text-xs text-muted-foreground">
-                            {item.sku ? <span className="font-mono">{item.sku}</span> : 'Sem SKU'}
-                            {item.label && ` · ${item.label}`}
-                            <ChannelItemLink order={order} externalItemId={item.externalItemId} />
-                          </p>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums">{item.quantity}</TableCell>
-                    <TableCell className="text-right whitespace-nowrap tabular-nums">
-                      {formatMoney(item.unitPrice)}
-                    </TableCell>
-                    <TableCell className="pr-6 text-right whitespace-nowrap tabular-nums">
-                      {formatMoney(item.total)}
-                    </TableCell>
+        <div className="min-w-0 space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Itens</CardTitle>
+            </CardHeader>
+            <CardContent className="px-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="pl-6">Produto</TableHead>
+                    <TableHead className="text-right">Qtd.</TableHead>
+                    <TableHead className="text-right">Preço</TableHead>
+                    <TableHead className="pr-6 text-right">Total</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-              <TableFooter className="bg-transparent">
-                <TotalRow label="Produtos" value={order.itemsTotal} />
-                <TotalRow label="Frete" value={order.shippingPrice} />
-                {order.discount > 0 && <TotalRow label="Desconto" value={-order.discount} />}
-                <TotalRow label="Total" value={order.total} strong />
-              </TableFooter>
-            </Table>
-          </CardContent>
-        </Card>
+                </TableHeader>
+                <TableBody>
+                  {order.items.map((item, index) => (
+                    <TableRow key={item.variantId ?? `${item.externalItemId}-${index}`}>
+                      <TableCell className="max-w-80 pl-6">
+                        <div className="flex items-center gap-3">
+                          <ProductThumbnail url={item.imageUrl} alt={item.productName} />
+                          <div className="min-w-0">
+                            <p className="flex items-center gap-2">
+                              {item.productId ? (
+                                <Link
+                                  to={`/produtos/${item.productId}`}
+                                  className="truncate font-medium hover:underline"
+                                >
+                                  {item.productName}
+                                </Link>
+                              ) : (
+                                <span className="truncate font-medium">{item.productName}</span>
+                              )}
+                              {item.kind === 'kit' && <Badge variant="secondary">Kit</Badge>}
+                              {!item.linked && <Badge variant="outline">Sem cadastro</Badge>}
+                            </p>
+                            <p className="truncate text-xs text-muted-foreground">
+                              {item.sku ? <span className="font-mono">{item.sku}</span> : 'Sem SKU'}
+                              {item.label && ` · ${item.label}`}
+                              <ChannelItemLink order={order} externalItemId={item.externalItemId} />
+                            </p>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">{item.quantity}</TableCell>
+                      <TableCell className="text-right whitespace-nowrap tabular-nums">
+                        {formatMoney(item.unitPrice)}
+                      </TableCell>
+                      <TableCell className="pr-6 text-right whitespace-nowrap tabular-nums">
+                        {formatMoney(item.total)}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+                <TableFooter className="bg-transparent">
+                  <TotalRow label="Produtos" value={order.itemsTotal} />
+                  <TotalRow label="Frete" value={order.shippingPrice} />
+                  {order.discount > 0 && <TotalRow label="Desconto" value={-order.discount} />}
+                  <TotalRow label="Total" value={order.total} strong />
+                </TableFooter>
+              </Table>
+            </CardContent>
+          </Card>
+          {order.status !== 'cancelled' && order.status !== 'returned' && (
+            <NfePreviewCard order={order} />
+          )}
+        </div>
 
         <div className="space-y-6">
           <ChannelCard order={order} url={channelUrl} />

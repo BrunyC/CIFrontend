@@ -1,4 +1,5 @@
 import {
+  FileText,
   LayoutDashboard,
   Megaphone,
   Package,
@@ -23,6 +24,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Produtos', to: '/produtos', icon: Tag },
   { label: 'Anúncios', to: '/anuncios', icon: Megaphone },
   { label: 'Estoque', to: '/estoque', icon: Package },
+  { label: 'Nota fiscal', to: '/nota-fiscal', icon: FileText },
   { label: 'Financeiro', to: '/financeiro', icon: Wallet, soon: true },
   { label: 'Integrações', to: '/integracoes', icon: Plug },
 ]
