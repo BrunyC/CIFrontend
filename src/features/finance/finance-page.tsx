@@ -1,0 +1,538 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import {
+  CalendarClock,
+  HandCoins,
+  Info,
+  Percent,
+  ShoppingBag,
+  Truck,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { ChannelBadge } from '@/components/channel-badge'
+import { EmptyState } from '@/components/empty-state'
+import { ListFooter } from '@/components/list-footer'
+import { PageHeader } from '@/components/page-header'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { ApiError } from '@/lib/api'
+import { formatMoney } from '@/lib/money'
+import { isSalesChannel } from '@/lib/sales-channels'
+import { cn } from '@/lib/utils'
+import { CHANNEL_LABELS } from '@/features/orders/order-status'
+import type { OrderChannel } from '@/features/orders/orders-api'
+import { financeApi, financeKeys, type FinanceEntry, type FinanceReport } from './finance-api'
+import {
+  DEFAULT_PERIOD,
+  feesOf,
+  netShare,
+  PERIODS,
+  periodRange,
+  releaseIn,
+  type Period,
+} from './finance'
+
+const CHANNELS = Object.keys(CHANNEL_LABELS) as OrderChannel[]
+const PAGE_SIZE = 20
+const CUSTOM = 'personalizado'
+const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' })
+const longDate = new Intl.DateTimeFormat('pt-BR', {
+  weekday: 'short',
+  day: '2-digit',
+  month: 'short',
+  timeZone: 'America/Sao_Paulo',
+})
+/** AAAA-MM-DD → data local sem deslocar o dia. */
+const dayDate = (day: string) => new Date(`${day}T12:00:00`)
+
+/** /financeiro: quanto as vendas renderam, por canal, e quando o dinheiro cai. */
+export function FinancePage() {
+  const [params, setParams] = useSearchParams()
+  const periodParam = params.get('periodo')
+  const custom = periodParam === CUSTOM
+  const period = (PERIODS.find((p) => p.value === periodParam)?.value ?? DEFAULT_PERIOD) as Period
+  const preset = periodRange(period, new Date())
+  const from = custom ? (params.get('de') ?? preset.from) : preset.from
+  const to = custom ? (params.get('ate') ?? preset.to) : preset.to
+  const channelParam = params.get('canal') as OrderChannel | null
+  const channel = channelParam && CHANNELS.includes(channelParam) ? channelParam : undefined
+  const page = Math.max(1, Number(params.get('pagina')) || 1)
+
+  const q = { from, to, channel, page, pageSize: PAGE_SIZE }
+  const query = useQuery({
+    queryKey: financeKeys.report(q),
+    queryFn: ({ signal }) => financeApi.report(q, signal),
+    placeholderData: keepPreviousData,
+  })
+  const data = query.data
+
+  function update(next: Record<string, string | null>) {
+    setParams(
+      (prev) => {
+        const p = new URLSearchParams(prev)
+        for (const [k, v] of Object.entries(next)) {
+          if (v) p.set(k, v)
+          else p.delete(k)
+        }
+        if (!('pagina' in next)) p.delete('pagina')
+        return p
+      },
+      { replace: true },
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Financeiro"
+        description="Quanto as vendas pagas renderam depois das tarifas e do frete, e quando o dinheiro fica disponível."
+      />
+
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="grid gap-1">
+          <Label htmlFor="finance-period" className="text-xs text-muted-foreground">
+            Período
+          </Label>
+          <Select
+            value={custom ? CUSTOM : period}
+            onValueChange={(v) =>
+              v === CUSTOM
+                ? update({ periodo: CUSTOM, de: from, ate: to })
+                : update({ periodo: v === DEFAULT_PERIOD ? null : v, de: null, ate: null })
+            }
+          >
+            <SelectTrigger id="finance-period" className="w-48">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {PERIODS.map((p) => (
+                <SelectItem key={p.value} value={p.value}>
+                  {p.label}
+                </SelectItem>
+              ))}
+              <SelectItem value={CUSTOM}>Personalizado</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="grid gap-1">
+          <Label htmlFor="finance-from" className="text-xs text-muted-foreground">
+            De
+          </Label>
+          <Input
+            id="finance-from"
+            type="date"
+            className="w-40"
+            value={from}
+            max={to}
+            onChange={(e) =>
+              e.target.value && update({ periodo: CUSTOM, de: e.target.value, ate: to })
+            }
+          />
+        </div>
+        <div className="grid gap-1">
+          <Label htmlFor="finance-to" className="text-xs text-muted-foreground">
+            Até
+          </Label>
+          <Input
+            id="finance-to"
+            type="date"
+            className="w-40"
+            value={to}
+            min={from}
+            onChange={(e) =>
+              e.target.value && update({ periodo: CUSTOM, de: from, ate: e.target.value })
+            }
+          />
+        </div>
+        <div className="grid gap-1">
+          <Label htmlFor="finance-channel" className="text-xs text-muted-foreground">
+            Canal
+          </Label>
+          <Select
+            value={channel ?? 'todos'}
+            onValueChange={(v) => update({ canal: v === 'todos' ? null : v })}
+          >
+            <SelectTrigger id="finance-channel" className="w-48">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todos">Todos os canais</SelectItem>
+              {CHANNELS.map((c) => (
+                <SelectItem key={c} value={c}>
+                  {CHANNEL_LABELS[c]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {query.isError ? (
+        <Alert variant="destructive">
+          <AlertDescription>
+            {query.error instanceof ApiError
+              ? query.error.message
+              : 'Não foi possível carregar o financeiro.'}
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <>
+          <Tiles data={data} />
+          {!!data?.totals.estimated && (
+            <Alert>
+              <Info />
+              <AlertDescription>
+                {data.totals.estimated === 1
+                  ? '1 venda ainda tem o líquido estimado'
+                  : `${data.totals.estimated} vendas ainda têm o líquido estimado`}{' '}
+                pelas tarifas: o canal confirma o valor quando o pagamento é processado.
+              </AlertDescription>
+            </Alert>
+          )}
+          <div className="grid gap-6 xl:grid-cols-3">
+            <ChannelsCard data={data} className="xl:col-span-2" />
+            <ReceivablesCard data={data} />
+          </div>
+          <Statement
+            data={data}
+            stale={query.isPlaceholderData}
+            onPageChange={(p) => update({ pagina: String(p) })}
+          />
+        </>
+      )}
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+
+function Tiles({ data }: { data?: FinanceReport }) {
+  const t = data?.totals
+  const share = t && netShare(t)
+  const tiles: Array<{
+    label: string
+    icon: LucideIcon
+    accent: string
+    value?: string
+    hint?: ReactNode
+  }> = [
+    {
+      label: 'Vendido',
+      icon: ShoppingBag,
+      accent: 'bg-sky/15 text-sky',
+      value: t && formatMoney(t.gross),
+      hint: t && `${t.orders} ${t.orders === 1 ? 'venda paga' : 'vendas pagas'}`,
+    },
+    {
+      label: 'Tarifas',
+      icon: Percent,
+      accent: 'bg-warning/15 text-warning',
+      value: t && formatMoney(feesOf(t)),
+      hint: t && 'Comissão do canal e do meio de pagamento',
+    },
+    {
+      label: 'Frete',
+      icon: Truck,
+      accent: 'bg-purple-soft/15 text-purple-soft',
+      value: t && formatMoney(t.shipping),
+      hint: t && 'Do comprador e o que você pagou',
+    },
+    {
+      label: 'Líquido',
+      icon: Wallet,
+      accent: 'bg-mark/15 text-mark',
+      value: t && formatMoney(t.net),
+      hint: t && (share === null ? 'Sem vendas no período' : `${share}% do vendido fica com você`),
+    },
+  ]
+
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {tiles.map(({ label, icon: Icon, accent, value, hint }) => (
+        <Card key={label}>
+          <CardContent className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm text-muted-foreground">{label}</p>
+              <span className={cn('flex size-9 items-center justify-center rounded-lg', accent)}>
+                <Icon className="size-4.5" aria-hidden />
+              </span>
+            </div>
+            {value === undefined ? (
+              <>
+                <Skeleton className="h-8 w-32" />
+                <Skeleton className="h-4 w-24" />
+              </>
+            ) : (
+              <>
+                <p className="text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
+                <p className="text-xs text-muted-foreground">{hint}</p>
+              </>
+            )}
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  )
+}
+
+function ChannelName({ channel }: { channel: OrderChannel }) {
+  return isSalesChannel(channel) ? (
+    <ChannelBadge channel={channel} />
+  ) : (
+    <span className="text-sm text-muted-foreground">
+      {channel === 'manual' ? 'Pedido manual' : CHANNEL_LABELS[channel]}
+    </span>
+  )
+}
+
+function ChannelsCard({ data, className }: { data?: FinanceReport; className?: string }) {
+  return (
+    <Card className={className}>
+      <CardHeader>
+        <CardTitle>Por canal</CardTitle>
+        <CardDescription>Vendas pagas no período, pelo dia do pagamento.</CardDescription>
+      </CardHeader>
+      <CardContent className="px-0">
+        {!data ? (
+          <div className="space-y-2 px-6">
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-8 w-full" />
+          </div>
+        ) : data.byChannel.length === 0 ? (
+          <p className="px-6 py-6 text-center text-sm text-muted-foreground">
+            Nenhuma venda paga no período.
+          </p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="pl-6">Canal</TableHead>
+                <TableHead className="text-right">Vendas</TableHead>
+                <TableHead className="text-right">Vendido</TableHead>
+                <TableHead className="hidden text-right sm:table-cell">Tarifas</TableHead>
+                <TableHead className="hidden text-right sm:table-cell">Frete</TableHead>
+                <TableHead className="pr-6 text-right">Líquido</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {data.byChannel.map((c) => (
+                <TableRow key={c.channel}>
+                  <TableCell className="pl-6">
+                    <ChannelName channel={c.channel} />
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">{c.orders}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatMoney(c.gross)}</TableCell>
+                  <TableCell className="hidden text-right text-muted-foreground tabular-nums sm:table-cell">
+                    {formatMoney(-feesOf(c))}
+                  </TableCell>
+                  <TableCell className="hidden text-right text-muted-foreground tabular-nums sm:table-cell">
+                    {formatMoney(-c.shipping)}
+                  </TableCell>
+                  <TableCell className="pr-6 text-right font-medium tabular-nums">
+                    {formatMoney(c.net)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function ReceivablesCard({ data }: { data?: FinanceReport }) {
+  const r = data?.receivables
+  const now = new Date()
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>A receber</CardTitle>
+        <CardDescription>Vendas de qualquer data com o dinheiro ainda a liberar.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {!r ? (
+          <Skeleton className="h-24 w-full" />
+        ) : r.days.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 py-6 text-center">
+            <span className="flex size-12 items-center justify-center rounded-full bg-success/15 text-success">
+              <HandCoins className="size-5" aria-hidden />
+            </span>
+            <p className="text-sm text-muted-foreground">Nada a liberar no momento.</p>
+          </div>
+        ) : (
+          <>
+            <div>
+              <p className="text-2xl font-semibold tracking-tight tabular-nums">
+                {formatMoney(r.total)}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {r.orders} {r.orders === 1 ? 'venda' : 'vendas'}
+              </p>
+            </div>
+            <ul className="-mx-2 max-h-72 divide-y divide-border/60 overflow-y-auto">
+              {r.days.map((d) => (
+                <li key={d.date} className="flex items-center gap-3 px-2 py-2.5">
+                  <CalendarClock className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm first-letter:uppercase">
+                      {longDate.format(dayDate(d.date))}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {releaseIn(`${d.date}T15:00:00Z`, now)} · {d.orders}{' '}
+                      {d.orders === 1 ? 'venda' : 'vendas'}
+                    </span>
+                  </span>
+                  <span className="text-sm font-medium tabular-nums">{formatMoney(d.amount)}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function Release({ entry }: { entry: FinanceEntry }) {
+  if (!entry.releaseDate) return <span className="text-muted-foreground">Aguardando</span>
+  if (entry.released) {
+    return (
+      <Badge variant="outline" className="border-success font-normal text-success">
+        Liberado
+      </Badge>
+    )
+  }
+  return (
+    <span className="whitespace-nowrap">
+      {date.format(new Date(entry.releaseDate))}
+      <span className="block text-xs text-muted-foreground">
+        {releaseIn(entry.releaseDate, new Date())}
+      </span>
+    </span>
+  )
+}
+
+function Statement({
+  data,
+  stale,
+  onPageChange,
+}: {
+  data?: FinanceReport
+  stale: boolean
+  onPageChange: (page: number) => void
+}) {
+  const navigate = useNavigate()
+  if (!data) return <Skeleton className="h-64 w-full" />
+  const { items, total, page, pageSize } = data.entries
+  if (total === 0) {
+    return (
+      <EmptyState icon={Wallet} title="Nenhuma venda paga no período">
+        As vendas aparecem aqui quando o pagamento é confirmado.{' '}
+        <Link to="/pedidos" className="underline underline-offset-4">
+          Ver pedidos
+        </Link>
+      </EmptyState>
+    )
+  }
+  return (
+    <div className="space-y-3">
+      <h2 className="text-lg font-semibold tracking-tight">Extrato por venda</h2>
+      <Card className={cn('transition-opacity', stale && 'opacity-60')}>
+        <CardContent className="px-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="pl-6">Pedido</TableHead>
+                <TableHead className="hidden md:table-cell">Canal</TableHead>
+                <TableHead className="hidden lg:table-cell">Pago em</TableHead>
+                <TableHead className="text-right">Vendido</TableHead>
+                <TableHead className="hidden text-right sm:table-cell">Tarifas</TableHead>
+                <TableHead className="hidden text-right sm:table-cell">Frete</TableHead>
+                <TableHead className="text-right">Líquido</TableHead>
+                <TableHead className="pr-6">Liberação</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {items.map((e) => (
+                <TableRow
+                  key={e.id}
+                  className="cursor-pointer"
+                  onClick={() => navigate(`/pedidos/${e.id}`)}
+                >
+                  <TableCell className="pl-6">
+                    <Link
+                      to={`/pedidos/${e.id}`}
+                      className="font-semibold tabular-nums"
+                      onClick={(ev) => ev.stopPropagation()}
+                    >
+                      #{e.number}
+                    </Link>
+                    <span className="block max-w-48 truncate text-xs text-muted-foreground">
+                      {e.customerName}
+                    </span>
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell">
+                    <ChannelName channel={e.channel} />
+                  </TableCell>
+                  <TableCell className="hidden text-muted-foreground lg:table-cell">
+                    {e.paidAt ? date.format(new Date(e.paidAt)) : '—'}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">{formatMoney(e.gross)}</TableCell>
+                  <TableCell className="hidden text-right text-muted-foreground tabular-nums sm:table-cell">
+                    {formatMoney(-feesOf(e))}
+                  </TableCell>
+                  <TableCell className="hidden text-right text-muted-foreground tabular-nums sm:table-cell">
+                    {formatMoney(-e.shipping)}
+                  </TableCell>
+                  <TableCell className="text-right font-medium tabular-nums">
+                    {formatMoney(e.net)}
+                    {e.estimated && (
+                      <span className="block text-xs font-normal text-muted-foreground">
+                        estimado
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell className="pr-6">
+                    <Release entry={e} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+      <ListFooter
+        summary={
+          <>
+            {total} {total === 1 ? 'venda' : 'vendas'}
+          </>
+        }
+        page={page}
+        totalPages={Math.max(1, Math.ceil(total / pageSize))}
+        onPageChange={onPageChange}
+      />
+    </div>
+  )
+}

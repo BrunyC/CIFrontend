@@ -12,6 +12,7 @@ import { GuestOnly, RequireAuth } from '@/features/auth/route-guards'
 import { ImportProductsPage } from '@/features/catalog/import-products-page'
 import { StockPage } from '@/features/inventory/stock-page'
 import { ShippingPage } from '@/features/shipping/shipping-page'
+import { FinancePage } from '@/features/finance/finance-page'
 import { IntegrationsPage } from '@/features/integrations/integrations-page'
 import { OrderDetailPage } from '@/features/orders/order-detail-page'
 import { OrderFormPage } from '@/features/orders/order-form-page'
@@ -71,6 +72,7 @@ const router = createBrowserRouter(
           <Route path="/expedicao" element={<ShippingPage />} />
           <Route path="/estoque" element={<StockPage />} />
           <Route path="/nota-fiscal" element={<NfePage />} />
+          <Route path="/financeiro" element={<FinancePage />} />
           <Route path="/integracoes" element={<IntegrationsPage />} />
           <Route path="/anuncios" element={<ListingsPage />} />
           <Route path="/anuncios/grade" element={<AttributeGridPage />} />
