@@ -80,6 +80,8 @@ export interface AttentionSources {
   listingsReady?: number
   /** Anúncios publicados com envio (anúncio ou estoque) recusado pelo ML. */
   listingsRejected?: number
+  /** Anúncios publicados alterados direto no ML (preço ou situação). */
+  listingsChanged?: number
   /** Contas do ML: undefined enquanto carrega. */
   meliAccounts?: Array<{ status: 'active' | 'disconnected' }>
 }
@@ -137,6 +139,13 @@ export function attentionItems(s: AttentionSources): AttentionItem[] {
       label: 'Anúncios com envio recusado pelo Mercado Livre',
       count: s.listingsRejected ?? 0,
       to: '/anuncios?status=publicados&situacao=recusados',
+      tone: 'warning',
+    },
+    {
+      id: 'listings-changed',
+      label: 'Anúncios alterados direto no Mercado Livre',
+      count: s.listingsChanged ?? 0,
+      to: '/anuncios?status=publicados&situacao=alterados',
       tone: 'warning',
     },
     {

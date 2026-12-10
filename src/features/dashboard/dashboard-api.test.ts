@@ -55,6 +55,13 @@ describe('attentionItems', () => {
     ])
   })
 
+  it('anúncios alterados no ML levam à lista filtrada dos publicados', () => {
+    expect(attentionItems({ listingsChanged: 1 })[0]).toMatchObject({
+      id: 'listings-changed',
+      to: '/anuncios?status=publicados&situacao=alterados',
+    })
+  })
+
   it('enquanto as contas carregam não acusa desconexão', () => {
     expect(attentionItems({})).toEqual([])
   })

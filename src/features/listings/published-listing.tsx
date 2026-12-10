@@ -33,7 +33,7 @@ import {
   publishFailureOf,
   storedFailure,
 } from './publication'
-import { PauseToggleButton, UpdateOnMlButton } from './published-actions'
+import { MlChangesAlert, PauseToggleButton, UpdateOnMlButton } from './published-actions'
 import { CloseListingButton, PublishButton, PublishFailureAlert } from './publish-dialog'
 
 const SINGLE = 'single'
@@ -181,6 +181,8 @@ export function PublishedListing({
           }
         />
       )}
+
+      <MlChangesAlert listing={listing} />
 
       {listing.mlOutdated && !closed && (
         <Alert>

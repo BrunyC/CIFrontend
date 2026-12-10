@@ -102,6 +102,19 @@ export interface PublishedItem {
   permalink: string | null
   /** Situação no ML: active, paused, under_review, closed... */
   status: string
+  /** Último preço enviado ao ML (centavos); null nos itens publicados antes de guardar. */
+  price?: number | null
+  /** Alteração feita direto no ML, ainda não resolvida. */
+  externalChange?: ExternalChange | null
+}
+
+/** O que mudou no ML por fora da plataforma (pelo vendedor no site ou pelo próprio ML). */
+export interface ExternalChange {
+  /** Centavos. */
+  price: { sent: number; ml: number } | null
+  /** reasons: `sub_status` do ML (ex.: deleted, suspended). */
+  status: { before: string; ml: string; reasons: string[] } | null
+  at: string
 }
 
 export interface PublishError {
@@ -168,7 +181,7 @@ export interface SyncFromProductResult {
 }
 
 /** Rascunhos prontos ou com pendências; publicados com envio recusado pelo ML. */
-export type ListingSituation = 'ready' | 'pending' | 'rejected'
+export type ListingSituation = 'ready' | 'pending' | 'rejected' | 'changed'
 
 /** Ordenação da lista; "-" na frente = decrescente. */
 export type ListingSort =
@@ -210,8 +223,11 @@ export interface ListingsPage {
   pageSize: number
   counts: { all: number; ready: number; pending: number }
   /** Rascunhos e publicados (com os filtros de busca e lote). */
-  /** rejected: publicados em uso cujo último envio o ML recusou (independe da aba). */
-  scopeCounts: { draft: number; published: number; rejected: number }
+  /**
+   * Independem da aba. rejected: publicados em uso cujo último envio o ML
+   * recusou; changed: publicados alterados direto no ML.
+   */
+  scopeCounts: { draft: number; published: number; rejected: number; changed: number }
   categories: Array<{ id: string; name: string; count: number }>
 }
 
@@ -452,6 +468,9 @@ export const listingsApi = {
 
   pause: (id: string) =>
     api<ListingView>(`/mercadolivre/listings/${enc(id)}/pause`, { method: 'POST' }),
+
+  dismissMlChanges: (id: string) =>
+    api<ListingView>(`/mercadolivre/listings/${enc(id)}/dismiss-ml-changes`, { method: 'POST' }),
 
   activate: (id: string) =>
     api<ListingView>(`/mercadolivre/listings/${enc(id)}/activate`, { method: 'POST' }),

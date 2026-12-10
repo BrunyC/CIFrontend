@@ -97,6 +97,7 @@ import {
 import { ListingStatusBadge } from './listing-status-badge'
 import { ReadinessBadge } from './readiness-badge'
 import { BulkPublishDialog } from './bulk-publish-dialog'
+import { listingChangedOnMl } from './ml-changes'
 import { isReadyRow } from './publication'
 
 const PAGE_SIZE = 25
@@ -107,7 +108,11 @@ const SITUATION_PARAM: Record<string, ListingSituation> = {
   prontos: 'ready',
   pendentes: 'pending',
   recusados: 'rejected',
+  alterados: 'changed',
 }
+
+/** Filtros da aba Publicados (`?situacao=`): recusados ou alterados direto no ML. */
+const PUBLISHED_SITUATIONS = ['recusados', 'alterados'] as const
 
 /** Filtro de situação na aba Publicados (`?estado=`). */
 const STATE_PARAM: Record<string, 'active' | 'paused' | 'closed'> = {
@@ -139,9 +144,7 @@ export function ListingsPage() {
   const drafts = scope === 'draft'
   const situationParam = drafts
     ? (params.get('situacao') ?? 'todos')
-    : params.get('situacao') === 'recusados'
-      ? 'recusados'
-      : 'todos'
+    : (PUBLISHED_SITUATIONS.find((s) => s === params.get('situacao')) ?? 'todos')
   const categoryId = params.get('categoria') ?? undefined
   const bulkJobId = params.get('lote') ?? undefined
   const page = Math.max(1, Number(params.get('pagina')) || 1)
@@ -493,20 +496,26 @@ export function ListingsPage() {
             ))}
           </SelectContent>
         </Select>
-        {!drafts && (situationParam === 'recusados' || !!data?.scopeCounts.rejected) && (
-          <Tabs
-            className="lg:ml-auto"
-            value={situationParam}
-            onValueChange={(v) => updateParams({ situacao: v === 'todos' ? null : v })}
-          >
-            <TabsList>
-              <TabsTrigger value="todos">Todos</TabsTrigger>
-              <TabsTrigger value="recusados">
-                Recusados pelo ML{data && ` (${data.scopeCounts.rejected})`}
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-        )}
+        {!drafts &&
+          (situationParam !== 'todos' ||
+            !!data?.scopeCounts.rejected ||
+            !!data?.scopeCounts.changed) && (
+            <Tabs
+              className="lg:ml-auto"
+              value={situationParam}
+              onValueChange={(v) => updateParams({ situacao: v === 'todos' ? null : v })}
+            >
+              <TabsList>
+                <TabsTrigger value="todos">Todos</TabsTrigger>
+                <TabsTrigger value="recusados">
+                  Recusados pelo ML{data && ` (${data.scopeCounts.rejected})`}
+                </TabsTrigger>
+                <TabsTrigger value="alterados">
+                  Alterados no ML{data && ` (${data.scopeCounts.changed})`}
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
         {drafts && (
           <Tabs
             className="lg:ml-auto"
@@ -1122,6 +1131,16 @@ function ListingsTable({
                         >
                           <TriangleAlert />
                           Incompleto
+                        </Badge>
+                      )}
+                      {listingChangedOnMl(r.mlItems) && (
+                        <Badge
+                          variant="outline"
+                          className="border-warning text-warning-foreground"
+                          title="Preço ou situação mudou direto no Mercado Livre. Abra o anúncio para ver o que mudou."
+                        >
+                          <TriangleAlert />
+                          Alterado no ML
                         </Badge>
                       )}
                       {r.mlOutdated && (
