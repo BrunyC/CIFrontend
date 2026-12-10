@@ -7,6 +7,7 @@ import {
   Plug,
   ShoppingCart,
   Tag,
+  Truck,
   UserPen,
   Users,
   Wallet,
@@ -33,6 +34,7 @@ export const NAV_GROUPS: NavGroup[] = [
     title: 'Vendas',
     items: [
       { label: 'Pedidos', to: '/pedidos', icon: ShoppingCart },
+      { label: 'Expedição', to: '/expedicao', icon: Truck },
       { label: 'Anúncios', to: '/anuncios', icon: Megaphone },
     ],
   },

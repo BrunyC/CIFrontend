@@ -22,7 +22,25 @@ export interface OrderSummary {
   total: number
   /** Comprado junto com outros pedidos no canal (carrinho). */
   inGroup: boolean
+  /** Envio pelo canal (Mercado Envios); null em pedido manual. */
+  shipment: OrderShipment | null
   createdAt: string
+}
+
+/** Envio pelo canal, como o canal informa. */
+export interface OrderShipment {
+  externalId: string
+  /** Conta do canal (no ML, o user_id): as etiquetas saem por conta. */
+  accountId: string | null
+  /** drop_off, xd_drop_off, cross_docking, self_service (Flex), fulfillment (Full). */
+  logisticType: string | null
+  /** pending, handling, ready_to_ship, shipped... */
+  status: string | null
+  /** ready_to_print, printed, invoice_pending, buffered... */
+  substatus: string | null
+  /** Prazo para despachar (ISO). */
+  handlingDeadline: string | null
+  trackingNumber: string | null
 }
 
 export interface OrderPage {
@@ -124,6 +142,7 @@ export interface OrderDetail {
   /** Pedido de canal: tarifas (centavos) e comprador como o canal informou. */
   channelFees: { saleFee: number; shippingCost: number } | null
   channelBuyer: { externalId: string; nickname: string | null } | null
+  shipment: OrderShipment | null
   /** Outros pedidos do mesmo carrinho do canal (vazio fora de carrinho). */
   group: OrderSummary[]
   itemsTotal: number
@@ -155,18 +174,38 @@ export interface OrderDetail {
 }
 
 /** Ordenação dos pedidos ("-" = decrescente). */
-export type OrderSort = 'number' | '-number' | 'customer' | '-customer' | 'total' | '-total'
+export type OrderSort =
+  | 'number'
+  | '-number'
+  | 'customer'
+  | '-customer'
+  | 'total'
+  | '-total'
+  /** Prazo de despacho: o que vence primeiro (sem prazo no fim). */
+  | 'deadline'
+  | '-deadline'
 
 export interface ListOrdersParams {
   search?: string
   sort?: OrderSort
   status?: OrderStatus
   channel?: OrderChannel
+  /** Só o que o vendedor despacha (sem os pedidos do Full). */
+  dispatch?: boolean
   /** AAAA-MM-DD (fuso de Brasília). */
   from?: string
   to?: string
   page?: number
   pageSize?: number
+}
+
+/** pdf: impressora comum; zpl: impressora térmica (Zebra). */
+export type LabelFormat = 'pdf' | 'zpl'
+
+export interface LabelFile {
+  filename: string
+  contentType: string
+  base64: string
 }
 
 export interface CreateOrderInput extends RecipientInput {
@@ -220,6 +259,10 @@ export const ordersApi = {
       method: 'POST',
       body: input,
     }),
+
+  /** Etiquetas de envio do ML (até 50, da mesma conta), em base64. */
+  shippingLabels: (input: { mlUserId: string; shipmentIds: string[]; format: LabelFormat }) =>
+    api<LabelFile>('/mercadolivre/shipments/labels', { method: 'POST', body: input }),
 
   searchProducts: (search: string, signal?: AbortSignal) =>
     api<SellableVariant[]>(`/catalog/variants${queryString({ search, includeKits: true })}`, {
