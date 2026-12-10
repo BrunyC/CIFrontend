@@ -6,6 +6,7 @@ import {
   CircleDot,
   Info,
   LoaderCircle,
+  Download,
   Megaphone,
   Package,
   Pause,
@@ -374,6 +375,12 @@ export function ListingsPage() {
         description="Seus anúncios nos canais de venda. Revise as pendências dos rascunhos e ajuste vários de uma vez."
         actions={
           <>
+            <Button variant="outline" asChild>
+              <Link to="/anuncios/importados">
+                <Download />
+                Anúncios do Mercado Livre
+              </Link>
+            </Button>
             <Button variant="outline" asChild>
               <Link to="/produtos">
                 <Megaphone />
