@@ -401,14 +401,19 @@ function SectionHeading({
   description,
   eyebrowClass = 'text-mark',
 }: {
-  eyebrow: string
+  /** Rótulo pequeno acima do título (opcional). */
+  eyebrow?: string
   title: string
   description?: string
   eyebrowClass?: string
 }) {
   return (
     <div className="mx-auto max-w-2xl space-y-3 text-center">
-      <p className={cn('text-sm font-semibold tracking-wide uppercase', eyebrowClass)}>{eyebrow}</p>
+      {eyebrow && (
+        <p className={cn('text-sm font-semibold tracking-wide uppercase', eyebrowClass)}>
+          {eyebrow}
+        </p>
+      )}
       <h2 className="text-3xl font-semibold tracking-tight text-balance">{title}</h2>
       {description && <p className="text-white/70">{description}</p>}
     </div>
@@ -419,11 +424,7 @@ function Pains() {
   return (
     <section className="border-b border-white/10">
       <div className="mx-auto max-w-6xl space-y-10 px-4 py-16 sm:px-6">
-        <SectionHeading
-          eyebrow="Para quem é"
-          eyebrowClass="text-warning"
-          title="Vender em vários canais não precisa ser tão trabalhoso"
-        />
+        <SectionHeading title="Vender em vários canais não precisa ser tão trabalhoso" />
         <div className="grid gap-4 sm:grid-cols-2">
           {PAINS.map(({ question, answer }) => (
             <div key={question} className={cn(GLASS, 'flex gap-4 p-5')}>
