@@ -21,6 +21,7 @@ import { AttributeGridPage } from '@/features/listings/attribute-grid-page'
 import { BulkJobPage } from '@/features/listings/bulk-job-page'
 import { ListingDraftPage } from '@/features/listings/listing-draft-page'
 import { ListingsPage } from '@/features/listings/listings-page'
+import { ImportedItemsPage } from '@/features/listings/imported-items-page'
 import { ProductFormPage } from '@/features/catalog/product-form-page'
 import { ProductsPage } from '@/features/catalog/products-page'
 import { ApiError } from '@/lib/api'
@@ -76,6 +77,7 @@ const router = createBrowserRouter(
           <Route path="/integracoes" element={<IntegrationsPage />} />
           <Route path="/anuncios" element={<ListingsPage />} />
           <Route path="/anuncios/grade" element={<AttributeGridPage />} />
+          <Route path="/anuncios/importados" element={<ImportedItemsPage />} />
           <Route path="/anuncios/lote/:jobId" element={<BulkJobPage />} />
           <Route path="/anuncios/:id" element={<ListingDraftPage />} />
           <Route path="/conta" element={<AccountPage />} />
