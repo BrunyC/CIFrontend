@@ -12,6 +12,8 @@ import {
   CommandList,
   CommandShortcut,
 } from '@/components/ui/command'
+import { can } from '@/features/auth/permissions'
+import { useAuth } from '@/features/auth/use-auth'
 import { catalogApi } from '@/features/catalog/catalog-api'
 import { OrderStatusBadge } from '@/features/orders/order-status-badge'
 import { CHANNEL_LABELS } from '@/features/orders/order-status'
@@ -76,6 +78,7 @@ export function CommandMenu({ className }: { className?: string }) {
 
 function MenuContent({ onDone }: { onDone: () => void }) {
   const navigate = useNavigate()
+  const { me } = useAuth()
   const [search, setSearch] = useState('')
   const term = useDebouncedValue(search.trim(), 250)
   const searching = term.length >= 2
@@ -96,7 +99,7 @@ function MenuContent({ onDone }: { onDone: () => void }) {
     onDone()
     navigate(to)
   }
-  const shortcuts = menuShortcuts().filter((s) => matchesQuery(s.keywords, search))
+  const shortcuts = menuShortcuts((p) => can(me, p)).filter((s) => matchesQuery(s.keywords, search))
   const pages = shortcuts.filter((s) => s.kind === 'page')
   const actions = shortcuts.filter((s) => s.kind === 'action')
   const loading = searching && (orders.isFetching || products.isFetching)

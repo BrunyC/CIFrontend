@@ -44,6 +44,18 @@ export function periodRange(period: Period, now: Date): { from: string; to: stri
   }
 }
 
+/** Baixa um arquivo de texto gerado no servidor (ex.: CSV). */
+export function downloadText(file: { filename: string; contentType: string; content: string }) {
+  const url = URL.createObjectURL(new Blob([file.content], { type: file.contentType }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = file.filename
+  document.body.append(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
 /** Tarifas exibidas: a do canal mais o que ele não detalha. */
 export function feesOf(a: Pick<FinanceAmounts, 'saleFee' | 'other'>): number {
   return a.saleFee + a.other
