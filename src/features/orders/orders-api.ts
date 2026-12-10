@@ -142,7 +142,7 @@ export interface OrderDetail {
   /** Pedido de canal: tarifas (centavos) e comprador como o canal informou. */
   channelFees: { saleFee: number; shippingCost: number } | null
   /** Recebimento pelo canal: líquido e quando o dinheiro fica disponível. */
-  payout: { net: number; releaseDate: string | null } | null
+  payout: { net: number; releaseDate: string | null; released: boolean } | null
   channelBuyer: { externalId: string; nickname: string | null } | null
   shipment: OrderShipment | null
   /** Outros pedidos do mesmo carrinho do canal (vazio fora de carrinho). */

@@ -38,6 +38,8 @@ export interface ReceivableDay {
   date: string
   amount: number
   orders: number
+  /** A data passou e o dinheiro ainda não liberou. */
+  late: boolean
 }
 
 export interface FinanceReport {

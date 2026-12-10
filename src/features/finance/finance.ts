@@ -54,14 +54,18 @@ export function netShare(a: Pick<FinanceAmounts, 'gross' | 'net'>): number | nul
   return a.gross > 0 ? Math.round((a.net / a.gross) * 100) : null
 }
 
-/** "Hoje", "Amanhã", "em 5 dias" até a liberação (dias de Brasília). */
+/**
+ * "Hoje", "Amanhã", "em 5 dias" até a liberação (dias de Brasília);
+ * "Atrasado" quando a data passou e o dinheiro não liberou.
+ */
 export function releaseIn(date: string, now: Date): string {
   const days = Math.round(
     (Date.parse(`${brazilDay(new Date(date))}T00:00:00Z`) -
       Date.parse(`${brazilDay(now)}T00:00:00Z`)) /
       DAY_MS,
   )
-  if (days <= 0) return 'Hoje'
+  if (days < 0) return 'Atrasado'
+  if (days === 0) return 'Hoje'
   if (days === 1) return 'Amanhã'
   return `em ${days} dias`
 }

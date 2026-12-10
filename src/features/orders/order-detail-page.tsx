@@ -559,7 +559,11 @@ function ChannelCard({ order, url }: { order: OrderDetail; url: string | null })
               {order.payout.releaseDate && (
                 <>
                   <dt className="text-muted-foreground">
-                    {new Date(order.payout.releaseDate) <= new Date() ? 'Liberado em' : 'Libera em'}
+                    {order.payout.released
+                      ? 'Liberado em'
+                      : new Date(order.payout.releaseDate) <= new Date()
+                        ? 'Previsto para'
+                        : 'Libera em'}
                   </dt>
                   <dd className="text-right">
                     {new Date(order.payout.releaseDate).toLocaleDateString('pt-BR')}

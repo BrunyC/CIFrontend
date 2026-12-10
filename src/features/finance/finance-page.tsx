@@ -399,9 +399,16 @@ function ReceivablesCard({ data }: { data?: FinanceReport }) {
                     <span className="block text-sm first-letter:uppercase">
                       {longDate.format(dayDate(d.date))}
                     </span>
-                    <span className="block text-xs text-muted-foreground">
-                      {releaseIn(`${d.date}T15:00:00Z`, now)} · {d.orders}{' '}
-                      {d.orders === 1 ? 'venda' : 'vendas'}
+                    <span
+                      className={cn(
+                        'block text-xs',
+                        d.late ? 'text-warning-foreground' : 'text-muted-foreground',
+                      )}
+                    >
+                      {d.late
+                        ? 'Atrasado, aguardando o canal'
+                        : releaseIn(`${d.date}T15:00:00Z`, now)}{' '}
+                      · {d.orders} {d.orders === 1 ? 'venda' : 'vendas'}
                     </span>
                   </span>
                   <span className="text-sm font-medium tabular-nums">{formatMoney(d.amount)}</span>
@@ -427,9 +434,21 @@ function Release({ entry }: { entry: FinanceEntry }) {
   return (
     <span className="whitespace-nowrap">
       {date.format(new Date(entry.releaseDate))}
-      <span className="block text-xs text-muted-foreground">
-        {releaseIn(entry.releaseDate, new Date())}
-      </span>
+      <ReleaseHint date={entry.releaseDate} />
+    </span>
+  )
+}
+
+function ReleaseHint({ date: at }: { date: string }) {
+  const hint = releaseIn(at, new Date())
+  return (
+    <span
+      className={cn(
+        'block text-xs',
+        hint === 'Atrasado' ? 'text-warning-foreground' : 'text-muted-foreground',
+      )}
+    >
+      {hint === 'Atrasado' ? 'Atrasado, aguardando o canal' : hint}
     </span>
   )
 }
