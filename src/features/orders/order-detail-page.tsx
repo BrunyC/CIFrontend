@@ -550,6 +550,24 @@ function ChannelCard({ order, url }: { order: OrderDetail; url: string | null })
               )}
             </>
           )}
+          {order.payout && (
+            <>
+              <dt className="font-medium">Você recebe</dt>
+              <dd className="text-right font-medium tabular-nums">
+                {formatMoney(order.payout.net)}
+              </dd>
+              {order.payout.releaseDate && (
+                <>
+                  <dt className="text-muted-foreground">
+                    {new Date(order.payout.releaseDate) <= new Date() ? 'Liberado em' : 'Libera em'}
+                  </dt>
+                  <dd className="text-right">
+                    {new Date(order.payout.releaseDate).toLocaleDateString('pt-BR')}
+                  </dd>
+                </>
+              )}
+            </>
+          )}
         </dl>
       </CardContent>
     </Card>

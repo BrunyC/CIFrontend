@@ -24,8 +24,8 @@ describe('busca de telas e atalhos', () => {
     expect(find('novo kit')).toEqual(['Novo kit'])
   })
 
-  it('não oferece telas "em breve"', () => {
-    expect(find('financeiro')).toEqual([])
+  it('oferece o Financeiro (deixou de ser "em breve")', () => {
+    expect(find('financeiro')).toContain('Financeiro')
   })
 
   it('sem busca: atalhos primeiro, depois as telas', () => {

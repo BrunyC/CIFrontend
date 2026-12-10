@@ -49,7 +49,7 @@ export const NAV_GROUPS: NavGroup[] = [
     title: 'Fiscal e financeiro',
     items: [
       { label: 'Nota fiscal', to: '/nota-fiscal', icon: FileText },
-      { label: 'Financeiro', to: '/financeiro', icon: Wallet, soon: true },
+      { label: 'Financeiro', to: '/financeiro', icon: Wallet },
     ],
   },
   {
