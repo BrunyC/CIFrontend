@@ -26,6 +26,7 @@ describe('finance', () => {
     expect(netShare({ gross: 5489, net: 2816 })).toBe(51)
     expect(netShare({ gross: 0, net: 0 })).toBeNull()
     expect(releaseIn('2026-12-09T20:00:00Z', now)).toBe('Hoje')
+    expect(releaseIn('2026-12-08T20:00:00Z', now)).toBe('Atrasado')
     expect(releaseIn('2026-12-10T20:00:00Z', now)).toBe('Amanhã')
     expect(releaseIn('2027-01-05T21:47:43Z', now)).toBe('em 27 dias')
   })
