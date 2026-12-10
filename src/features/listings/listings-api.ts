@@ -87,6 +87,8 @@ export interface ListingSummary {
   /** Itens no ML, um por variação publicada. */
   mlItems: PublishedItem[]
   publishedAt: string | null
+  /** Último envio bem-sucedido ao ML (publicação ou "Atualizar no Mercado Livre"). */
+  mlSyncedAt: string | null
   /** Última falha ao publicar (null = sem erro pendente). */
   publishError: PublishError | null
 }
@@ -148,6 +150,8 @@ export interface ListingRow extends ListingSummary {
   variants: VariantPrice[]
   /** O que mudou no produto desde a última cópia para o rascunho. */
   productChanges: ProductChange[]
+  /** Publicado com alterações que ainda não estão no ML. */
+  mlOutdated: boolean
   version: number
 }
 
@@ -163,7 +167,8 @@ export interface SyncFromProductResult {
   unchanged: number
 }
 
-export type ListingSituation = 'ready' | 'pending'
+/** Rascunhos prontos ou com pendências; publicados com envio recusado pelo ML. */
+export type ListingSituation = 'ready' | 'pending' | 'rejected'
 
 /** Ordenação da lista; "-" na frente = decrescente. */
 export type ListingSort =
@@ -205,7 +210,8 @@ export interface ListingsPage {
   pageSize: number
   counts: { all: number; ready: number; pending: number }
   /** Rascunhos e publicados (com os filtros de busca e lote). */
-  scopeCounts: { draft: number; published: number }
+  /** rejected: publicados em uso cujo último envio o ML recusou (independe da aba). */
+  scopeCounts: { draft: number; published: number; rejected: number }
   categories: Array<{ id: string; name: string; count: number }>
 }
 
@@ -294,6 +300,8 @@ export interface ListingView extends ListingSummary {
   variationMapping: VariationMapping[]
   variants: VariantPrice[]
   productChanges: ProductChange[]
+  /** Publicado com alterações (no anúncio ou no produto) que ainda não estão no ML. */
+  mlOutdated: boolean
   version: number
   category: CategoryView | null
   readiness: Readiness
@@ -361,6 +369,11 @@ export interface StockCheckView {
   checkedAt: string
   summary: Record<StockCheckState, number>
   items: StockCheckItem[]
+}
+
+export interface BulkStatusResult {
+  updated: number
+  failed: Array<{ id: string; title: string | null; message: string }>
 }
 
 export interface StockSyncResult {
@@ -432,6 +445,25 @@ export const listingsApi = {
   /** Reenvia ao ML o disponível atual dos anúncios (corrige divergências). */
   syncStock: (ids: string[]) =>
     api<StockSyncResult>('/mercadolivre/listings/sync-stock', { method: 'POST', body: { ids } }),
+
+  /** Leva ao ML preço, fotos, ficha técnica, garantia e descrição atuais. */
+  updatePublished: (id: string) =>
+    api<ListingView>(`/mercadolivre/listings/${enc(id)}/ml-update`, { method: 'POST' }),
+
+  pause: (id: string) =>
+    api<ListingView>(`/mercadolivre/listings/${enc(id)}/pause`, { method: 'POST' }),
+
+  activate: (id: string) =>
+    api<ListingView>(`/mercadolivre/listings/${enc(id)}/activate`, { method: 'POST' }),
+
+  bulkPause: (ids: string[]) =>
+    api<BulkStatusResult>('/mercadolivre/listings/bulk-pause', { method: 'POST', body: { ids } }),
+
+  bulkActivate: (ids: string[]) =>
+    api<BulkStatusResult>('/mercadolivre/listings/bulk-activate', {
+      method: 'POST',
+      body: { ids },
+    }),
 
   bulkClose: (ids: string[]) =>
     api<BulkCloseResult>('/mercadolivre/listings/bulk-close', { method: 'POST', body: { ids } }),

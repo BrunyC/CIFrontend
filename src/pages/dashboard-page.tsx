@@ -311,6 +311,7 @@ function AttentionCard({ dashboard }: { dashboard?: OrdersDashboard }) {
     productsFiscalPending: fiscal.data?.total,
     outOfStock: stock.data?.counts.outOfStock,
     listingsReady: listings.data?.counts.ready,
+    listingsRejected: listings.data?.scopeCounts.rejected,
     meliAccounts: accounts.data,
   })
 

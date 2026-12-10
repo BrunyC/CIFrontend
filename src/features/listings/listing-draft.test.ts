@@ -41,12 +41,14 @@ const listing: ListingView = {
   variationMapping: [{ name: 'Voltagem', attributeId: 'VOLTAGE' }],
   variants: [],
   productChanges: [],
+  mlOutdated: false,
   version: 3,
   category: null,
   readiness: { ready: false, blockers: [], warnings: [] },
   mlUserId: null,
   mlItems: [],
   publishedAt: null,
+  mlSyncedAt: null,
   publishError: null,
 }
 

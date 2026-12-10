@@ -48,6 +48,7 @@ const row = (id: string, over: Partial<ListingRow> = {}): ListingRow => ({
   mlUserId: null,
   mlItems: [],
   publishedAt: null,
+  mlSyncedAt: null,
   publishError: null,
   productName: null,
   imageUrl: null,
@@ -59,6 +60,7 @@ const row = (id: string, over: Partial<ListingRow> = {}): ListingRow => ({
   variationMapping: [],
   variants: [],
   productChanges: [],
+  mlOutdated: false,
   version: 3,
   ...over,
 })
