@@ -6,6 +6,7 @@ import {
   ExternalLink,
   Info,
   LoaderCircle,
+  PackagePlus,
   RefreshCw,
   Search,
 } from 'lucide-react'
@@ -56,10 +57,13 @@ import {
   type ImportedItem,
   type ImportedLinkState,
 } from './imported-items-api'
+import { CreateProductsDialog } from './create-products-dialog'
 import {
+  canCreateProduct,
   importSummary,
   LINK_REASONS,
   LINK_TABS,
+  MAX_CREATE_PRODUCTS,
   mlStatusLabel,
   stockDiffers,
 } from './imported-items'
@@ -82,8 +86,10 @@ export function ImportedItemsPage() {
   const accounts = useMeliAccounts()
   const account = accounts.data?.find((a) => a.status === 'active')
   const canSync = useCan('listings.publish')
+  const canCreate = useCan('products.import')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [confirm, setConfirm] = useState<ImportedItem[] | null>(null)
+  const [creating, setCreating] = useState<ImportedItem[] | null>(null)
 
   const q = {
     state: tab === 'all' ? undefined : (tab as ImportedLinkState),
@@ -165,7 +171,12 @@ export function ImportedItemsPage() {
   })
 
   const rows = data?.items ?? []
-  const selectable = rows.filter((r) => r.stockSyncable)
+  const selectableRow = (r: ImportedItem) =>
+    (canSync && r.stockSyncable) || (canCreate && canCreateProduct(r))
+  const selectable = rows.filter(selectableRow)
+  const selectedRows = rows.filter((r) => selected.has(r.id))
+  const selectedSyncable = canSync ? selectedRows.filter((r) => r.stockSyncable) : []
+  const selectedCreatable = canCreate ? selectedRows.filter(canCreateProduct) : []
   const allSelected = selectable.length > 0 && selectable.every((r) => selected.has(r.id))
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
   const nothingImported = data && data.counts.all === 0 && !debounced
@@ -175,6 +186,14 @@ export function ImportedItemsPage() {
     if (checked) next.add(id)
     else next.delete(id)
     setSelected(next)
+  }
+
+  function askCreate(items: ImportedItem[]) {
+    if (items.length > MAX_CREATE_PRODUCTS) {
+      toast.error(`Escolha até ${MAX_CREATE_PRODUCTS} anúncios por vez`)
+      return
+    }
+    setCreating(items)
   }
 
   function askEnable(items: ImportedItem[]) {
@@ -300,26 +319,41 @@ export function ImportedItemsPage() {
             </InputGroup>
           </div>
 
-          {selected.size > 0 && canSync && (
+          {selected.size > 0 && (
             <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 px-4 py-2 text-sm">
               <span className="font-medium">
                 {selected.size} {selected.size === 1 ? 'selecionado' : 'selecionados'}
               </span>
-              <Button
-                size="sm"
-                onClick={() => askEnable(rows.filter((r) => selected.has(r.id)))}
-                disabled={toggle.isPending}
-              >
-                Ligar sincronização de estoque
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => toggle.mutate({ ids: [...selected], enabled: false })}
-                disabled={toggle.isPending}
-              >
-                Desligar
-              </Button>
+              {selectedCreatable.length > 0 && (
+                <Button size="sm" onClick={() => askCreate(selectedCreatable)}>
+                  <PackagePlus />
+                  {selectedCreatable.length === 1
+                    ? 'Criar produto'
+                    : `Criar ${selectedCreatable.length} produtos`}
+                </Button>
+              )}
+              {selectedSyncable.length > 0 && (
+                <>
+                  <Button
+                    size="sm"
+                    variant={selectedCreatable.length > 0 ? 'outline' : 'default'}
+                    onClick={() => askEnable(selectedSyncable)}
+                    disabled={toggle.isPending}
+                  >
+                    Ligar sincronização de estoque
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      toggle.mutate({ ids: selectedSyncable.map((r) => r.id), enabled: false })
+                    }
+                    disabled={toggle.isPending}
+                  >
+                    Desligar
+                  </Button>
+                </>
+              )}
               <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
                 Limpar seleção
               </Button>
@@ -336,14 +370,14 @@ export function ImportedItemsPage() {
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-10 pl-6">
-                          {canSync && (
+                          {(canSync || canCreate) && (
                             <Checkbox
                               checked={allSelected}
                               disabled={selectable.length === 0}
                               onCheckedChange={(c) =>
                                 setSelected(c ? new Set(selectable.map((r) => r.id)) : new Set())
                               }
-                              aria-label="Selecionar todos que podem receber estoque"
+                              aria-label="Selecionar todos"
                             />
                           )}
                         </TableHead>
@@ -374,6 +408,10 @@ export function ImportedItemsPage() {
                             key={item.id}
                             item={item}
                             canSync={canSync}
+                            selectable={selectableRow(item)}
+                            onCreate={
+                              canCreate && canCreateProduct(item) ? () => askCreate([item]) : null
+                            }
                             checked={selected.has(item.id)}
                             onCheck={(c) => setRow(item.id, c)}
                             busy={toggle.isPending}
@@ -448,6 +486,14 @@ export function ImportedItemsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <CreateProductsDialog
+        items={creating}
+        onClose={() => {
+          setCreating(null)
+          setSelected(new Set())
+        }}
+      />
     </div>
   )
 }
@@ -455,6 +501,8 @@ export function ImportedItemsPage() {
 function ItemRow({
   item,
   canSync,
+  selectable,
+  onCreate,
   checked,
   onCheck,
   busy,
@@ -462,6 +510,9 @@ function ItemRow({
 }: {
   item: ImportedItem
   canSync: boolean
+  selectable: boolean
+  /** Abre a criação do produto (null quando não dá ou falta permissão). */
+  onCreate: (() => void) | null
   checked: boolean
   onCheck: (checked: boolean) => void
   busy: boolean
@@ -470,7 +521,7 @@ function ItemRow({
   return (
     <TableRow>
       <TableCell className="pl-6">
-        {canSync && item.stockSyncable && (
+        {selectable && (
           <Checkbox
             checked={checked}
             onCheckedChange={(c) => onCheck(c === true)}
@@ -513,9 +564,17 @@ function ItemRow({
             )}
           </Link>
         ) : (
-          <span className="block max-w-56 text-xs text-warning-foreground">
-            {LINK_REASONS[item.linkState as Exclude<ImportedLinkState, 'linked'>]}
-          </span>
+          <div className="max-w-56 space-y-1">
+            <span className="block text-xs text-warning-foreground">
+              {LINK_REASONS[item.linkState as Exclude<ImportedLinkState, 'linked'>]}
+            </span>
+            {onCreate && (
+              <Button size="xs" variant="outline" onClick={onCreate}>
+                <PackagePlus />
+                Criar produto
+              </Button>
+            )}
+          </div>
         )}
       </TableCell>
       <TableCell className="hidden text-right tabular-nums md:table-cell">
