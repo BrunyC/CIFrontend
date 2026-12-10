@@ -28,6 +28,12 @@ describe('busca de telas e atalhos', () => {
     expect(find('financeiro')).toContain('Financeiro')
   })
 
+  it('esconde telas sem permissão (operador sem o financeiro)', () => {
+    const labels = menuShortcuts((p) => p !== 'finance.view').map((s) => s.label)
+    expect(labels).not.toContain('Financeiro')
+    expect(labels).toContain('Pedidos')
+  })
+
   it('sem busca: atalhos primeiro, depois as telas', () => {
     const all = menuShortcuts()
     expect(all[0].kind).toBe('action')

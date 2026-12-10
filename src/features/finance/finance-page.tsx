@@ -1,15 +1,17 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import {
   CalendarClock,
+  Download,
   HandCoins,
   Info,
+  LoaderCircle,
   Percent,
   ShoppingBag,
   Truck,
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ChannelBadge } from '@/components/channel-badge'
 import { EmptyState } from '@/components/empty-state'
@@ -17,6 +19,7 @@ import { ListFooter } from '@/components/list-footer'
 import { PageHeader } from '@/components/page-header'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -40,11 +43,14 @@ import { ApiError } from '@/lib/api'
 import { formatMoney } from '@/lib/money'
 import { isSalesChannel } from '@/lib/sales-channels'
 import { cn } from '@/lib/utils'
+import { toast } from 'sonner'
+import { useCan } from '@/features/auth/permissions'
 import { CHANNEL_LABELS } from '@/features/orders/order-status'
 import type { OrderChannel } from '@/features/orders/orders-api'
 import { financeApi, financeKeys, type FinanceEntry, type FinanceReport } from './finance-api'
 import {
   DEFAULT_PERIOD,
+  downloadText,
   feesOf,
   netShare,
   PERIODS,
@@ -68,6 +74,25 @@ const dayDate = (day: string) => new Date(`${day}T12:00:00`)
 
 /** /financeiro: quanto as vendas renderam, por canal, e quando o dinheiro cai. */
 export function FinancePage() {
+  const allowed = useCan('finance.view')
+  if (!allowed) {
+    return (
+      <div className="max-w-3xl space-y-6">
+        <PageHeader title="Financeiro" />
+        <Alert>
+          <Info />
+          <AlertDescription>
+            Você não tem permissão para ver o financeiro. Peça ao proprietário ou a um
+            administrador.
+          </AlertDescription>
+        </Alert>
+      </div>
+    )
+  }
+  return <Finance />
+}
+
+function Finance() {
   const [params, setParams] = useSearchParams()
   const periodParam = params.get('periodo')
   const custom = periodParam === CUSTOM
@@ -86,6 +111,19 @@ export function FinancePage() {
     placeholderData: keepPreviousData,
   })
   const data = query.data
+  const [exporting, setExporting] = useState(false)
+
+  async function exportCsv() {
+    setExporting(true)
+    try {
+      downloadText(await financeApi.export({ from, to, channel }))
+      toast.success('Extrato exportado')
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Não foi possível exportar o extrato')
+    } finally {
+      setExporting(false)
+    }
+  }
 
   function update(next: Record<string, string | null>) {
     setParams(
@@ -107,6 +145,16 @@ export function FinancePage() {
       <PageHeader
         title="Financeiro"
         description="Quanto as vendas pagas renderam depois das tarifas e do frete, e quando o dinheiro fica disponível."
+        actions={
+          <Button
+            variant="outline"
+            onClick={() => void exportCsv()}
+            disabled={exporting || !data || data.entries.total === 0}
+          >
+            {exporting ? <LoaderCircle className="animate-spin" /> : <Download />}
+            Exportar extrato
+          </Button>
+        }
       />
 
       <div className="flex flex-wrap items-end gap-2">

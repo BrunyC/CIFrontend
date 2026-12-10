@@ -13,6 +13,7 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
+import type { OperatorPermission } from '@/features/auth/permissions'
 
 export interface NavItem {
   label: string
@@ -20,6 +21,8 @@ export interface NavItem {
   icon: LucideIcon
   /** Itens ainda não implementados aparecem desabilitados com "Em breve". */
   soon?: boolean
+  /** Só aparece para quem tem a permissão (dono e administradores sempre). */
+  permission?: OperatorPermission
 }
 
 export interface NavGroup {
@@ -49,7 +52,7 @@ export const NAV_GROUPS: NavGroup[] = [
     title: 'Fiscal e financeiro',
     items: [
       { label: 'Nota fiscal', to: '/nota-fiscal', icon: FileText },
-      { label: 'Financeiro', to: '/financeiro', icon: Wallet },
+      { label: 'Financeiro', to: '/financeiro', icon: Wallet, permission: 'finance.view' },
     ],
   },
   {

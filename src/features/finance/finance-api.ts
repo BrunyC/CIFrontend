@@ -64,12 +64,23 @@ export const financeKeys = {
   report: (q: FinanceQuery) => ['finance', q] as const,
 }
 
+/** Extrato em CSV, como o servidor gera. */
+export interface FinanceExport {
+  filename: string
+  contentType: string
+  content: string
+}
+
+function queryString(q: object): string {
+  const params = new URLSearchParams()
+  for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== '') params.set(k, String(v))
+  const qs = params.toString()
+  return qs ? `?${qs}` : ''
+}
+
 export const financeApi = {
-  report: (q: FinanceQuery, signal?: AbortSignal) => {
-    const params = new URLSearchParams()
-    for (const [k, v] of Object.entries(q))
-      if (v !== undefined && v !== '') params.set(k, String(v))
-    const qs = params.toString()
-    return api<FinanceReport>(`/orders/finance${qs ? `?${qs}` : ''}`, { signal })
-  },
+  report: (q: FinanceQuery, signal?: AbortSignal) =>
+    api<FinanceReport>(`/orders/finance${queryString(q)}`, { signal }),
+  export: (q: Omit<FinanceQuery, 'page' | 'pageSize'>) =>
+    api<FinanceExport>(`/orders/finance/export${queryString(q)}`),
 }

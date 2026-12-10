@@ -6,6 +6,7 @@ export const OPERATOR_PERMISSIONS = [
   'products.import',
   'products.archive',
   'orders.cancel',
+  'finance.view',
   'listings.publish',
   'listings.close',
   'integrations.manage',
@@ -27,6 +28,10 @@ export const PERMISSION_LABELS: Record<OperatorPermission, { label: string; desc
     'orders.cancel': {
       label: 'Cancelar pedidos',
       description: 'Devolve os itens ao estoque.',
+    },
+    'finance.view': {
+      label: 'Ver o financeiro',
+      description: 'Tarifas, valor líquido, recebimentos e exportação do extrato.',
     },
     'listings.publish': {
       label: 'Publicar anúncios',

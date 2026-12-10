@@ -1,3 +1,4 @@
+import type { OperatorPermission } from '@/features/auth/permissions'
 import { FileUp, Package2, Plus, Tag, type LucideIcon } from 'lucide-react'
 import { ACCOUNT_ITEMS, NAV_ITEMS } from './nav-items'
 
@@ -38,10 +39,15 @@ const ACTIONS: Array<Omit<MenuShortcut, 'kind' | 'keywords'> & { extra: string }
   },
 ]
 
-/** Telas do menu (menos as "em breve"), do menu do usuário e atalhos de criação. */
-export function menuShortcuts(): MenuShortcut[] {
+/**
+ * Telas do menu (menos as "em breve" e as que o usuário não pode ver), do
+ * menu do usuário e atalhos de criação.
+ */
+export function menuShortcuts(
+  allowed: (permission: OperatorPermission) => boolean = () => true,
+): MenuShortcut[] {
   const pages: MenuShortcut[] = [...NAV_ITEMS, ...ACCOUNT_ITEMS]
-    .filter((item) => !item.soon)
+    .filter((item) => !item.soon && (!item.permission || allowed(item.permission)))
     .map((item) => ({
       kind: 'page',
       label: item.label,
