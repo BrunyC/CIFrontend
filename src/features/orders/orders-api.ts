@@ -68,6 +68,8 @@ export interface OrderItem {
   total: number
   /** Ligado a uma variação do catálogo. */
   linked: boolean
+  /** Ligado depois do pagamento: este item não baixou estoque. */
+  lateLink: boolean
   /** Anúncio e variação no canal (pedido importado). */
   externalItemId: string | null
   externalVariationId: string | null
@@ -261,6 +263,13 @@ export const ordersApi = {
       method: 'POST',
       body: input,
     }),
+
+  /** Liga ao catálogo um item do canal sem vínculo (e os do mesmo anúncio em outros pedidos). */
+  linkItem: (id: string, index: number, variantId: string) =>
+    api<OrderDetail & { linkedElsewhere: number }>(
+      `/orders/${encodeURIComponent(id)}/items/${index}/link`,
+      { method: 'POST', body: { variantId } },
+    ),
 
   /** Etiquetas de envio do ML (até 50, da mesma conta), em base64. */
   shippingLabels: (input: { mlUserId: string; shipmentIds: string[]; format: LabelFormat }) =>

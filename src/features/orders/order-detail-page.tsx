@@ -5,6 +5,7 @@ import {
   CircleAlert,
   ExternalLink,
   Info,
+  Link2,
   Link2Off,
   LoaderCircle,
   PackageCheck,
@@ -47,11 +48,19 @@ import { documentKind, formatDocument } from '@/lib/brazil'
 import { formatMoney } from '@/lib/money'
 import { inventoryKeys } from '@/features/inventory/use-inventory'
 import { NfePreviewCard } from '@/features/fiscal/nfe-preview-card'
-import { channelItemUrl, channelOrderUrl, isChannelOrder, unlinkedItems } from './channel-order'
+import {
+  channelItemUrl,
+  channelOrderUrl,
+  isChannelOrder,
+  lateLinkedItems,
+  linkResultText,
+  unlinkedItems,
+} from './channel-order'
 import { EditCustomerDialog } from './edit-customer-dialog'
 import { ordersApi, type OrderDetail, type OrderStatus, type PostalAddress } from './orders-api'
 import { OrderStatusBadge } from './order-status-badge'
 import { CHANNEL_LABELS, STATUS_LABELS, statusActions, type StatusAction } from './order-status'
+import { ProductPicker } from './product-picker'
 import { addressLines } from './recipient'
 import { orderKeys, useOrder } from './use-orders'
 
@@ -111,6 +120,8 @@ function OrderView({ order }: { order: OrderDetail }) {
   const [pending, setPending] = useState<OrderStatus | null>(null)
   const [prompt, setPrompt] = useState<StatusAction | null>(null)
   const [editingCustomer, setEditingCustomer] = useState(false)
+  /** Item sendo ligado ao catálogo. */
+  const [linking, setLinking] = useState<number | null>(null)
   const canCancel = useCan('orders.cancel')
   // Sem a permissão, o cancelamento nem aparece (o backend também recusa).
   const actions = statusActions(order.status, order.nextStatuses).filter(
@@ -126,6 +137,20 @@ function OrderView({ order }: { order: OrderDetail }) {
     }
     lastStockStatus.current = order.stockStatus
   }, [order.stockStatus, queryClient])
+
+  async function linkItem(index: number, variantId: string) {
+    setLinking(index)
+    try {
+      const { linkedElsewhere, ...updated } = await ordersApi.linkItem(order.id, index, variantId)
+      queryClient.setQueryData(orderKeys.detail(order.id), updated)
+      void queryClient.invalidateQueries({ queryKey: orderKeys.lists() })
+      toast.success(linkResultText(updated.items[index], linkedElsewhere))
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Não foi possível ligar o item.')
+    } finally {
+      setLinking(null)
+    }
+  }
 
   async function changeStatus(to: OrderStatus, note?: string) {
     setPending(to)
@@ -243,12 +268,34 @@ function OrderView({ order }: { order: OrderDetail }) {
                               )}
                               {item.kind === 'kit' && <Badge variant="secondary">Kit</Badge>}
                               {!item.linked && <Badge variant="outline">Sem cadastro</Badge>}
+                              {item.lateLink && (
+                                <Badge
+                                  variant="outline"
+                                  title="Ligado ao catálogo depois do pagamento: este item não saiu do estoque"
+                                >
+                                  Vinculado após o pagamento
+                                </Badge>
+                              )}
                             </p>
                             <p className="truncate text-xs text-muted-foreground">
                               {item.sku ? <span className="font-mono">{item.sku}</span> : 'Sem SKU'}
                               {item.label && ` · ${item.label}`}
                               <ChannelItemLink order={order} externalItemId={item.externalItemId} />
                             </p>
+                            {!item.linked && isChannelOrder(order) && (
+                              <ProductPicker
+                                size="xs"
+                                disabled={linking !== null}
+                                onSelect={(v) => void linkItem(index, v.variantId)}
+                              >
+                                {linking === index ? (
+                                  <LoaderCircle className="animate-spin" />
+                                ) : (
+                                  <Link2 />
+                                )}
+                                Vincular a um produto
+                              </ProductPicker>
+                            )}
                           </div>
                         </div>
                       </TableCell>
@@ -462,13 +509,26 @@ function StockNotice({ order }: { order: OrderDetail }) {
 function ChannelNotice({ order }: { order: OrderDetail }) {
   if (!isChannelOrder(order)) return null
   const unlinked = unlinkedItems(order)
+  const late = lateLinkedItems(order)
   const channel = CHANNEL_LABELS[order.channel]
   if (unlinked.length === 0) {
     return (
-      <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Info className="size-4 shrink-0" />
-        Pedido importado do {channel}: o status acompanha o que acontece por lá.
-      </p>
+      <>
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Info className="size-4 shrink-0" />
+          Pedido importado do {channel}: o status acompanha o que acontece por lá.
+        </p>
+        {late.length > 0 && (
+          <Alert>
+            <Info />
+            <AlertDescription>
+              {late.length === 1 ? 'Um item foi ligado' : `${late.length} itens foram ligados`} ao
+              catálogo depois do pagamento e não saíram do estoque. Se a mercadoria saiu do seu
+              estoque, lance a saída na tela de Estoque.
+            </AlertDescription>
+          </Alert>
+        )}
+      </>
     )
   }
   return (
@@ -496,9 +556,10 @@ function ChannelNotice({ order }: { order: OrderDetail }) {
           ))}
         </ul>
         <p>
-          {unlinked.length === 1 ? 'Esse item não sai' : 'Esses itens não saem'} do estoque. Use no
-          anúncio do {channel} o mesmo SKU do produto cadastrado aqui para que as próximas vendas
-          baixem o estoque.
+          {unlinked.length === 1 ? 'Esse item não sai' : 'Esses itens não saem'} do estoque. Use
+          &quot;Vincular a um produto&quot; no item (os outros pedidos do mesmo anúncio vão junto)
+          ou cadastre o produto com esse SKU: o item é ligado sozinho. Para as próximas vendas, use
+          no anúncio do {channel} o mesmo SKU do produto.
         </p>
       </AlertDescription>
     </Alert>
