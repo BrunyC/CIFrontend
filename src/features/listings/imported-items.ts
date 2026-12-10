@@ -1,4 +1,9 @@
-import type { ImportStatus, ImportedItem, ImportedLinkState } from './imported-items-api'
+import type {
+  ImportStatus,
+  ImportedItem,
+  ImportedLinkState,
+  ProductsFromItemsReport,
+} from './imported-items-api'
 
 export const LINK_TABS: Array<{ value: ImportedLinkState | 'all'; label: string }> = [
   { value: 'all', label: 'Todos' },
@@ -10,7 +15,7 @@ export const LINK_TABS: Array<{ value: ImportedLinkState | 'all'; label: string 
 
 /** Por que o anúncio não está vinculado (e o que fazer). */
 export const LINK_REASONS: Record<Exclude<ImportedLinkState, 'linked'>, string> = {
-  sku_not_found: 'Cadastre um produto com este SKU para vincular',
+  sku_not_found: 'Este SKU não está no catálogo',
   no_sku: 'O anúncio não tem SKU no Mercado Livre',
   variations: 'Anúncio com variações no formato antigo: vínculo ainda não disponível',
 }
@@ -51,4 +56,49 @@ export function importSummary(status: ImportStatus): string {
     parts.push(`${status.skipped} já ${status.skipped === 1 ? 'era' : 'eram'} da plataforma`)
   }
   return parts.join(' · ')
+}
+
+/** Anúncios por vez na criação de produtos (cada um é lido no ML). */
+export const MAX_CREATE_PRODUCTS = 50
+
+/** Dá para criar o produto do anúncio (SKU fora do catálogo ou sem SKU). */
+export function canCreateProduct(item: Pick<ImportedItem, 'linkState'>): boolean {
+  return item.linkState === 'sku_not_found' || item.linkState === 'no_sku'
+}
+
+const SKU_PATTERN = /^[A-Z0-9][A-Z0-9._\-/]{0,59}$/
+
+/** SKU como o catálogo guarda. */
+export function normalizeSkuInput(value: string): string {
+  return value.trim().toUpperCase()
+}
+
+/** Mensagem de erro do SKU digitado (null quando está certo). */
+export function skuInputError(value: string): string | null {
+  const sku = normalizeSkuInput(value)
+  if (!sku) return 'Informe o SKU'
+  if (!SKU_PATTERN.test(sku)) {
+    return 'Use letras, números, ".", "_", "-" ou "/", começando por letra ou número (até 60)'
+  }
+  return null
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/** Resumo da criação (ou da prévia) dos produtos. */
+export function createSummary(report: ProductsFromItemsReport): string {
+  const count = (status: string) => report.items.filter((i) => i.status === status).length
+  const parts = report.dryRun
+    ? [
+        count('create') > 0 && plural(count('create'), 'produto a criar', 'produtos a criar'),
+        count('link') > 0 && plural(count('link'), 'anúncio a vincular', 'anúncios a vincular'),
+      ]
+    : [
+        count('created') > 0 && plural(count('created'), 'produto criado', 'produtos criados'),
+        count('linked') > 0 && plural(count('linked'), 'anúncio vinculado', 'anúncios vinculados'),
+      ]
+  const errors = count('error')
+  if (errors > 0) parts.push(plural(errors, 'com problema', 'com problema'))
+  const text = parts.filter(Boolean).join(' · ')
+  return text || (report.dryRun ? 'Nada a criar' : 'Nada foi criado')
 }

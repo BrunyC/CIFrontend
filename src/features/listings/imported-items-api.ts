@@ -64,6 +64,43 @@ export interface StockSyncToggleResult {
   sync: { updated: number; unchanged: number; failed: number } | null
 }
 
+export interface ProductFromItemInput {
+  id: string
+  /** Nome do produto (padrão: título do anúncio). */
+  name?: string
+  /** SKU para anúncio sem SKU no ML. */
+  sku?: string
+}
+
+/**
+ * - create: o produto será criado (prévia) / created: foi criado.
+ * - link: o SKU informado já é de um produto: só vincula / linked: vinculou.
+ * - error: não dá (ou não deu) para cadastrar.
+ */
+export type ProductFromItemStatus = 'create' | 'created' | 'link' | 'linked' | 'error'
+
+export interface ProductFromItemResult {
+  id: string
+  mlItemId: string
+  title: string
+  name: string
+  sku: string | null
+  status: ProductFromItemStatus
+  message: string | null
+  images: number
+  /** O SKU é (ou foi) gravado no anúncio do ML. */
+  writesMlSku: boolean
+  /** Quantidade lançada como entrada no estoque. */
+  stockEntry: number | null
+}
+
+export interface ProductsFromItemsReport {
+  dryRun: boolean
+  items: ProductFromItemResult[]
+  imageImportId: string | null
+  stockError: string | null
+}
+
 export const importedKeys = {
   all: ['meli-imported'] as const,
   list: (q: ImportedItemsQuery) => ['meli-imported', 'list', q] as const,
@@ -90,5 +127,15 @@ export const importedApi = {
     api<StockSyncToggleResult>('/mercadolivre/imported-items/stock-sync', {
       method: 'POST',
       body: { ids, enabled },
+    }),
+  previewProducts: (items: ProductFromItemInput[]) =>
+    api<ProductsFromItemsReport>('/mercadolivre/imported-items/products/preview', {
+      method: 'POST',
+      body: { items },
+    }),
+  createProducts: (items: ProductFromItemInput[], initialStock: boolean) =>
+    api<ProductsFromItemsReport>('/mercadolivre/imported-items/products', {
+      method: 'POST',
+      body: { items, initialStock },
     }),
 }

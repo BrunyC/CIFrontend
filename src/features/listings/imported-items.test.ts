@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { importSummary, mlStatusLabel, stockDiffers } from './imported-items'
-import type { ImportStatus } from './imported-items-api'
+import {
+  canCreateProduct,
+  createSummary,
+  importSummary,
+  mlStatusLabel,
+  normalizeSkuInput,
+  skuInputError,
+  stockDiffers,
+} from './imported-items'
+import type { ImportStatus, ProductFromItemResult } from './imported-items-api'
 
 const status: ImportStatus = {
   mlUserId: '1',
@@ -42,5 +50,62 @@ describe('anúncios importados', () => {
     expect(stockDiffers({ available: 19, mlQuantity: 4 })).toBe(true)
     expect(stockDiffers({ available: 4, mlQuantity: 4 })).toBe(false)
     expect(stockDiffers({ available: null, mlQuantity: 4 })).toBe(false)
+  })
+})
+
+const result = (status: ProductFromItemResult['status']): ProductFromItemResult => ({
+  id: status,
+  mlItemId: 'MLB1',
+  title: 'Caneca',
+  name: 'Caneca',
+  sku: 'CANECA',
+  status,
+  message: null,
+  images: 0,
+  writesMlSku: false,
+  stockEntry: null,
+})
+
+describe('criar produtos dos anúncios', () => {
+  it('só anúncio com SKU fora do catálogo ou sem SKU', () => {
+    expect(canCreateProduct({ linkState: 'sku_not_found' })).toBe(true)
+    expect(canCreateProduct({ linkState: 'no_sku' })).toBe(true)
+    expect(canCreateProduct({ linkState: 'linked' })).toBe(false)
+    expect(canCreateProduct({ linkState: 'variations' })).toBe(false)
+  })
+
+  it('confere o SKU digitado', () => {
+    expect(normalizeSkuInput('  caneca-1 ')).toBe('CANECA-1')
+    expect(skuInputError('caneca-1')).toBeNull()
+    expect(skuInputError('  ')).toBe('Informe o SKU')
+    expect(skuInputError('com espaço')).toMatch(/letras, números/)
+    expect(skuInputError('-caneca')).toMatch(/letras, números/)
+  })
+
+  it('resume a prévia e o resultado', () => {
+    expect(
+      createSummary({
+        dryRun: true,
+        items: [result('create'), result('create'), result('link'), result('error')],
+        imageImportId: null,
+        stockError: null,
+      }),
+    ).toBe('2 produtos a criar · 1 anúncio a vincular · 1 com problema')
+    expect(
+      createSummary({
+        dryRun: false,
+        items: [result('created')],
+        imageImportId: null,
+        stockError: null,
+      }),
+    ).toBe('1 produto criado')
+    expect(
+      createSummary({
+        dryRun: true,
+        items: [result('error')],
+        imageImportId: null,
+        stockError: null,
+      }),
+    ).toBe('1 com problema')
   })
 })
