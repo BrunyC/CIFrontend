@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, CircleAlert, Layers, LoaderCircle, PackageX, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, CircleAlert, LoaderCircle, PackageX, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -12,20 +12,10 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
-import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { ApiError } from '@/lib/api'
 import { centsToInput, formatMoney, parseMoneyInput } from '@/lib/money'
 import { leaveWithoutPrompt } from '@/lib/unsaved-changes'
@@ -42,7 +32,8 @@ import {
   type OrderDraft,
 } from './order-form'
 import { RecipientFields } from './recipient-fields'
-import { orderKeys, useSellableProducts } from './use-orders'
+import { ProductPicker } from './product-picker'
+import { orderKeys } from './use-orders'
 
 const backLink = (
   <Link
@@ -180,10 +171,10 @@ export function OrderFormPage() {
                 </ul>
               )}
               {errors.items && <p className="text-sm text-destructive">{errors.items}</p>}
-              <ProductPicker
-                onSelect={addProduct}
-                disabled={draft.items.length >= MAX_ORDER_ITEMS}
-              />
+              <ProductPicker onSelect={addProduct} disabled={draft.items.length >= MAX_ORDER_ITEMS}>
+                <Plus />
+                Adicionar produto
+              </ProductPicker>
             </CardContent>
           </Card>
 
@@ -382,88 +373,5 @@ function ItemRow({
         <Trash2 />
       </Button>
     </li>
-  )
-}
-
-function ProductPicker({
-  onSelect,
-  disabled,
-}: {
-  onSelect: (option: SellableVariant) => void
-  disabled: boolean
-}) {
-  const [open, setOpen] = useState(false)
-  const [search, setSearch] = useState('')
-  const debounced = useDebouncedValue(search.trim())
-  const options = useSellableProducts(debounced, open)
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button type="button" variant="outline" disabled={disabled}>
-          <Plus />
-          Adicionar produto
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-[min(30rem,calc(100vw-2rem))] p-0" align="start">
-        {/* A busca é feita no servidor: desliga o filtro local do cmdk. */}
-        <Command shouldFilter={false}>
-          <CommandInput
-            placeholder="Buscar por nome ou SKU"
-            value={search}
-            onValueChange={setSearch}
-          />
-          <CommandList>
-            {options.isFetching && !options.data ? (
-              <div className="flex justify-center py-6">
-                <LoaderCircle className="size-4 animate-spin text-muted-foreground" />
-              </div>
-            ) : (
-              <CommandEmpty>
-                {options.isError ? 'Não foi possível buscar.' : 'Nenhum produto encontrado.'}
-              </CommandEmpty>
-            )}
-            {options.data && options.data.length > 0 && (
-              <CommandGroup heading="Produtos e kits ativos">
-                {options.data.map((option) => (
-                  <CommandItem
-                    key={option.variantId}
-                    value={option.variantId}
-                    onSelect={() => {
-                      onSelect(option)
-                      setOpen(false)
-                      setSearch('')
-                    }}
-                    className="items-start gap-3"
-                  >
-                    <ProductThumbnail url={option.imageUrl} alt="" className="size-9" />
-                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="flex items-center gap-1.5">
-                        {option.kind === 'kit' && (
-                          <Layers className="size-3.5 shrink-0 text-muted-foreground" />
-                        )}
-                        <span className="truncate">
-                          {option.productName}
-                          {option.attributes.length > 0 && (
-                            <span className="text-muted-foreground">
-                              {' '}
-                              · {option.attributes.map((a) => a.value).join(' / ')}
-                            </span>
-                          )}
-                        </span>
-                      </span>
-                      <span className="font-mono text-xs text-muted-foreground">{option.sku}</span>
-                    </span>
-                    <span className="shrink-0 text-sm tabular-nums">
-                      {formatMoney(option.price)}
-                    </span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            )}
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
   )
 }
