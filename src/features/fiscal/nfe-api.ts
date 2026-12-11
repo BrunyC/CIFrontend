@@ -41,7 +41,7 @@ export interface NfePreviewItem {
 
 /** Como ficaria a NF-e do pedido (não emite nada). */
 export interface NfePreview {
-  /** Sem pendências: dá para emitir quando a emissão for ligada. */
+  /** Sem pendências: dá para emitir. */
   ready: boolean
   issues: NfeIssue[]
   /** Ainda não impedem a emissão (ex.: IBS/CBS antes da obrigatoriedade). */

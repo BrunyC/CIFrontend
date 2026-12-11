@@ -20,7 +20,7 @@ import { ApiError } from '@/lib/api'
 import { catalogApi } from '@/features/catalog/catalog-api'
 import { STATUS_LABELS } from '@/features/orders/order-status'
 import { CertificateCard } from './certificate-card'
-import { nfeApi } from './nfe-api'
+import { CERTIFICATE_PATH, nfeApi } from './nfe-api'
 import { NfeIssueList } from './nfe-issue-list'
 import { NfeSettingsForm } from './nfe-settings-form'
 
@@ -42,7 +42,7 @@ export function NfePage() {
     <div className="max-w-4xl space-y-6">
       <PageHeader
         title="Nota fiscal"
-        description="A emissão ainda não está ligada: deixe tudo pronto para quando estiver."
+        description="O que falta para emitir, os padrões da nota e o certificado digital."
       />
       <Tabs
         value={tab}
@@ -89,7 +89,12 @@ function PendingTab() {
         description="Dados do emitente e certificado digital, usados em toda nota."
         query={pending}
         count={pending.data && pending.data.company.length + pending.data.companyWarnings.length}
-        action={<GoTo to="/empresa">Dados da empresa</GoTo>}
+        action={
+          <div className="flex flex-wrap justify-end gap-x-4 gap-y-1">
+            <GoTo to="/empresa">Dados da empresa</GoTo>
+            <GoTo to={CERTIFICATE_PATH}>Certificado</GoTo>
+          </div>
+        }
         done="Dados da empresa completos e certificado em dia."
       >
         {pending.data && (

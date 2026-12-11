@@ -53,7 +53,7 @@ export function CompanyPage() {
     <div className="max-w-4xl space-y-6">
       <PageHeader
         title="Dados da empresa"
-        description="Nome da loja e dados cadastrais. A nota fiscal vai usar estes dados quando a emissão for ligada."
+        description="Nome da loja e dados cadastrais, usados como emitente na nota fiscal."
       />
       {query.isError ? (
         <Alert variant="destructive">
