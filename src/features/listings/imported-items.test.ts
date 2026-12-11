@@ -101,6 +101,7 @@ const result = (status: ProductFromItemResult['status']): ProductFromItemResult 
   writesMlSku: false,
   stockEntry: null,
   variants: 0,
+  variationSkus: [],
 })
 
 describe('criar produtos dos anúncios', () => {

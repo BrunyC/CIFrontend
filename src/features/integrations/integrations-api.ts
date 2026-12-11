@@ -10,6 +10,11 @@ export interface MeliAccount {
   disconnectedAt: string | null
   /** Por que caiu: acesso revogado no ML, pedido do vendedor ou token inválido. */
   disconnectReason: 'revoked' | 'user_request' | 'token_invalid' | null
+  /**
+   * Usa o modelo novo de anúncios do ML (cada variação como anúncio da mesma
+   * família). false = a plataforma ainda não publica nela; null = não conferido.
+   */
+  userProductSeller: boolean | null
   /** Conferências que recuperam o que os avisos do ML não trouxeram. */
   checks: MeliAccountChecks
 }
