@@ -10,5 +10,8 @@ export function useMeliAccounts() {
   return useQuery({
     queryKey: integrationKeys.meliAccounts(),
     queryFn: ({ signal }) => integrationsApi.meliAccounts(signal),
+    // Conferência em andamento: acompanha até terminar.
+    refetchInterval: (query) =>
+      query.state.data?.some((a) => a.status === 'active' && a.checks?.running) ? 3000 : false,
   })
 }

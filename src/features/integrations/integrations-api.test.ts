@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { callbackMessage } from './integrations-api'
+import { callbackMessage, checksSummary, timeAgo } from './integrations-api'
 
 describe('callbackMessage', () => {
   it('conectado', () => {
@@ -27,5 +27,36 @@ describe('callbackMessage', () => {
   it('motivo desconhecido e sem resultado', () => {
     expect(callbackMessage('erro', 'xyz')?.message).toMatch(/Não foi possível conectar/)
     expect(callbackMessage(null, null)).toBeNull()
+  })
+})
+
+describe('conferências da conta', () => {
+  const now = new Date('2026-12-10T12:00:00Z')
+  it('tempo relativo', () => {
+    expect(timeAgo('2026-12-10T11:59:40Z', now)).toBe('agora')
+    expect(timeAgo('2026-12-10T11:48:00Z', now)).toBe('há 12 min')
+    expect(timeAgo('2026-12-10T09:00:00Z', now)).toBe('há 3 h')
+    expect(timeAgo('2026-12-09T10:00:00Z', now)).toBe('há 1 dia')
+    expect(timeAgo('2026-12-07T10:00:00Z', now)).toBe('há 3 dias')
+  })
+
+  it('resumo', () => {
+    expect(
+      checksSummary(
+        {
+          ordersCheckedAt: '2026-12-10T11:50:00Z',
+          itemsCheckedAt: '2026-12-10T09:00:00Z',
+          itemsQueued: 5,
+          missedFeedsCheckedAt: null,
+          missedFeedsError: null,
+          lastRecovery: { at: '2026-12-10T11:00:00Z', count: 2 },
+          running: false,
+        },
+        now,
+      ),
+    ).toEqual([
+      'Conferência: pedidos há 10 min · anúncios há 3 h (5 anúncios) · avisos perdidos ainda não',
+      '2 avisos perdidos recuperados há 1 h',
+    ])
   })
 })
