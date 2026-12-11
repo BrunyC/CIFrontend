@@ -121,7 +121,7 @@ function GroupForm({ suggestion, onClose }: { suggestion: GroupSuggestion; onClo
       items: usable.map((i) => ({
         id: i.id,
         mlSku: i.sku,
-        sku: '',
+        sku: i.suggestedSku ?? '',
         values: attributes.map((_, n) => i.values[n] ?? ''),
       })),
     }

@@ -133,6 +133,8 @@ export interface GroupSuggestionItem {
   thumbnail: string | null
   sku: string | null
   values: string[]
+  /** SKU sugerido para o anúncio sem SKU. */
+  suggestedSku: string | null
   /** Não dá para usar este anúncio no grupo. */
   error: string | null
 }
@@ -205,6 +207,15 @@ export const importedApi = {
       method: 'POST',
       body: { items },
     }),
+  /** SKUs sugeridos (pelo título) para os anúncios sem SKU, sem repetir um já usado. */
+  suggestSkus: (ids: string[]) =>
+    api<Array<{ id: string; sku: string }>>(
+      '/mercadolivre/imported-items/products/sku-suggestions',
+      {
+        method: 'POST',
+        body: { ids },
+      },
+    ),
   suggestGroup: (ids: string[]) =>
     api<GroupSuggestion>('/mercadolivre/imported-items/products/group/suggest', {
       method: 'POST',
