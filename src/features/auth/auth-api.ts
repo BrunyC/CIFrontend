@@ -14,6 +14,8 @@ export interface Me {
     id: string
     name: string
     email: string
+    /** E-mail atual confirmado pelo link (ausente em backends antigos = trata como confirmado). */
+    emailVerified?: boolean
     role: UserRole
     /** Permissões extras do operador (dono e admin podem tudo). */
     permissions?: OperatorPermission[]
@@ -91,6 +93,31 @@ export const authApi = {
 
   updateProfile: (input: UpdateProfileInput) =>
     api<Me>('/auth/me', { method: 'PATCH', body: input }),
+
+  /** "Esqueci minha senha": responde igual exista ou não a conta. */
+  forgotPassword: (email: string) =>
+    api<void>('/auth/password/forgot', { method: 'POST', body: { email }, auth: false }),
+
+  /** Confere o link de redefinição e devolve o e-mail da conta. */
+  lookupPasswordReset: (token: string) =>
+    api<{ email: string }>('/auth/password/reset/lookup', {
+      method: 'POST',
+      body: { token },
+      auth: false,
+    }),
+
+  /** Nova senha pelo link: encerra todas as sessões da conta. */
+  resetPassword: (input: { token: string; password: string }) =>
+    api<void>('/auth/password/reset', { method: 'POST', body: input, auth: false }),
+
+  verifyEmail: (token: string) =>
+    api<{ email: string }>('/auth/email/verify', {
+      method: 'POST',
+      body: { token },
+      auth: false,
+    }),
+
+  resendVerification: () => api<void>('/auth/me/email/verification', { method: 'POST' }),
 
   /** As outras sessões (outros navegadores) são encerradas; esta continua. */
   changePassword: (input: ChangePasswordInput) =>

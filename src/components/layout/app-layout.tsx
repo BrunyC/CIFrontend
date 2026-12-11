@@ -5,6 +5,7 @@ import { BrandStripe } from '@/components/brand/brand-stripe'
 import { APP_NAME, Logo } from '@/components/brand/logo'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
+import { EmailConfirmationBanner } from '@/features/auth/email-confirmation-banner'
 import { cn } from '@/lib/utils'
 import { BreadcrumbProvider, Breadcrumbs } from './breadcrumbs'
 import { CommandMenu } from './command-menu'
@@ -83,6 +84,7 @@ export function AppLayout() {
           </header>
 
           <main className="w-full p-4 sm:p-6 lg:p-8">
+            <EmailConfirmationBanner />
             <Outlet />
           </main>
         </div>

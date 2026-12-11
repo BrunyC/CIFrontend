@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { CircleAlert, LoaderCircle } from 'lucide-react'
-import { Controller, useForm } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Link } from 'react-router'
 import { z } from 'zod'
 import { PasswordInput } from '@/components/password-input'
@@ -25,6 +25,7 @@ export function LoginPage() {
     defaultValues: { email: '', password: '' },
   })
   const rootError = form.formState.errors.root?.message
+  const typedEmail = useWatch({ control: form.control, name: 'email' })
 
   async function onSubmit(values: LoginForm) {
     try {
@@ -78,7 +79,16 @@ export function LoginPage() {
             control={form.control}
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid}>
-                <FieldLabel htmlFor="password">Senha</FieldLabel>
+                <div className="flex items-center justify-between gap-2">
+                  <FieldLabel htmlFor="password">Senha</FieldLabel>
+                  <Link
+                    to="/esqueci-senha"
+                    state={{ email: typedEmail.trim() }}
+                    className="text-sm text-primary underline-offset-4 hover:underline"
+                  >
+                    Esqueci minha senha
+                  </Link>
+                </div>
                 <PasswordInput
                   {...field}
                   id="password"
