@@ -55,6 +55,19 @@ export interface CestOption {
 export interface NcmDetail extends NcmOption {
   cests: CestOption[]
 }
+
+/** Classificação tributária do IBS/CBS (tabela da Receita Federal), das que valem na NF-e. */
+export interface ClassTribOption {
+  /** 6 dígitos; os 3 primeiros são o CST. */
+  code: string
+  cst: string
+  description: string
+  /** Ex.: "Tributação integral", "Alíquota zero". */
+  treatment: string
+  /** Redução da alíquota da CBS e do IBS, em %. */
+  reductionCbs: number
+  reductionIbs: number
+}
 export type CatalogStatus = 'active' | 'archived'
 
 export interface VariantAttribute {
@@ -366,4 +379,8 @@ export const catalogApi = {
   /** Descrição do NCM (8 dígitos) e os CESTs sugeridos. */
   getNcm: (code: string, signal?: AbortSignal) =>
     api<NcmDetail>(`/catalog/fiscal/ncm/${code}`, { signal }),
+
+  /** Todas as classificações do IBS/CBS que valem na NF-e. */
+  classTribs: (signal?: AbortSignal) =>
+    api<ClassTribOption[]>('/catalog/fiscal/class-trib', { signal }),
 }

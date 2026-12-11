@@ -22,7 +22,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
-import type { CestOption, NcmDetail } from './catalog-api'
+import type { CestOption, ClassTribOption, NcmDetail } from './catalog-api'
 import {
   CSOSN_LABELS,
   formatCest,
@@ -35,7 +35,8 @@ import {
   type Csosn,
   type ProductFormValues,
 } from './product-form'
-import { useNcm, useNcmSearch } from './use-catalog'
+import { filterClassTribs, groupClassTribs } from './class-trib'
+import { useClassTribs, useNcm, useNcmSearch } from './use-catalog'
 
 interface Props {
   form: UseFormReturn<ProductFormValues>
@@ -180,7 +181,8 @@ export function FiscalSection({ form }: Props) {
 
         <p className="text-xs text-muted-foreground">
           Tabelas: NCM do Siscomex; CEST do Convênio ICMS 142/2018 (dados abertos do projeto
-          icms-st-dados, CC BY 4.0). A venda porta a porta (segmento 28) não entra nas sugestões.
+          icms-st-dados, CC BY 4.0); cClassTrib da Calculadora de Tributos da Receita Federal. A
+          venda porta a porta (segmento 28) não entra nas sugestões.
         </p>
       </CardContent>
     </Card>
@@ -435,6 +437,8 @@ function IbsCbsFields({ form }: Props) {
     control: form.control,
     name: ['ibsCbsCst', 'ibsCbsClassTrib'],
   })
+  const table = useClassTribs()
+  const code = onlyDigits(classTrib ?? '')
 
   function applySuggestion() {
     const opts = { shouldDirty: true, shouldValidate: true }
@@ -442,32 +446,12 @@ function IbsCbsFields({ form }: Props) {
     form.setValue('ibsCbsClassTrib', SUGGESTED_IBS_CBS.classTrib, opts)
   }
 
-  const field = (
-    name: 'ibsCbsCst' | 'ibsCbsClassTrib',
-    label: string,
-    hint: string,
-    maxLength: number,
-  ) => (
-    <Controller
-      name={name}
-      control={form.control}
-      render={({ field, fieldState }) => (
-        <Field data-invalid={fieldState.invalid}>
-          <FieldLabel htmlFor={name}>{label}</FieldLabel>
-          <Input
-            {...field}
-            id={name}
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={maxLength}
-            placeholder={hint}
-            aria-invalid={fieldState.invalid}
-          />
-          <FieldError errors={[fieldState.error]} />
-        </Field>
-      )}
-    />
-  )
+  /** A classificação começa pelo CST: escolher uma preenche os dois. */
+  function pickClassTrib(option: ClassTribOption) {
+    const opts = { shouldDirty: true, shouldValidate: true }
+    form.setValue('ibsCbsCst', option.cst, opts)
+    form.setValue('ibsCbsClassTrib', option.code, opts)
+  }
 
   return (
     <div className="space-y-3 border-t pt-4">
@@ -486,10 +470,170 @@ function IbsCbsFields({ form }: Props) {
           </Button>
         )}
       </div>
-      <FieldGroup className="grid gap-4 sm:grid-cols-3">
-        {field('ibsCbsCst', 'CST do IBS/CBS', '000', 3)}
-        {field('ibsCbsClassTrib', 'Classificação tributária (cClassTrib)', '000001', 7)}
+      <FieldGroup className="grid gap-4 sm:grid-cols-[9rem_minmax(0,1fr)]">
+        <Controller
+          name="ibsCbsCst"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="ibsCbsCst">CST do IBS/CBS</FieldLabel>
+              <Input
+                {...field}
+                id="ibsCbsCst"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={3}
+                placeholder="000"
+                aria-invalid={fieldState.invalid}
+              />
+              <FieldError errors={[fieldState.error]} />
+            </Field>
+          )}
+        />
+        <Controller
+          name="ibsCbsClassTrib"
+          control={form.control}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="ibsCbsClassTrib">
+                Classificação tributária (cClassTrib)
+              </FieldLabel>
+              <div className="flex gap-2">
+                <Input
+                  {...field}
+                  id="ibsCbsClassTrib"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={7}
+                  placeholder="000001"
+                  className="sm:max-w-36"
+                  aria-invalid={fieldState.invalid}
+                />
+                <ClassTribPicker
+                  options={table.data}
+                  loading={table.isPending}
+                  failed={table.isError}
+                  onSelect={pickClassTrib}
+                />
+              </div>
+              <FieldError errors={[fieldState.error]} />
+              {!fieldState.invalid && <ClassTribDescription code={code} options={table.data} />}
+            </Field>
+          )}
+        />
       </FieldGroup>
     </div>
+  )
+}
+
+/** "Alíquota zero · redução de 100%" para a linha da classificação. */
+function classTribSummary(option: ClassTribOption): string {
+  const reduction = Math.max(option.reductionCbs, option.reductionIbs)
+  return reduction > 0 && reduction < 100
+    ? `${option.treatment} · redução de ${reduction}%`
+    : option.treatment
+}
+
+/** Descrição da classificação digitada, ou o aviso de que ela não está na tabela. */
+function ClassTribDescription({
+  code,
+  options,
+}: {
+  code: string
+  options: ClassTribOption[] | undefined
+}) {
+  // Tabela ainda não carregada no servidor: nada a conferir.
+  if (code.length !== 6 || !options || options.length === 0) return null
+  const option = options.find((o) => o.code === code)
+  if (!option) {
+    return (
+      <p className="text-sm text-destructive">
+        Esta classificação não está na tabela da Receita Federal para NF-e: busque pela descrição.
+      </p>
+    )
+  }
+  return (
+    <FieldDescription className="line-clamp-3" title={option.description}>
+      {classTribSummary(option)}: {option.description}
+    </FieldDescription>
+  )
+}
+
+/** Escolha da classificação na tabela da Receita, agrupada pelo CST. */
+function ClassTribPicker({
+  options,
+  loading,
+  failed,
+  onSelect,
+}: {
+  options: ClassTribOption[] | undefined
+  loading: boolean
+  failed: boolean
+  onSelect: (option: ClassTribOption) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const groups = groupClassTribs(filterClassTribs(options ?? [], search))
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline" className="shrink-0">
+          <Search />
+          Buscar
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-[min(36rem,calc(100vw-2rem))] p-0" align="end">
+        {/* Filtro por palavras inteiras (o do cmdk aproxima demais). */}
+        <Command shouldFilter={false}>
+          <CommandInput
+            placeholder="Ex.: tributação integral, alimentação, 200"
+            value={search}
+            onValueChange={setSearch}
+          />
+          <CommandList>
+            {loading ? (
+              <div className="flex justify-center py-6">
+                <LoaderCircle className="size-4 animate-spin text-muted-foreground" />
+              </div>
+            ) : (
+              <CommandEmpty className="px-3 py-6 text-center text-sm">
+                {failed
+                  ? 'Não foi possível carregar a tabela.'
+                  : options?.length === 0
+                    ? 'A tabela da Receita ainda não foi carregada: digite o código.'
+                    : 'Nenhuma classificação com essas palavras.'}
+              </CommandEmpty>
+            )}
+            {groups.map(([cst, items]) => (
+              <CommandGroup key={cst} heading={`CST ${cst} · ${items[0].treatment}`}>
+                {items.map((option) => (
+                  <CommandItem
+                    key={option.code}
+                    value={option.code}
+                    onSelect={() => {
+                      onSelect(option)
+                      setOpen(false)
+                      setSearch('')
+                    }}
+                    className="items-start gap-3"
+                  >
+                    <span className="shrink-0 font-mono text-sm">{option.code}</span>
+                    <span className="min-w-0 text-sm">
+                      <span className="line-clamp-3">{option.description}</span>
+                      {Math.max(option.reductionCbs, option.reductionIbs) > 0 && (
+                        <span className="text-xs text-muted-foreground">
+                          {classTribSummary(option)}
+                        </span>
+                      )}
+                    </span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            ))}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
   )
 }

@@ -27,6 +27,7 @@ const saved: CompanyProfile = {
     operationNature: 'Venda de mercadoria',
     additionalInfo: 'Linha 1\nLinha 2',
   },
+  nfeLastNumber: 1531,
 }
 
 describe('company', () => {

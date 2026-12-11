@@ -10,6 +10,7 @@ export const catalogKeys = {
   variantOptions: (search: string) => [...catalogKeys.all, 'variant-options', search] as const,
   ncmSearch: (search: string) => [...catalogKeys.all, 'ncm-search', search] as const,
   ncm: (code: string) => [...catalogKeys.all, 'ncm', code] as const,
+  classTribs: () => [...catalogKeys.all, 'class-tribs'] as const,
 }
 
 export function useProducts(params: ListProductsParams) {
@@ -63,6 +64,15 @@ export function useNcm(code: string) {
       }
     },
     enabled: /^\d{8}$/.test(code),
+    staleTime: 60 * 60_000,
+  })
+}
+
+/** Tabela de cClassTrib (poucas centenas de linhas): carregada uma vez e filtrada na tela. */
+export function useClassTribs() {
+  return useQuery({
+    queryKey: catalogKeys.classTribs(),
+    queryFn: ({ signal }) => catalogApi.classTribs(signal),
     staleTime: 60 * 60_000,
   })
 }
