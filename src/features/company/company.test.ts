@@ -28,6 +28,7 @@ const saved: CompanyProfile = {
     additionalInfo: 'Linha 1\nLinha 2',
   },
   nfeLastNumber: 1531,
+  certificate: null,
 }
 
 describe('company', () => {

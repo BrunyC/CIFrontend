@@ -1,8 +1,8 @@
 import { api } from '@/lib/api'
 import type { OrderStatus, PostalAddress } from '@/features/orders/orders-api'
 
-/** Onde corrigir: dados da empresa, cadastro do produto ou o próprio pedido. */
-export type NfeIssueScope = 'company' | 'product' | 'order'
+/** Onde corrigir: dados da empresa, certificado A1, cadastro do produto ou o próprio pedido. */
+export type NfeIssueScope = 'company' | 'certificate' | 'product' | 'order'
 
 export interface NfeIssue {
   scope: NfeIssueScope
@@ -80,6 +80,8 @@ export interface NfePendingOrder {
 /** Pendências da empresa e dos pedidos pagos ainda não enviados. */
 export interface NfePending {
   company: NfeIssue[]
+  /** Ainda não impedem a emissão (ex.: certificado perto de vencer). */
+  companyWarnings: NfeIssue[]
   orders: NfePendingOrder[]
   /** Pedidos conferidos (os mais recentes, até 200). */
   scanned: number
@@ -91,9 +93,13 @@ export const nfeApi = {
   pending: (signal?: AbortSignal) => api<NfePending>('/orders/nfe-pending', { signal }),
 }
 
+/** Aba do certificado A1 na tela Nota fiscal. */
+export const CERTIFICATE_PATH = '/nota-fiscal?aba=certificado'
+
 /** Link para corrigir a pendência (null: corrige no próprio pedido). */
 export function issueLink(issue: NfeIssue): string | null {
   if (issue.scope === 'company') return '/empresa'
+  if (issue.scope === 'certificate') return CERTIFICATE_PATH
   if (issue.scope === 'product' && issue.productId) return `/produtos/${issue.productId}`
   return null
 }

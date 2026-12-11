@@ -75,6 +75,8 @@ export interface AttentionSources {
   /** Pedidos com algo a corrigir para a nota + pendências da empresa. */
   invoiceOrders?: number
   companyIssues?: number
+  /** Certificado A1 a enviar, vencido ou perto de vencer. */
+  certificateIssues?: number
   productsFiscalPending?: number
   outOfStock?: number
   listingsReady?: number
@@ -125,6 +127,13 @@ export function attentionItems(s: AttentionSources): AttentionItem[] {
       label: 'Dados da empresa faltando para a nota',
       count: s.companyIssues ?? 0,
       to: '/empresa',
+      tone: 'warning',
+    },
+    {
+      id: 'certificate',
+      label: 'Certificado digital da nota para enviar ou renovar',
+      count: s.certificateIssues ?? 0,
+      to: '/nota-fiscal?aba=certificado',
       tone: 'warning',
     },
     {

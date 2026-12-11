@@ -29,10 +29,27 @@ export interface CompanyProfile {
   fiscal: FiscalSettings
   /** Último número de NF-e já reservado na série atual (null = nenhum): o próximo não pode voltar para ele. */
   nfeLastNumber: number | null
+  /** Certificado digital A1 enviado (null = nenhum). */
+  certificate: NfeCertificateSummary | null
+}
+
+/** Certificado A1 como a plataforma mostra (o arquivo e a senha nunca voltam). */
+export interface NfeCertificateSummary {
+  /** Titular (nome comum do certificado). */
+  subject: string
+  /** CNPJ do titular, só dígitos. */
+  document: string
+  /** Autoridade certificadora. */
+  issuer: string
+  notBefore: string
+  notAfter: string
+  uploadedAt: string
 }
 
 /** null apaga o campo; nos padrões da NF-e, campo ausente fica como está. */
-export type CompanyInput = Partial<Omit<CompanyProfile, 'id' | 'fiscal'>> & {
+export type CompanyInput = Partial<
+  Omit<CompanyProfile, 'id' | 'fiscal' | 'nfeLastNumber' | 'certificate'>
+> & {
   fiscal?: Partial<FiscalSettings>
 }
 
@@ -40,4 +57,10 @@ export const companyApi = {
   get: (signal?: AbortSignal) => api<CompanyProfile>('/company', { signal }),
   update: (input: CompanyInput) =>
     api<CompanyProfile>('/company', { method: 'PATCH', body: input }),
+
+  /** Envia (ou troca) o certificado A1: arquivo em base64 e senha. */
+  uploadCertificate: (input: { file: string; password: string }) =>
+    api<NfeCertificateSummary>('/company/certificate', { method: 'POST', body: input }),
+
+  removeCertificate: () => api<void>('/company/certificate', { method: 'DELETE' }),
 }

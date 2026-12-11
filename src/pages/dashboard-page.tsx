@@ -307,7 +307,11 @@ function AttentionCard({ dashboard }: { dashboard?: OrdersDashboard }) {
     paid: statusCounts.data?.counts.paid,
     readyToShip: statusCounts.data?.counts.ready_to_ship,
     invoiceOrders: nfe.data?.orders.length,
-    companyIssues: nfe.data?.company.length,
+    companyIssues: nfe.data?.company.filter((i) => i.scope === 'company').length,
+    certificateIssues: nfe.data
+      ? [...nfe.data.company, ...nfe.data.companyWarnings].filter((i) => i.scope === 'certificate')
+          .length
+      : undefined,
     productsFiscalPending: fiscal.data?.total,
     outOfStock: stock.data?.counts.outOfStock,
     listingsReady: listings.data?.counts.ready,
