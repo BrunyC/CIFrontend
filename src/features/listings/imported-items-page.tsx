@@ -577,7 +577,7 @@ function ItemRow({
         </TableCell>
         <TableCell className="hidden lg:table-cell">
           {hasVariations ? (
-            <VariationsProduct item={item} />
+            <VariationsProduct item={item} onCreate={onCreate} />
           ) : item.link ? (
             <Link to={`/produtos/${item.link.productId}`} className="hover:underline">
               <span className="block max-w-56 truncate">{item.link.productName}</span>
@@ -649,7 +649,13 @@ function ItemRow({
 }
 
 /** Coluna "Produto no catálogo" de um anúncio com variações. */
-function VariationsProduct({ item }: { item: ImportedItem }) {
+function VariationsProduct({
+  item,
+  onCreate,
+}: {
+  item: ImportedItem
+  onCreate: (() => void) | null
+}) {
   const products = variationProducts(item)
   const allLinked = item.linkState === 'linked'
   return (
@@ -676,6 +682,12 @@ function VariationsProduct({ item }: { item: ImportedItem }) {
       </span>
       {!allLinked && (
         <span className="block text-xs text-muted-foreground">{LINK_REASONS.variations}</span>
+      )}
+      {onCreate && (
+        <Button size="xs" variant="outline" onClick={onCreate}>
+          <PackagePlus />
+          Criar produto
+        </Button>
       )}
     </div>
   )

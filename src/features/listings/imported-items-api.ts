@@ -115,6 +115,8 @@ export interface ProductFromItemResult {
   writesMlSku: boolean
   /** Quantidade lançada como entrada no estoque. */
   stockEntry: number | null
+  /** Variações do produto (0 = produto simples). */
+  variants: number
 }
 
 export interface ProductsFromItemsReport {

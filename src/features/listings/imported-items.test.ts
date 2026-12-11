@@ -90,6 +90,7 @@ const result = (status: ProductFromItemResult['status']): ProductFromItemResult 
   images: 0,
   writesMlSku: false,
   stockEntry: null,
+  variants: 0,
 })
 
 describe('criar produtos dos anúncios', () => {
@@ -97,7 +98,7 @@ describe('criar produtos dos anúncios', () => {
     expect(canCreateProduct({ linkState: 'sku_not_found' })).toBe(true)
     expect(canCreateProduct({ linkState: 'no_sku' })).toBe(true)
     expect(canCreateProduct({ linkState: 'linked' })).toBe(false)
-    expect(canCreateProduct({ linkState: 'variations' })).toBe(false)
+    expect(canCreateProduct({ linkState: 'variations' })).toBe(true)
   })
 
   it('confere o SKU digitado', () => {
