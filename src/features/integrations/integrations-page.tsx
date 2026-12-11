@@ -8,6 +8,7 @@ import {
   Download,
   LoaderCircle,
   Plug,
+  RefreshCw,
   Store,
   Unplug,
 } from 'lucide-react'
@@ -38,7 +39,13 @@ import {
 } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api'
-import { callbackMessage, integrationsApi, type MeliAccount } from './integrations-api'
+import { cn } from '@/lib/utils'
+import {
+  callbackMessage,
+  checksSummary,
+  integrationsApi,
+  type MeliAccount,
+} from './integrations-api'
 import { integrationKeys, useMeliAccounts } from './use-integrations'
 
 const DATE = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
@@ -191,6 +198,8 @@ function AccountRow({
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [syncing, setSyncing] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const checkRunning = checking || account.checks.running
   const isActive = account.status === 'active'
 
   async function disconnect() {
@@ -204,6 +213,21 @@ function AccountRow({
       toast.error(err instanceof ApiError ? err.message : 'Não foi possível desconectar.')
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function check() {
+    setChecking(true)
+    try {
+      await integrationsApi.checkMeli(account.mlUserId)
+      await queryClient.invalidateQueries({ queryKey: integrationKeys.all })
+      toast.success(`Conferindo ${account.nickname} no Mercado Livre`, {
+        description: 'Pedidos, anúncios e avisos que não chegaram são conferidos em segundo plano.',
+      })
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Não foi possível conferir agora.')
+    } finally {
+      setChecking(false)
     }
   }
 
@@ -240,9 +264,31 @@ function AccountRow({
             ? `Conectada em ${DATE.format(new Date(account.connectedAt))}`
             : disconnectedText(account)}
         </p>
+        {isActive && (
+          <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+            {checksSummary(account.checks, new Date()).map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+            {account.checks.missedFeedsError && (
+              <p className="text-warning-foreground">
+                Não foi possível ler os avisos perdidos: {account.checks.missedFeedsError}
+              </p>
+            )}
+          </div>
+        )}
       </div>
       {isActive ? (
         <>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={checkRunning}
+            onClick={() => void check()}
+            title="Confere pedidos, anúncios e avisos que o Mercado Livre não conseguiu entregar"
+          >
+            <RefreshCw className={cn(checkRunning && 'animate-spin')} />
+            {checkRunning ? 'Conferindo…' : 'Conferir agora'}
+          </Button>
           <Button variant="outline" size="sm" disabled={syncing} onClick={() => void syncOrders()}>
             {syncing ? <LoaderCircle className="animate-spin" /> : <Download />}
             Importar pedidos

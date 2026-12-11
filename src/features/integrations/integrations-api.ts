@@ -10,6 +10,21 @@ export interface MeliAccount {
   disconnectedAt: string | null
   /** Por que caiu: acesso revogado no ML, pedido do vendedor ou token inválido. */
   disconnectReason: 'revoked' | 'user_request' | 'token_invalid' | null
+  /** Conferências que recuperam o que os avisos do ML não trouxeram. */
+  checks: MeliAccountChecks
+}
+
+export interface MeliAccountChecks {
+  ordersCheckedAt: string | null
+  itemsCheckedAt: string | null
+  /** Anúncios conferidos na última vez. */
+  itemsQueued: number
+  missedFeedsCheckedAt: string | null
+  missedFeedsError: string | null
+  /** Última vez que avisos perdidos foram recuperados. */
+  lastRecovery: { at: string; count: number } | null
+  /** Há uma conferência pedida ou em andamento. */
+  running: boolean
 }
 
 export const integrationsApi = {
@@ -23,6 +38,12 @@ export const integrationsApi = {
   disconnectMeli: (mlUserId: string) =>
     api<void>(`/integrations/mercadolivre/accounts/${encodeURIComponent(mlUserId)}`, {
       method: 'DELETE',
+    }),
+
+  /** Confere agora pedidos, avisos perdidos e anúncios (em segundo plano). */
+  checkMeli: (mlUserId: string) =>
+    api<void>(`/integrations/mercadolivre/accounts/${encodeURIComponent(mlUserId)}/check`, {
+      method: 'POST',
     }),
 
   /** Importa de novo os pedidos dos últimos 30 dias (em segundo plano). */
@@ -53,4 +74,34 @@ export function callbackMessage(
     ok: false,
     message: messages[reason ?? ''] ?? 'Não foi possível conectar a conta do Mercado Livre.',
   }
+}
+
+/** "agora", "há 5 min", "há 3 h", "há 2 dias". */
+export function timeAgo(iso: string, now: Date): string {
+  const minutes = Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 60_000))
+  if (minutes < 1) return 'agora'
+  if (minutes < 60) return `há ${minutes} min`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `há ${hours} h`
+  const days = Math.floor(hours / 24)
+  return `há ${days} ${days === 1 ? 'dia' : 'dias'}`
+}
+
+/** Linhas da situação das conferências da conta (para o cartão em Integrações). */
+export function checksSummary(checks: MeliAccountChecks, now: Date): string[] {
+  const when = (iso: string | null) => (iso ? timeAgo(iso, now) : 'ainda não')
+  const lines = [
+    `Conferência: pedidos ${when(checks.ordersCheckedAt)} · anúncios ${when(checks.itemsCheckedAt)}` +
+      (checks.itemsCheckedAt && checks.itemsQueued > 0
+        ? ` (${checks.itemsQueued} ${checks.itemsQueued === 1 ? 'anúncio' : 'anúncios'})`
+        : '') +
+      ` · avisos perdidos ${when(checks.missedFeedsCheckedAt)}`,
+  ]
+  if (checks.lastRecovery) {
+    const n = checks.lastRecovery.count
+    lines.push(
+      `${n} ${n === 1 ? 'aviso perdido recuperado' : 'avisos perdidos recuperados'} ${timeAgo(checks.lastRecovery.at, now)}`,
+    )
+  }
+  return lines
 }
