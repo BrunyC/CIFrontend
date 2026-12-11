@@ -1,4 +1,5 @@
 import type {
+  GroupReport,
   ImportStatus,
   ImportedItem,
   ImportedLinkState,
@@ -130,4 +131,75 @@ export function createSummary(report: ProductsFromItemsReport): string {
   if (errors > 0) parts.push(plural(errors, 'com problema', 'com problema'))
   const text = parts.filter(Boolean).join(' · ')
   return text || (report.dryRun ? 'Nada a criar' : 'Nada foi criado')
+}
+
+/** Anúncios por grupo (um produto com variações). */
+export const MIN_GROUP_ITEMS = 2
+export const MAX_GROUP_ITEMS = 50
+export const MAX_GROUP_ATTRIBUTES = 3
+
+/** Pode entrar num produto com variações: simples e sem vínculo. */
+export function canGroup(item: Pick<ImportedItem, 'linkState' | 'variationCount'>): boolean {
+  return (
+    item.variationCount === 0 && (item.linkState === 'sku_not_found' || item.linkState === 'no_sku')
+  )
+}
+
+export interface GroupDraft {
+  name: string
+  attributes: string[]
+  items: Array<{ id: string; mlSku: string | null; sku: string; values: string[] }>
+}
+
+export interface GroupDraftErrors {
+  name: string | null
+  attributes: string | null
+  /** Por anúncio: SKU e valores. */
+  items: Record<string, string | null>
+}
+
+/** Confere o formulário antes de mandar (o servidor confere de novo). */
+export function groupDraftErrors(draft: GroupDraft): GroupDraftErrors {
+  const name = draft.name.trim()
+  const names = draft.attributes.map((a) => a.trim())
+  let attributes: string | null = null
+  if (names.length === 0 || names.some((n) => !n))
+    attributes = 'Dê um nome a cada atributo (ex.: Cor)'
+  else if (names.some((n) => n.length > 30)) attributes = 'Use no máximo 30 caracteres no atributo'
+  else if (new Set(names.map((n) => n.toLowerCase())).size !== names.length)
+    attributes = 'Atributo repetido'
+  const combos = new Map<string, string>()
+  const items: Record<string, string | null> = {}
+  for (const item of draft.items) {
+    const values = item.values.map((v) => v.trim())
+    let error: string | null = null
+    if (!item.mlSku) error = skuInputError(item.sku)
+    if (!error && values.some((v) => !v)) error = 'Preencha os valores'
+    if (!error && values.some((v) => v.length > 50)) error = 'Use no máximo 50 caracteres no valor'
+    const key = values.join('\u0000').toLowerCase()
+    if (!error && values.every(Boolean)) {
+      if (combos.has(key)) error = 'Mesma combinação de outro anúncio'
+      else combos.set(key, item.id)
+    }
+    items[item.id] = error
+  }
+  return {
+    name: name.length < 2 || name.length > 150 ? 'O nome deve ter entre 2 e 150 caracteres' : null,
+    attributes,
+    items,
+  }
+}
+
+export function hasGroupErrors(errors: GroupDraftErrors): boolean {
+  return !!errors.name || !!errors.attributes || Object.values(errors.items).some(Boolean)
+}
+
+/** Resumo da prévia ou da criação do produto com variações. */
+export function groupSummary(report: GroupReport): string {
+  const n = report.items.length
+  const photos = report.images > 0 ? ` e ${plural(report.images, 'foto', 'fotos')}` : ''
+  if (report.status === 'error') return report.message ?? 'O produto não pode ser criado'
+  if (report.status === 'create') return `Pronto para criar com ${n} variações${photos}`
+  const stock = report.items.reduce((sum, i) => sum + (i.stockEntry ?? 0), 0)
+  return `Produto criado com ${n} variações e anúncios vinculados${stock > 0 ? `; ${stock} no estoque` : ''}`
 }

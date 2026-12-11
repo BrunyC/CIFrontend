@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   canCreateProduct,
+  canGroup,
+  groupDraftErrors,
+  groupSummary,
+  hasGroupErrors,
+  type GroupDraft,
   createSummary,
   importSummary,
   mlStatusLabel,
@@ -10,7 +15,12 @@ import {
   variationProducts,
   variationsSummary,
 } from './imported-items'
-import type { ImportedVariation, ImportStatus, ProductFromItemResult } from './imported-items-api'
+import type {
+  GroupReport,
+  ImportedVariation,
+  ImportStatus,
+  ProductFromItemResult,
+} from './imported-items-api'
 
 const status: ImportStatus = {
   mlUserId: '1',
@@ -134,5 +144,93 @@ describe('criar produtos dos anúncios', () => {
         stockError: null,
       }),
     ).toBe('1 com problema')
+  })
+})
+
+describe('produto com variações a partir de vários anúncios', () => {
+  const draft = (over: Partial<GroupDraft> = {}): GroupDraft => ({
+    name: 'Camiseta Básica',
+    attributes: ['Cor'],
+    items: [
+      { id: 'a', mlSku: 'CAM-AZ', sku: '', values: ['Azul'] },
+      { id: 'b', mlSku: null, sku: 'cam-pr', values: ['Preta'] },
+    ],
+    ...over,
+  })
+
+  it('só anúncio simples e sem vínculo entra no grupo', () => {
+    expect(canGroup({ linkState: 'no_sku', variationCount: 0 })).toBe(true)
+    expect(canGroup({ linkState: 'sku_not_found', variationCount: 0 })).toBe(true)
+    expect(canGroup({ linkState: 'linked', variationCount: 0 })).toBe(false)
+    expect(canGroup({ linkState: 'variations', variationCount: 2 })).toBe(false)
+  })
+
+  it('confere nome, atributos, SKU e combinações', () => {
+    expect(hasGroupErrors(groupDraftErrors(draft()))).toBe(false)
+    expect(groupDraftErrors(draft({ name: 'x' })).name).toMatch(/entre 2 e 150/)
+    expect(groupDraftErrors(draft({ attributes: [''] })).attributes).toMatch(/nome a cada/)
+    expect(groupDraftErrors(draft({ attributes: ['Cor', 'cor'] })).attributes).toBe(
+      'Atributo repetido',
+    )
+    const repeated = draft({
+      items: [
+        { id: 'a', mlSku: 'A', sku: '', values: ['Azul'] },
+        { id: 'b', mlSku: 'B', sku: '', values: [' azul '] },
+      ],
+    })
+    expect(groupDraftErrors(repeated).items).toEqual({
+      a: null,
+      b: 'Mesma combinação de outro anúncio',
+    })
+    const noSku = draft({
+      items: [
+        { id: 'a', mlSku: null, sku: '', values: ['Azul'] },
+        { id: 'b', mlSku: 'B', sku: '', values: [''] },
+      ],
+    })
+    expect(groupDraftErrors(noSku).items).toEqual({ a: 'Informe o SKU', b: 'Preencha os valores' })
+  })
+
+  it('resumo', () => {
+    const report: GroupReport = {
+      dryRun: true,
+      status: 'create',
+      name: 'Camiseta',
+      message: null,
+      items: [
+        {
+          id: 'a',
+          mlItemId: 'MLB1',
+          title: 'A',
+          sku: 'A',
+          values: ['Azul'],
+          status: 'ok',
+          message: null,
+          writesMlSku: false,
+          stockEntry: 3,
+        },
+        {
+          id: 'b',
+          mlItemId: 'MLB2',
+          title: 'B',
+          sku: 'B',
+          values: ['Preta'],
+          status: 'ok',
+          message: null,
+          writesMlSku: false,
+          stockEntry: 2,
+        },
+      ],
+      images: 3,
+      imageImportId: null,
+      stockError: null,
+    }
+    expect(groupSummary(report)).toBe('Pronto para criar com 2 variações e 3 fotos')
+    expect(groupSummary({ ...report, status: 'created' })).toBe(
+      'Produto criado com 2 variações e anúncios vinculados; 5 no estoque',
+    )
+    expect(groupSummary({ ...report, status: 'error', message: 'Nome já usado' })).toBe(
+      'Nome já usado',
+    )
   })
 })

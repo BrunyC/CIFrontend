@@ -126,6 +126,53 @@ export interface ProductsFromItemsReport {
   stockError: string | null
 }
 
+export interface GroupSuggestionItem {
+  id: string
+  mlItemId: string
+  title: string
+  thumbnail: string | null
+  sku: string | null
+  values: string[]
+  /** Não dá para usar este anúncio no grupo. */
+  error: string | null
+}
+
+export interface GroupSuggestion {
+  name: string
+  attributes: string[]
+  items: GroupSuggestionItem[]
+}
+
+export interface GroupInput {
+  name: string
+  attributes: string[]
+  items: Array<{ id: string; values: string[]; sku?: string }>
+}
+
+export interface GroupItemResult {
+  id: string
+  mlItemId: string
+  title: string
+  sku: string | null
+  values: string[]
+  status: 'ok' | 'error'
+  message: string | null
+  writesMlSku: boolean
+  stockEntry: number | null
+}
+
+export interface GroupReport {
+  dryRun: boolean
+  /** create: pronto (prévia); created: criado; error: nada criado. */
+  status: 'create' | 'created' | 'error'
+  name: string
+  message: string | null
+  items: GroupItemResult[]
+  images: number
+  imageImportId: string | null
+  stockError: string | null
+}
+
 export const importedKeys = {
   all: ['meli-imported'] as const,
   list: (q: ImportedItemsQuery) => ['meli-imported', 'list', q] as const,
@@ -157,6 +204,21 @@ export const importedApi = {
     api<ProductsFromItemsReport>('/mercadolivre/imported-items/products/preview', {
       method: 'POST',
       body: { items },
+    }),
+  suggestGroup: (ids: string[]) =>
+    api<GroupSuggestion>('/mercadolivre/imported-items/products/group/suggest', {
+      method: 'POST',
+      body: { ids },
+    }),
+  previewGroup: (input: GroupInput) =>
+    api<GroupReport>('/mercadolivre/imported-items/products/group/preview', {
+      method: 'POST',
+      body: input,
+    }),
+  createGroup: (input: GroupInput, initialStock: boolean) =>
+    api<GroupReport>('/mercadolivre/imported-items/products/group', {
+      method: 'POST',
+      body: { ...input, initialStock },
     }),
   createProducts: (items: ProductFromItemInput[], initialStock: boolean) =>
     api<ProductsFromItemsReport>('/mercadolivre/imported-items/products', {
