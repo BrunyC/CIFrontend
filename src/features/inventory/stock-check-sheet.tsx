@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   CircleCheck,
@@ -25,13 +26,16 @@ import {
   listingsApi,
   type StockCheckItem,
   type StockCheckState,
+  type StockCheckStatusView,
   type StockCheckView,
 } from '@/features/listings/listings-api'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { shouldAutoStart, stockCheckPercent } from './stock-check'
 import { formatQuantity } from './stock-movement'
 
 const timeFormat = new Intl.DateTimeFormat('pt-BR', { timeStyle: 'short' })
+const dayFormat = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' })
 
 /** Ordem na lista: o que pede ação primeiro. */
 const STATE_ORDER: Record<StockCheckState, number> = {
@@ -73,6 +77,16 @@ function CheckPanel() {
     queryFn: ({ signal }) => listingsApi.stockCheck(signal),
     staleTime: 0,
     refetchOnWindowFocus: false,
+    // Acompanha a conferência enquanto ela roda no servidor.
+    refetchInterval: (q) => (q.state.data?.status === 'running' ? 1500 : false),
+  })
+  const start = useMutation({
+    mutationFn: () => listingsApi.startStockCheck(),
+    onSuccess: (view) => queryClient.setQueryData(listingKeys.stockCheck(), view),
+    onError: (err) =>
+      toast.error(
+        err instanceof ApiError ? err.message : 'Não foi possível começar a conferência agora.',
+      ),
   })
   const fix = useMutation({
     mutationFn: (ids: string[]) => listingsApi.syncStock(ids),
@@ -84,13 +98,24 @@ function CheckPanel() {
       } else {
         toast.success(`Estoque reenviado ao Mercado Livre (${result.updated} item(ns)).`)
       }
-      void queryClient.invalidateQueries({ queryKey: listingKeys.stockCheck() })
+      // Confere de novo para mostrar o resultado da correção.
+      start.mutate()
     },
     onError: (err) =>
       toast.error(err instanceof ApiError ? err.message : 'Não foi possível corrigir agora.'),
   })
 
-  const data = query.data
+  // Ao abrir: confere sozinho se não há resultado ou se o último é antigo.
+  const autoStarted = useRef(false)
+  const view = query.data
+  useEffect(() => {
+    if (!view || autoStarted.current) return
+    autoStarted.current = true
+    if (shouldAutoStart(view)) start.mutate()
+  }, [view, start])
+
+  const data = view?.result ?? null
+  const running = view?.status === 'running' || start.isPending
   const divergentIds = data
     ? [...new Set(data.items.filter((i) => i.state === 'divergent').map((i) => i.listingId))]
     : []
@@ -109,6 +134,8 @@ function CheckPanel() {
       </SheetHeader>
 
       <div className="flex-1 space-y-4 overflow-y-auto px-4">
+        {view && running && <CheckProgress view={view} hasResult={!!data} />}
+
         {query.isError ? (
           <Alert variant="destructive">
             <TriangleAlert />
@@ -118,46 +145,99 @@ function CheckPanel() {
                 : 'Não foi possível conferir o estoque agora.'}
             </AlertDescription>
           </Alert>
-        ) : !data ? (
-          <div className="space-y-3" aria-label="Conferindo o estoque">
-            <div className="grid grid-cols-4 gap-2">
-              {Array.from({ length: 4 }, (_, i) => (
-                <Skeleton key={i} className="h-16" />
-              ))}
-            </div>
-            {Array.from({ length: 3 }, (_, i) => (
-              <Skeleton key={i} className="h-16 w-full" />
-            ))}
-          </div>
-        ) : data.items.length === 0 ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">
-            Nenhum anúncio publicado no Mercado Livre ainda.
-          </p>
         ) : (
-          <CheckResult
-            data={data}
-            fixing={fix.isPending}
-            onFix={() => fix.mutate(divergentIds)}
-            divergentListings={divergentIds.length}
-          />
+          view?.error &&
+          !running && (
+            <Alert variant="destructive">
+              <TriangleAlert />
+              <AlertDescription>
+                {view.error}
+                {data && ' Abaixo, o resultado da conferência anterior.'}
+              </AlertDescription>
+            </Alert>
+          )
         )}
+
+        {!query.isError &&
+          (!data ? (
+            (!view || running) && (
+              <div className="space-y-3" aria-label="Conferindo o estoque">
+                <div className="grid grid-cols-4 gap-2">
+                  {Array.from({ length: 4 }, (_, i) => (
+                    <Skeleton key={i} className="h-16" />
+                  ))}
+                </div>
+                {Array.from({ length: 3 }, (_, i) => (
+                  <Skeleton key={i} className="h-16 w-full" />
+                ))}
+              </div>
+            )
+          ) : data.items.length === 0 ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">
+              Nenhum anúncio publicado no Mercado Livre ainda.
+            </p>
+          ) : (
+            <CheckResult
+              data={data}
+              fixing={fix.isPending}
+              onFix={() => fix.mutate(divergentIds)}
+              divergentListings={divergentIds.length}
+            />
+          ))}
       </div>
 
       <SheetFooter className="flex-row items-center justify-between border-t">
         <span className="text-xs text-muted-foreground">
-          {data && `Conferido às ${timeFormat.format(new Date(data.checkedAt))}`}
+          {data && `Conferido ${checkedAtLabel(data.checkedAt)}`}
         </span>
         <Button
           variant="outline"
           size="sm"
-          onClick={() => void query.refetch()}
-          disabled={query.isFetching}
+          onClick={() => start.mutate()}
+          disabled={running || fix.isPending}
         >
-          {query.isFetching ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
-          Conferir de novo
+          {running ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}
+          {running ? 'Conferindo…' : 'Conferir de novo'}
         </Button>
       </SheetFooter>
     </>
+  )
+}
+
+/** "às 14:05" hoje; "em 10/12 às 14:05" em outro dia. */
+function checkedAtLabel(iso: string): string {
+  const date = new Date(iso)
+  const time = timeFormat.format(date)
+  return date.toDateString() === new Date().toDateString()
+    ? `às ${time}`
+    : `em ${dayFormat.format(date)} às ${time}`
+}
+
+function CheckProgress({ view, hasResult }: { view: StockCheckStatusView; hasResult: boolean }) {
+  const percent = stockCheckPercent(view)
+  return (
+    <div className="space-y-2 rounded-lg border px-3 py-2.5" aria-live="polite">
+      <p className="flex items-center gap-2 text-sm">
+        <LoaderCircle className="size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden />
+        {view.total > 0
+          ? `Conferindo ${formatQuantity(view.processed)} de ${formatQuantity(view.total)} itens no Mercado Livre…`
+          : 'Começando a conferência…'}
+      </p>
+      <div
+        className="h-2 overflow-hidden rounded-full bg-muted"
+        role="progressbar"
+        aria-label="Andamento da conferência"
+        aria-valuenow={percent}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <div className="h-full bg-primary transition-[width]" style={{ width: `${percent}%` }} />
+      </div>
+      <p className="text-xs text-muted-foreground">
+        A conferência continua no servidor mesmo se você fechar esta janela.
+        {hasResult && ' Abaixo, o resultado da conferência anterior.'}
+      </p>
+    </div>
   )
 }
 
