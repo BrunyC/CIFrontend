@@ -380,8 +380,8 @@ export function AttributeGridPage() {
         <Alert variant="warning">
           <TriangleAlert />
           <AlertDescription>
-            Esta categoria exige tabela de medidas (moda), que ainda não é suportada: os rascunhos
-            dela continuam pendentes mesmo com os atributos preenchidos.
+            Esta categoria exige tabela de medidas (moda): depois de preencher gênero e marca aqui,
+            escolha ou crie a tabela em cada rascunho (abra o rascunho, seção “Tabela de medidas”).
           </AlertDescription>
         </Alert>
       )}
