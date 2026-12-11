@@ -460,6 +460,24 @@ export interface StockCheckView {
   items: StockCheckItem[]
 }
 
+/**
+ * Situação da conferência, que roda em segundo plano no servidor:
+ * `interrupted` = parou no meio (serviço reiniciado).
+ */
+export type StockCheckStatus = 'idle' | 'running' | 'done' | 'failed' | 'interrupted'
+
+export interface StockCheckStatusView {
+  status: StockCheckStatus
+  startedAt: string | null
+  finishedAt: string | null
+  /** Itens lidos no Mercado Livre e total da conferência atual (ou da última). */
+  processed: number
+  total: number
+  error: string | null
+  /** Último resultado completo; continua disponível enquanto outra conferência roda. */
+  result: StockCheckView | null
+}
+
 export interface BulkStatusResult {
   updated: number
   failed: Array<{ id: string; title: string | null; message: string }>
@@ -527,9 +545,12 @@ export const listingsApi = {
   close: (id: string) =>
     api<ListingView>(`/mercadolivre/listings/${enc(id)}/close`, { method: 'POST' }),
 
-  /** Compara a quantidade de cada item publicado no ML com o disponível da plataforma. */
+  /** Andamento e último resultado da conferência do estoque com o ML. */
   stockCheck: (signal?: AbortSignal) =>
-    api<StockCheckView>('/mercadolivre/stock-check', { signal }),
+    api<StockCheckStatusView>('/mercadolivre/stock-check', { signal }),
+
+  /** Começa a conferência em segundo plano (ou devolve a que já está rodando). */
+  startStockCheck: () => api<StockCheckStatusView>('/mercadolivre/stock-check', { method: 'POST' }),
 
   /** Reenvia ao ML o disponível atual dos anúncios (corrige divergências). */
   syncStock: (ids: string[]) =>
