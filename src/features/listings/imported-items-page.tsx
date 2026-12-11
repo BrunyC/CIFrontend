@@ -6,6 +6,7 @@ import {
   Download,
   ExternalLink,
   Info,
+  Layers,
   LoaderCircle,
   PackagePlus,
   RefreshCw,
@@ -60,9 +61,13 @@ import {
   type ImportedVariation,
 } from './imported-items-api'
 import { CreateProductsDialog } from './create-products-dialog'
+import { GroupProductsDialog } from './group-products-dialog'
 import {
   canCreateProduct,
+  canGroup,
   importSummary,
+  MAX_GROUP_ITEMS,
+  MIN_GROUP_ITEMS,
   LINK_REASONS,
   LINK_TABS,
   MAX_CREATE_PRODUCTS,
@@ -94,6 +99,7 @@ export function ImportedItemsPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [confirm, setConfirm] = useState<ImportedItem[] | null>(null)
   const [creating, setCreating] = useState<ImportedItem[] | null>(null)
+  const [grouping, setGrouping] = useState<ImportedItem[] | null>(null)
 
   const q = {
     state: tab === 'all' ? undefined : (tab as ImportedLinkState),
@@ -181,15 +187,18 @@ export function ImportedItemsPage() {
   const selectedRows = rows.filter((r) => selected.has(r.id))
   const selectedSyncable = canSync ? selectedRows.filter((r) => r.stockSyncable) : []
   const selectedCreatable = canCreate ? selectedRows.filter(canCreateProduct) : []
+  const selectedGroupable = canCreate ? selectedRows.filter(canGroup) : []
   const allSelected = selectable.length > 0 && selectable.every((r) => selected.has(r.id))
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
   const nothingImported = data && data.counts.all === 0 && !debounced
 
   function setRow(id: string, checked: boolean) {
-    const next = new Set(selected)
-    if (checked) next.add(id)
-    else next.delete(id)
-    setSelected(next)
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (checked) next.add(id)
+      else next.delete(id)
+      return next
+    })
   }
 
   function askCreate(items: ImportedItem[]) {
@@ -334,6 +343,22 @@ export function ImportedItemsPage() {
                   {selectedCreatable.length === 1
                     ? 'Criar produto'
                     : `Criar ${selectedCreatable.length} produtos`}
+                </Button>
+              )}
+              {selectedGroupable.length >= MIN_GROUP_ITEMS && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    if (selectedGroupable.length > MAX_GROUP_ITEMS) {
+                      toast.error(`Escolha até ${MAX_GROUP_ITEMS} anúncios por produto`)
+                      return
+                    }
+                    setGrouping(selectedGroupable)
+                  }}
+                >
+                  <Layers />
+                  Juntar num produto com variações
                 </Button>
               )}
               {selectedSyncable.length > 0 && (
@@ -490,6 +515,14 @@ export function ImportedItemsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <GroupProductsDialog
+        items={grouping}
+        onClose={() => {
+          setGrouping(null)
+          setSelected(new Set())
+        }}
+      />
 
       <CreateProductsDialog
         items={creating}
