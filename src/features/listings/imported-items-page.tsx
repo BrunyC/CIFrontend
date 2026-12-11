@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
+  ChevronRight,
   CircleAlert,
   Download,
   ExternalLink,
@@ -10,7 +11,7 @@ import {
   RefreshCw,
   Search,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { EmptyFilterResult } from '@/components/empty-filter-result'
@@ -56,6 +57,7 @@ import {
   importedKeys,
   type ImportedItem,
   type ImportedLinkState,
+  type ImportedVariation,
 } from './imported-items-api'
 import { CreateProductsDialog } from './create-products-dialog'
 import {
@@ -66,6 +68,8 @@ import {
   MAX_CREATE_PRODUCTS,
   mlStatusLabel,
   stockDiffers,
+  variationProducts,
+  variationsSummary,
 } from './imported-items'
 
 const PAGE_SIZE = 20
@@ -518,105 +522,204 @@ function ItemRow({
   busy: boolean
   onToggle: (enabled: boolean) => void
 }) {
+  const [open, setOpen] = useState(false)
+  const hasVariations = item.variations.length > 0
   return (
-    <TableRow>
-      <TableCell className="pl-6">
-        {selectable && (
-          <Checkbox
-            checked={checked}
-            onCheckedChange={(c) => onCheck(c === true)}
-            aria-label={`Selecionar ${item.title}`}
-          />
-        )}
-      </TableCell>
-      <TableCell>
-        <div className="flex items-center gap-3">
-          <ProductThumbnail url={item.thumbnail} alt="" />
-          <div className="min-w-0">
-            <p className="max-w-56 truncate font-medium">{item.title}</p>
-            <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-              {item.permalink ? (
-                <a
-                  href={item.permalink}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 font-mono hover:underline"
+    <Fragment>
+      <TableRow>
+        <TableCell className="pl-6">
+          {selectable && (
+            <Checkbox
+              checked={checked}
+              onCheckedChange={(c) => onCheck(c === true)}
+              aria-label={`Selecionar ${item.title}`}
+            />
+          )}
+        </TableCell>
+        <TableCell>
+          <div className="flex items-center gap-3">
+            <ProductThumbnail url={item.thumbnail} alt="" />
+            <div className="min-w-0">
+              <p className="max-w-56 truncate font-medium">{item.title}</p>
+              <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                {item.permalink ? (
+                  <a
+                    href={item.permalink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-mono hover:underline"
+                  >
+                    {item.mlItemId}
+                    <ExternalLink className="size-3" />
+                  </a>
+                ) : (
+                  <span className="font-mono">{item.mlItemId}</span>
+                )}
+                <span>{mlStatusLabel(item.status)}</span>
+                {item.sku && <span className="font-mono">SKU {item.sku}</span>}
+                {item.fulfillment && <Badge variant="outline">Full</Badge>}
+              </p>
+              {hasVariations && (
+                <button
+                  type="button"
+                  onClick={() => setOpen(!open)}
+                  aria-expanded={open}
+                  className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                 >
-                  {item.mlItemId}
-                  <ExternalLink className="size-3" />
-                </a>
-              ) : (
-                <span className="font-mono">{item.mlItemId}</span>
+                  <ChevronRight
+                    className={cn('size-3 transition-transform', open && 'rotate-90')}
+                  />
+                  {item.variations.length} {item.variations.length === 1 ? 'variação' : 'variações'}
+                </button>
               )}
-              <span>{mlStatusLabel(item.status)}</span>
-              {item.sku && <span className="font-mono">SKU {item.sku}</span>}
-              {item.fulfillment && <Badge variant="outline">Full</Badge>}
-            </p>
+            </div>
           </div>
+        </TableCell>
+        <TableCell className="hidden lg:table-cell">
+          {hasVariations ? (
+            <VariationsProduct item={item} />
+          ) : item.link ? (
+            <Link to={`/produtos/${item.link.productId}`} className="hover:underline">
+              <span className="block max-w-56 truncate">{item.link.productName}</span>
+              {item.link.label && (
+                <span className="block text-xs text-muted-foreground">{item.link.label}</span>
+              )}
+            </Link>
+          ) : (
+            <div className="max-w-56 space-y-1">
+              <span className="block text-xs text-warning-foreground">
+                {LINK_REASONS[item.linkState as Exclude<ImportedLinkState, 'linked'>]}
+              </span>
+              {onCreate && (
+                <Button size="xs" variant="outline" onClick={onCreate}>
+                  <PackagePlus />
+                  Criar produto
+                </Button>
+              )}
+            </div>
+          )}
+        </TableCell>
+        <TableCell className="hidden text-right tabular-nums md:table-cell">
+          {item.price === null ? '—' : formatMoney(item.price)}
+        </TableCell>
+        <TableCell className="text-center tabular-nums">{item.mlQuantity ?? '—'}</TableCell>
+        <TableCell
+          className={cn(
+            'text-center tabular-nums',
+            stockDiffers(item) && !item.stockSync && 'font-medium text-warning-foreground',
+          )}
+        >
+          {item.available ?? '—'}
+        </TableCell>
+        <TableCell className="pr-6 pl-6">
+          {item.stockSyncable || item.stockSync ? (
+            <div className="flex items-center gap-2">
+              <Switch
+                checked={item.stockSync}
+                disabled={!canSync || busy}
+                onCheckedChange={onToggle}
+                aria-label={`Sincronização de estoque de ${item.title}`}
+              />
+              <span className="text-xs text-muted-foreground">
+                {item.stockError ? (
+                  <span className="text-destructive" title={item.stockError}>
+                    ML recusou
+                  </span>
+                ) : item.stockSync ? (
+                  item.stockSyncedAt ? (
+                    `Enviado ${dateTime.format(new Date(item.stockSyncedAt))}`
+                  ) : (
+                    'Ligado'
+                  )
+                ) : (
+                  'Desligado'
+                )}
+              </span>
+            </div>
+          ) : (
+            <span className="text-xs text-muted-foreground">
+              {item.fulfillment ? 'Estoque no Full' : '—'}
+            </span>
+          )}
+        </TableCell>
+      </TableRow>
+      {open && item.variations.map((v) => <VariationRow key={v.mlVariationId} variation={v} />)}
+    </Fragment>
+  )
+}
+
+/** Coluna "Produto no catálogo" de um anúncio com variações. */
+function VariationsProduct({ item }: { item: ImportedItem }) {
+  const products = variationProducts(item)
+  const allLinked = item.linkState === 'linked'
+  return (
+    <div className="max-w-56 space-y-0.5">
+      {products.slice(0, 1).map((p) => (
+        <Link
+          key={p.productId}
+          to={`/produtos/${p.productId}`}
+          className="block truncate hover:underline"
+        >
+          {p.productName}
+          {products.length > 1 && (
+            <span className="text-muted-foreground"> +{products.length - 1}</span>
+          )}
+        </Link>
+      ))}
+      <span
+        className={cn(
+          'block text-xs',
+          allLinked ? 'text-muted-foreground' : 'text-warning-foreground',
+        )}
+      >
+        {variationsSummary(item)}
+      </span>
+      {!allLinked && (
+        <span className="block text-xs text-muted-foreground">{LINK_REASONS.variations}</span>
+      )}
+    </div>
+  )
+}
+
+/** Linha de uma variação, aberta abaixo do anúncio. */
+function VariationRow({ variation: v }: { variation: ImportedVariation }) {
+  const differs = stockDiffers(v)
+  return (
+    <TableRow className="bg-muted/30 hover:bg-muted/30">
+      <TableCell className="pl-6" />
+      <TableCell>
+        <div className="pl-14">
+          <p className="max-w-56 truncate text-sm">{v.label || `Variação ${v.mlVariationId}`}</p>
+          <p className="font-mono text-xs text-muted-foreground">
+            {v.sku ? `SKU ${v.sku}` : 'Sem SKU'}
+          </p>
         </div>
       </TableCell>
       <TableCell className="hidden lg:table-cell">
-        {item.link ? (
-          <Link to={`/produtos/${item.link.productId}`} className="hover:underline">
-            <span className="block max-w-56 truncate">{item.link.productName}</span>
-            {item.link.label && (
-              <span className="block text-xs text-muted-foreground">{item.link.label}</span>
+        {v.link ? (
+          <Link to={`/produtos/${v.link.productId}`} className="hover:underline">
+            <span className="block max-w-56 truncate">{v.link.productName}</span>
+            {v.link.label && (
+              <span className="block text-xs text-muted-foreground">{v.link.label}</span>
             )}
           </Link>
         ) : (
-          <div className="max-w-56 space-y-1">
-            <span className="block text-xs text-warning-foreground">
-              {LINK_REASONS[item.linkState as Exclude<ImportedLinkState, 'linked'>]}
-            </span>
-            {onCreate && (
-              <Button size="xs" variant="outline" onClick={onCreate}>
-                <PackagePlus />
-                Criar produto
-              </Button>
-            )}
-          </div>
+          <span className="block max-w-56 text-xs text-warning-foreground">
+            {v.sku ? LINK_REASONS.sku_not_found : LINK_REASONS.no_sku}
+          </span>
         )}
       </TableCell>
-      <TableCell className="hidden text-right tabular-nums md:table-cell">
-        {item.price === null ? '—' : formatMoney(item.price)}
-      </TableCell>
-      <TableCell className="text-center tabular-nums">{item.mlQuantity ?? '—'}</TableCell>
+      <TableCell className="hidden md:table-cell" />
+      <TableCell className="text-center tabular-nums">{v.mlQuantity ?? '—'}</TableCell>
       <TableCell
-        className={cn(
-          'text-center tabular-nums',
-          stockDiffers(item) && !item.stockSync && 'font-medium text-warning-foreground',
-        )}
+        className={cn('text-center tabular-nums', differs && 'font-medium text-warning-foreground')}
       >
-        {item.available ?? '—'}
+        {v.available ?? '—'}
       </TableCell>
-      <TableCell className="pr-6 pl-6">
-        {item.stockSyncable || item.stockSync ? (
-          <div className="flex items-center gap-2">
-            <Switch
-              checked={item.stockSync}
-              disabled={!canSync || busy}
-              onCheckedChange={onToggle}
-              aria-label={`Sincronização de estoque de ${item.title}`}
-            />
-            <span className="text-xs text-muted-foreground">
-              {item.stockError ? (
-                <span className="text-destructive" title={item.stockError}>
-                  ML recusou
-                </span>
-              ) : item.stockSync ? (
-                item.stockSyncedAt ? (
-                  `Enviado ${dateTime.format(new Date(item.stockSyncedAt))}`
-                ) : (
-                  'Ligado'
-                )
-              ) : (
-                'Desligado'
-              )}
-            </span>
-          </div>
-        ) : (
-          <span className="text-xs text-muted-foreground">
-            {item.fulfillment ? 'Estoque no Full' : '—'}
+      <TableCell className="pr-6 pl-6 text-xs">
+        {v.stockError && (
+          <span className="text-destructive" title={v.stockError}>
+            ML recusou
           </span>
         )}
       </TableCell>

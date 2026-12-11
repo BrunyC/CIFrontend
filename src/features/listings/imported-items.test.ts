@@ -7,8 +7,10 @@ import {
   normalizeSkuInput,
   skuInputError,
   stockDiffers,
+  variationProducts,
+  variationsSummary,
 } from './imported-items'
-import type { ImportStatus, ProductFromItemResult } from './imported-items-api'
+import type { ImportedVariation, ImportStatus, ProductFromItemResult } from './imported-items-api'
 
 const status: ImportStatus = {
   mlUserId: '1',
@@ -50,6 +52,30 @@ describe('anúncios importados', () => {
     expect(stockDiffers({ available: 19, mlQuantity: 4 })).toBe(true)
     expect(stockDiffers({ available: 4, mlQuantity: 4 })).toBe(false)
     expect(stockDiffers({ available: null, mlQuantity: 4 })).toBe(false)
+  })
+
+  it('variações vinculadas e produtos delas', () => {
+    const variation = (id: string, productId: string | null): ImportedVariation => ({
+      mlVariationId: id,
+      label: id,
+      sku: id,
+      mlQuantity: 1,
+      link: productId
+        ? { variantId: `v-${id}`, productId, productName: `Produto ${productId}`, label: id }
+        : null,
+      available: productId ? 1 : null,
+      stockQuantity: null,
+      stockError: null,
+    })
+    expect(variationsSummary({ variations: [] })).toBeNull()
+    expect(variationsSummary({ variations: [variation('1', 'p1')] })).toBe('1 variação vinculada')
+    const mixed = [variation('1', 'p1'), variation('2', 'p1'), variation('3', null)]
+    expect(variationsSummary({ variations: mixed })).toBe('2 de 3 variações vinculadas')
+    expect(variationsSummary({ variations: mixed.slice(0, 2) })).toBe('2 variações vinculadas')
+    expect(variationProducts({ variations: [...mixed, variation('4', 'p2')] })).toEqual([
+      { productId: 'p1', productName: 'Produto p1' },
+      { productId: 'p2', productName: 'Produto p2' },
+    ])
   })
 })
 

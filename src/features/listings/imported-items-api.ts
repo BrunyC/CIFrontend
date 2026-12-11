@@ -2,6 +2,27 @@ import { api } from '@/lib/api'
 
 export type ImportedLinkState = 'linked' | 'no_sku' | 'sku_not_found' | 'variations'
 
+export interface ImportedItemLink {
+  variantId: string
+  productId: string
+  productName: string
+  label: string
+}
+
+/** Variação de um anúncio no formato antigo (cor, tamanho...). */
+export interface ImportedVariation {
+  mlVariationId: string
+  /** Combinação, ex.: "Azul / M". */
+  label: string
+  sku: string | null
+  mlQuantity: number | null
+  link: ImportedItemLink | null
+  /** Disponível na plataforma (só vinculadas). */
+  available: number | null
+  stockQuantity: number | null
+  stockError: string | null
+}
+
 export interface ImportedItem {
   id: string
   mlUserId: string
@@ -19,8 +40,8 @@ export interface ImportedItem {
   variationCount: number
   fulfillment: boolean
   linkState: ImportedLinkState
-  link: { variantId: string; productId: string; productName: string; label: string } | null
-  /** Disponível na plataforma (só vinculados). */
+  link: ImportedItemLink | null
+  /** Disponível na plataforma (só vinculados; com variações, a soma delas). */
   available: number | null
   stockSync: boolean
   stockQuantity: number | null
@@ -28,6 +49,8 @@ export interface ImportedItem {
   stockError: string | null
   /** Dá para ligar a sincronização de estoque. */
   stockSyncable: boolean
+  /** Variações (formato antigo); vazio no anúncio simples. */
+  variations: ImportedVariation[]
 }
 
 export interface ImportStatus {

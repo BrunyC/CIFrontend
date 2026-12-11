@@ -10,14 +10,14 @@ export const LINK_TABS: Array<{ value: ImportedLinkState | 'all'; label: string 
   { value: 'linked', label: 'Vinculados' },
   { value: 'sku_not_found', label: 'SKU fora do catálogo' },
   { value: 'no_sku', label: 'Sem SKU' },
-  { value: 'variations', label: 'Com variações' },
+  { value: 'variations', label: 'Variações a vincular' },
 ]
 
 /** Por que o anúncio não está vinculado (e o que fazer). */
 export const LINK_REASONS: Record<Exclude<ImportedLinkState, 'linked'>, string> = {
   sku_not_found: 'Este SKU não está no catálogo',
   no_sku: 'O anúncio não tem SKU no Mercado Livre',
-  variations: 'Anúncio com variações no formato antigo: vínculo ainda não disponível',
+  variations: 'Falta vincular variações: cadastre no catálogo o SKU de cada uma',
 }
 
 const ML_STATUS: Record<string, string> = {
@@ -35,6 +35,28 @@ export function mlStatusLabel(status: string): string {
 /** Estoque no ML diferente do disponível na plataforma (vale conferir). */
 export function stockDiffers(item: Pick<ImportedItem, 'available' | 'mlQuantity'>): boolean {
   return item.available !== null && item.mlQuantity !== null && item.available !== item.mlQuantity
+}
+
+/** "3 de 4 variações vinculadas" (null no anúncio simples). */
+export function variationsSummary(item: Pick<ImportedItem, 'variations'>): string | null {
+  const total = item.variations.length
+  if (total === 0) return null
+  const linked = item.variations.filter((v) => v.link).length
+  if (linked === total) {
+    return total === 1 ? '1 variação vinculada' : `${total} variações vinculadas`
+  }
+  return `${linked} de ${total} ${total === 1 ? 'variação vinculada' : 'variações vinculadas'}`
+}
+
+/** Produtos do catálogo das variações vinculadas (sem repetir). */
+export function variationProducts(
+  item: Pick<ImportedItem, 'variations'>,
+): Array<{ productId: string; productName: string }> {
+  const seen = new Map<string, string>()
+  for (const v of item.variations) {
+    if (v.link && !seen.has(v.link.productId)) seen.set(v.link.productId, v.link.productName)
+  }
+  return [...seen].map(([productId, productName]) => ({ productId, productName }))
 }
 
 /** Resumo da última importação de uma conta. */
