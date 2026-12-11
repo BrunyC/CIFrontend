@@ -17,7 +17,7 @@ export const LINK_TABS: Array<{ value: ImportedLinkState | 'all'; label: string 
 export const LINK_REASONS: Record<Exclude<ImportedLinkState, 'linked'>, string> = {
   sku_not_found: 'Este SKU não está no catálogo',
   no_sku: 'O anúncio não tem SKU no Mercado Livre',
-  variations: 'Falta vincular variações: cadastre no catálogo o SKU de cada uma',
+  variations: 'Falta vincular variações: crie o produto com elas ou cadastre os SKUs no catálogo',
 }
 
 const ML_STATUS: Record<string, string> = {
@@ -83,9 +83,16 @@ export function importSummary(status: ImportStatus): string {
 /** Anúncios por vez na criação de produtos (cada um é lido no ML). */
 export const MAX_CREATE_PRODUCTS = 50
 
-/** Dá para criar o produto do anúncio (SKU fora do catálogo ou sem SKU). */
+/**
+ * Dá para criar o produto do anúncio: SKU fora do catálogo, sem SKU ou com
+ * variações ainda não vinculadas (o produto nasce com as variações).
+ */
 export function canCreateProduct(item: Pick<ImportedItem, 'linkState'>): boolean {
-  return item.linkState === 'sku_not_found' || item.linkState === 'no_sku'
+  return (
+    item.linkState === 'sku_not_found' ||
+    item.linkState === 'no_sku' ||
+    item.linkState === 'variations'
+  )
 }
 
 const SKU_PATTERN = /^[A-Z0-9][A-Z0-9._\-/]{0,59}$/

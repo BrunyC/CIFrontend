@@ -69,7 +69,7 @@ function CreateForm({ items, onClose }: { items: ImportedItem[]; onClose: () => 
   /** Prévia (conferida) ou resultado (criado). Editar descarta a prévia. */
   const [report, setReport] = useState<ProductsFromItemsReport | null>(null)
 
-  const needsSku = items.filter((i) => !i.sku)
+  const needsSku = items.filter((i) => !i.sku && i.variationCount === 0)
   const errors = Object.fromEntries(
     items.map((i) => {
       const draft = drafts[i.id]
@@ -81,7 +81,7 @@ function CreateForm({ items, onClose }: { items: ImportedItem[]; onClose: () => 
             name.length < 2 || name.length > NAME_MAX
               ? `O nome deve ter entre 2 e ${NAME_MAX} caracteres`
               : null,
-          sku: i.sku ? null : skuInputError(draft.sku),
+          sku: i.sku || i.variationCount > 0 ? null : skuInputError(draft.sku),
         },
       ]
     }),
@@ -92,7 +92,7 @@ function CreateForm({ items, onClose }: { items: ImportedItem[]; onClose: () => 
     items.map((i) => ({
       id: i.id,
       name: drafts[i.id].name.trim(),
-      ...(!i.sku && { sku: normalizeSkuInput(drafts[i.id].sku) }),
+      ...(!i.sku && i.variationCount === 0 && { sku: normalizeSkuInput(drafts[i.id].sku) }),
     }))
 
   const preview = useMutation({
@@ -282,20 +282,30 @@ function ItemFields({
           />
           {errors.name && <FieldError>{errors.name}</FieldError>}
         </Field>
-        <Field data-invalid={!!errors.sku}>
-          <FieldLabel htmlFor={`sku-${item.id}`}>SKU</FieldLabel>
-          <Input
-            id={`sku-${item.id}`}
-            className="font-mono uppercase"
-            value={draft.sku}
-            maxLength={60}
-            disabled={disabled || !!item.sku}
-            placeholder="Ex.: CANECA-300"
-            aria-invalid={!!errors.sku}
-            onChange={(e) => onChange({ sku: e.target.value })}
-          />
-          {errors.sku && <FieldError>{errors.sku}</FieldError>}
-        </Field>
+        {item.variationCount > 0 ? (
+          <Field>
+            <FieldLabel>SKU</FieldLabel>
+            <p className="text-sm text-muted-foreground">
+              {item.variationCount} {item.variationCount === 1 ? 'variação' : 'variações'}, cada uma
+              com o SKU do Mercado Livre
+            </p>
+          </Field>
+        ) : (
+          <Field data-invalid={!!errors.sku}>
+            <FieldLabel htmlFor={`sku-${item.id}`}>SKU</FieldLabel>
+            <Input
+              id={`sku-${item.id}`}
+              className="font-mono uppercase"
+              value={draft.sku}
+              maxLength={60}
+              disabled={disabled || !!item.sku}
+              placeholder="Ex.: CANECA-300"
+              aria-invalid={!!errors.sku}
+              onChange={(e) => onChange({ sku: e.target.value })}
+            />
+            {errors.sku && <FieldError>{errors.sku}</FieldError>}
+          </Field>
+        )}
       </div>
       {result && Icon && (
         <p
@@ -318,8 +328,11 @@ function ItemFields({
 }
 
 function resultText(result: ProductFromItemResult): string {
-  const photos =
-    result.images > 0 ? ` com ${result.images} ${result.images === 1 ? 'foto' : 'fotos'}` : ''
+  const parts = [
+    result.variants > 0 && `${result.variants} ${result.variants === 1 ? 'variação' : 'variações'}`,
+    result.images > 0 && `${result.images} ${result.images === 1 ? 'foto' : 'fotos'}`,
+  ].filter(Boolean)
+  const photos = parts.length > 0 ? ` com ${parts.join(' e ')}` : ''
   switch (result.status) {
     case 'create':
       return `Pronto para criar${photos}.`
