@@ -14,6 +14,7 @@ import {
   Play,
   RefreshCw,
   Rocket,
+  Ruler,
   Search,
   Table2,
   Trash2,
@@ -375,6 +376,12 @@ export function ListingsPage() {
         description="Seus anúncios nos canais de venda. Revise as pendências dos rascunhos e ajuste vários de uma vez."
         actions={
           <>
+            <Button variant="outline" asChild>
+              <Link to="/anuncios/tabelas-de-medidas">
+                <Ruler />
+                Tabelas de medidas
+              </Link>
+            </Button>
             <Button variant="outline" asChild>
               <Link to="/anuncios/importados">
                 <Download />

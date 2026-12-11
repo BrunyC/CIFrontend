@@ -409,6 +409,56 @@ export interface CreateSizeChartInput {
   rows: Array<Record<string, string>>
 }
 
+/** Anúncio da plataforma que usa uma tabela de medidas. */
+export interface SizeChartUsage {
+  id: string
+  title: string
+  status: ListingStatus
+}
+
+/** Tabela da conta, com os anúncios que a usam. */
+export interface AccountSizeChart extends SizeChartView {
+  domainId: string
+  /** Criada pelo vendedor nesta conta (as do ML e de marcas não mudam). */
+  editable: boolean
+  usedBy: SizeChartUsage[]
+}
+
+/** Tipo de produto e gênero dos anúncios: a busca do ML lista tabelas assim. */
+export interface AccountSizeChartGroup {
+  domainId: string
+  /** Nome da categoria de um anúncio deste tipo de produto. */
+  label: string
+  gender: { id: string; name: string }
+  /** Marca de um anúncio (sugestão para tabelas novas). */
+  brand: string
+  /** Há anúncios deste tipo e gênero (false = só tabela usada fora dele). */
+  fromListings: boolean
+  charts: AccountSizeChart[]
+}
+
+export interface AccountSizeCharts {
+  mlUserId: string
+  measureTypeNames: Record<MeasureType, string>
+  groups: AccountSizeChartGroup[]
+}
+
+export interface AccountSizeChartDetail {
+  mlUserId: string
+  chart: AccountSizeChart
+  gender: { id: string; name: string } | null
+  brand: string | null
+  /** Colunas do tipo de produto (null = o ML não informou). */
+  spec: SizeGridSpec | null
+  measureTypeNames: Record<MeasureType, string>
+}
+
+export interface CreateAccountSizeChartInput extends CreateSizeChartInput {
+  domainId: string
+  genderId: string
+  brand: string
+}
+
 /** Chaves de cache do React Query. */
 export const listingKeys = {
   /** Todas as listas (invalidar depois de criar/alterar em lote). */
@@ -418,6 +468,12 @@ export const listingKeys = {
   detail: (id: string) => ['meli-listing', id] as const,
   category: (id: string) => ['meli-category', id] as const,
   sizeCharts: (id: string) => ['meli-listing-size-charts', id] as const,
+  /** Tabelas de medidas da conta (página própria). */
+  accountSizeCharts: (mlUserId: string) => ['meli-size-charts', mlUserId] as const,
+  accountSizeChart: (mlUserId: string, chartId: string) =>
+    ['meli-size-charts', mlUserId, chartId] as const,
+  sizeChartSpec: (mlUserId: string, domainId: string, genderId: string) =>
+    ['meli-size-charts', mlUserId, 'spec', domainId, genderId] as const,
   bulkJob: (id: string) => ['meli-listing-bulk', id] as const,
   stockCheck: () => ['meli-stock-check'] as const,
 }
@@ -600,6 +656,57 @@ export const listingsApi = {
       method: 'PUT',
       body: { chartId },
     }),
+
+  /** Tabelas de medidas da conta, por tipo de produto e gênero dos anúncios. */
+  accountSizeCharts: (mlUserId: string, signal?: AbortSignal) =>
+    api<AccountSizeCharts>(`/mercadolivre/size-charts?mlUserId=${enc(mlUserId)}`, { signal }),
+
+  accountSizeChart: (mlUserId: string, chartId: string, signal?: AbortSignal) =>
+    api<AccountSizeChartDetail>(
+      `/mercadolivre/size-charts/${enc(chartId)}?mlUserId=${enc(mlUserId)}`,
+      { signal },
+    ),
+
+  /** Colunas pedidas pelo ML para criar uma tabela do tipo de produto e gênero. */
+  sizeChartSpec: (mlUserId: string, domainId: string, genderId: string, signal?: AbortSignal) =>
+    api<{ spec: SizeGridSpec; measureTypeNames: Record<MeasureType, string> }>(
+      `/mercadolivre/size-charts/spec?mlUserId=${enc(mlUserId)}&domainId=${enc(domainId)}&genderId=${enc(genderId)}`,
+      { signal },
+    ),
+
+  createAccountSizeChart: (mlUserId: string, input: CreateAccountSizeChartInput) =>
+    api<AccountSizeChartDetail>('/mercadolivre/size-charts', {
+      method: 'POST',
+      body: { ...input, mlUserId },
+    }),
+
+  renameSizeChart: (mlUserId: string, chartId: string, name: string) =>
+    api<AccountSizeChartDetail>(`/mercadolivre/size-charts/${enc(chartId)}`, {
+      method: 'PUT',
+      body: { name, mlUserId },
+    }),
+
+  /** Inclui um tamanho (vale para todos os anúncios que usam a tabela). */
+  addSizeChartRow: (mlUserId: string, chartId: string, values: Record<string, string>) =>
+    api<AccountSizeChartDetail>(`/mercadolivre/size-charts/${enc(chartId)}/rows`, {
+      method: 'POST',
+      body: { values, mlUserId },
+    }),
+
+  /** Corrige medidas de um tamanho: só as colunas alteradas (rowId "tabela:número"). */
+  updateSizeChartRow: (
+    mlUserId: string,
+    chartId: string,
+    rowId: string,
+    values: Record<string, string>,
+  ) =>
+    api<AccountSizeChartDetail>(
+      `/mercadolivre/size-charts/${enc(chartId)}/rows/${enc(rowId.split(':').pop() ?? '')}`,
+      {
+        method: 'PUT',
+        body: { values, mlUserId },
+      },
+    ),
 
   suggestCategories: (title: string, signal?: AbortSignal) =>
     api<CategorySuggestion[]>(`/mercadolivre/categories/suggest?title=${enc(title)}`, { signal }),

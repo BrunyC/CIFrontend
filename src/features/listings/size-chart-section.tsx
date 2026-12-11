@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleAlert, LoaderCircle, Plus, Ruler, X } from 'lucide-react'
+import { CircleAlert, LoaderCircle, Pencil, Plus, Ruler, X } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -14,46 +15,22 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import {
   listingKeys,
   listingsApi,
+  type CreateSizeChartInput,
   type ListingView,
   type MeasureType,
   type SizeChartsOverview,
   type SizeChartView,
-  type SizeGridField,
 } from './listings-api'
-import {
-  cleanRow,
-  fieldLabel,
-  initialRows,
-  listingSizes,
-  rowFieldsFor,
-  sizesOutside,
-  type ChartRowDraft,
-} from './size-chart'
+import { listingSizes, sizesOutside } from './size-chart'
+import { SizeChartForm } from './size-chart-form'
 
 interface VariantLike {
   status?: string
@@ -147,6 +124,14 @@ export function SizeChartSection({ listing, variants, dirty, pending }: SizeChar
             <Ruler />
             {chart ? 'Trocar tabela' : 'Escolher ou criar tabela'}
           </Button>
+          {chart && (
+            <Button type="button" variant="ghost" asChild>
+              <Link to="/anuncios/tabelas-de-medidas">
+                <Pencil />
+                Editar medidas
+              </Link>
+            </Button>
+          )}
           {chart && (
             <Button
               type="button"
@@ -379,26 +364,10 @@ function ChartEditor({
 }) {
   const queryClient = useQueryClient()
   const { spec } = overview
-  const [name, setName] = useState(() =>
-    `${listing.categoryName ?? 'Tabela'} ${overview.gender.name} ${overview.brand}`.slice(0, 60),
-  )
-  const [measureType, setMeasureType] = useState<MeasureType | null>(spec.measureTypes[0] ?? null)
-  const [mainAttributeId, setMainAttributeId] = useState(spec.mainCandidates[0])
-  const [chartAttributes, setChartAttributes] = useState<Record<string, string>>({})
-  const fields = rowFieldsFor(spec, measureType)
-  const [rows, setRows] = useState<ChartRowDraft[]>(() =>
-    initialRows(listingSizes(listing, variants, mainAttributeId), fields, mainAttributeId),
-  )
+  const mainAttributeId = spec.mainCandidates[0]
 
   const create = useMutation({
-    mutationFn: () =>
-      listingsApi.createSizeChart(listing.id, {
-        name,
-        measureType,
-        mainAttributeId,
-        attributes: cleanRow(chartAttributes),
-        rows: rows.map(cleanRow),
-      }),
+    mutationFn: (input: CreateSizeChartInput) => listingsApi.createSizeChart(listing.id, input),
     onSuccess: (updated) => {
       queryClient.setQueryData(listingKeys.detail(listing.id), updated)
       void queryClient.invalidateQueries({ queryKey: listingKeys.sizeCharts(listing.id) })
@@ -407,229 +376,20 @@ function ChartEditor({
     },
   })
 
-  const setCell = (index: number, id: string, value: string) =>
-    setRows((prev) => prev.map((row, i) => (i === index ? { ...row, [id]: value } : row)))
-
   return (
-    <>
-      <DialogHeader>
-        <DialogTitle>Criar tabela de medidas</DialogTitle>
-        <DialogDescription>
-          Uma linha por tamanho, com as medidas pedidas pelo Mercado Livre para este tipo de produto
-          ({overview.gender.name}, marca {overview.brand}). Os campos com * são obrigatórios;
-          medidas em {measureUnits(fields)}.
-        </DialogDescription>
-      </DialogHeader>
-      <div className="max-h-[60vh] space-y-5 overflow-y-auto pr-1">
-        <FieldGroup className="grid gap-4 sm:grid-cols-2">
-          <Field>
-            <FieldLabel htmlFor="chart-name">Nome da tabela</FieldLabel>
-            <Input
-              id="chart-name"
-              value={name}
-              maxLength={60}
-              onChange={(e) => setName(e.target.value)}
-            />
-            <FieldDescription>Só você vê: serve para achar a tabela depois.</FieldDescription>
-          </Field>
-          {spec.mainCandidates.length > 1 && (
-            <Field>
-              <FieldLabel htmlFor="chart-main">Coluna do tamanho</FieldLabel>
-              <Select value={mainAttributeId} onValueChange={setMainAttributeId}>
-                <SelectTrigger id="chart-main" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {spec.mainCandidates.map((id) => (
-                    <SelectItem key={id} value={id}>
-                      {fieldLabel(spec.rowFields.find((f) => f.id === id) as SizeGridField)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FieldDescription>Deve ser igual ao tamanho das variações.</FieldDescription>
-            </Field>
-          )}
-          {spec.chartFields.map((field) => (
-            <Field key={field.id}>
-              <FieldLabel htmlFor={`chart-attr-${field.id}`}>
-                {fieldLabel(field)}
-                {field.required && ' *'}
-              </FieldLabel>
-              <CellInput
-                id={`chart-attr-${field.id}`}
-                field={field}
-                value={chartAttributes[field.id] ?? ''}
-                onChange={(value) => setChartAttributes((prev) => ({ ...prev, [field.id]: value }))}
-              />
-            </Field>
-          ))}
-        </FieldGroup>
-        {spec.measureTypes.length > 1 && (
-          <Field>
-            <FieldLabel>Tipo de medida</FieldLabel>
-            <RadioGroup
-              value={measureType ?? ''}
-              onValueChange={(v) => setMeasureType(v as MeasureType)}
-              className="grid gap-3 sm:grid-cols-2"
-            >
-              {spec.measureTypes.map((type) => (
-                <Label
-                  key={type}
-                  htmlFor={`measure-${type}`}
-                  className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-data-[state=checked]:border-primary"
-                >
-                  <RadioGroupItem value={type} id={`measure-${type}`} className="mt-0.5" />
-                  <span className="space-y-1 font-normal">
-                    <span className="block font-medium">{overview.measureTypeNames[type]}</span>
-                    <span className="block text-sm text-muted-foreground">
-                      {type === 'BODY_MEASURE'
-                        ? 'Medidas de quem vai vestir (peito, cintura, altura).'
-                        : 'Medidas da peça estendida (largura, comprimento).'}
-                    </span>
-                  </span>
-                </Label>
-              ))}
-            </RadioGroup>
-          </Field>
-        )}
-        <div className="overflow-x-auto rounded-lg border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                {fields.map((field) => (
-                  <TableHead key={field.id} className="min-w-32 whitespace-normal align-bottom">
-                    {fieldLabel(field)}
-                    {field.required && !otherMain(spec, mainAttributeId, field) && ' *'}
-                    {field.kind === 'measure' && field.defaultUnit && (
-                      <span className="block text-xs font-normal text-muted-foreground">
-                        {field.defaultUnit}
-                      </span>
-                    )}
-                  </TableHead>
-                ))}
-                <TableHead className="w-10">
-                  <span className="sr-only">Remover</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row, index) => (
-                <TableRow key={index}>
-                  {fields.map((field) => (
-                    <TableCell key={field.id} className="p-1.5">
-                      <CellInput
-                        field={field}
-                        value={row[field.id] ?? ''}
-                        onChange={(value) => setCell(index, field.id, value)}
-                        label={`${fieldLabel(field)}, linha ${index + 1}`}
-                      />
-                    </TableCell>
-                  ))}
-                  <TableCell className="p-1.5">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Remover linha ${index + 1}`}
-                      onClick={() => setRows((prev) => prev.filter((_, i) => i !== index))}
-                      disabled={rows.length === 1}
-                    >
-                      <X />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setRows((prev) => [...prev, {}])}
-          disabled={rows.length >= spec.maxRows}
-        >
-          <Plus />
-          Adicionar tamanho
-        </Button>
-      </div>
-      {create.isError && (
-        <Alert variant="destructive">
-          <CircleAlert />
-          <AlertDescription>
-            {create.error instanceof ApiError
-              ? create.error.message
-              : 'Não foi possível criar a tabela.'}
-          </AlertDescription>
-        </Alert>
-      )}
-      <DialogFooter className={onBack ? 'sm:justify-between' : undefined}>
-        {onBack && (
-          <Button type="button" variant="outline" onClick={onBack}>
-            Voltar às tabelas
-          </Button>
-        )}
-        <Button type="button" onClick={() => create.mutate()} disabled={create.isPending}>
-          {create.isPending && <LoaderCircle className="animate-spin" />}
-          Criar e usar no anúncio
-        </Button>
-      </DialogFooter>
-    </>
-  )
-}
-
-/** Outras colunas de tamanho (ex.: US quando a principal é BR) não são obrigatórias. */
-function otherMain(
-  spec: SizeChartsOverview['spec'],
-  mainAttributeId: string,
-  field: SizeGridField,
-): boolean {
-  return spec.mainCandidates.includes(field.id) && field.id !== mainAttributeId
-}
-
-function measureUnits(fields: SizeGridField[]): string {
-  const units = [...new Set(fields.filter((f) => f.kind === 'measure').map((f) => f.defaultUnit))]
-  return units.filter(Boolean).join(' ou ') || 'cm'
-}
-
-function CellInput({
-  id,
-  field,
-  value,
-  onChange,
-  label,
-}: {
-  id?: string
-  field: SizeGridField
-  value: string
-  onChange: (value: string) => void
-  label?: string
-}) {
-  if (field.kind === 'list' && field.values.length > 0) {
-    return (
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id={id} className="w-full" aria-label={label}>
-          <SelectValue placeholder="Selecione" />
-        </SelectTrigger>
-        <SelectContent>
-          {field.values.map((v) => (
-            <SelectItem key={v.id} value={v.id}>
-              {v.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    )
-  }
-  return (
-    <Input
-      id={id}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      inputMode={field.kind === 'measure' ? 'decimal' : undefined}
-      placeholder={field.kind === 'measure' ? (field.defaultUnit ?? '') : undefined}
-      aria-label={label}
+    <SizeChartForm
+      title="Criar tabela de medidas"
+      description={`Uma linha por tamanho, com as medidas pedidas pelo Mercado Livre para este tipo de produto (${overview.gender.name}, marca ${overview.brand}).`}
+      spec={spec}
+      measureTypeNames={overview.measureTypeNames}
+      defaultName={`${listing.categoryName ?? 'Tabela'} ${overview.gender.name} ${overview.brand}`}
+      sizes={listingSizes(listing, variants, mainAttributeId)}
+      submitLabel="Criar e usar no anúncio"
+      pending={create.isPending}
+      error={create.error}
+      onSubmit={(input) => create.mutate(input)}
+      onBack={onBack}
+      backLabel="Voltar às tabelas"
     />
   )
 }
