@@ -71,6 +71,7 @@ import { storedFailure } from './publication'
 import { PublishButton, PublishFailureAlert } from './publish-dialog'
 import { PublishedListing } from './published-listing'
 import { ReadinessPanel } from './readiness-panel'
+import { SizeChartSection } from './size-chart-section'
 import { VariationPricesField } from './variation-prices-field'
 
 /** Seção da tela onde cada pendência do checklist é corrigida. */
@@ -84,7 +85,7 @@ const SECTION_BY_CODE: Record<string, string> = {
   variation_mapping: 'secao-variacoes',
   condition: 'secao-detalhes',
   package: 'secao-embalagem',
-  size_grid: 'secao-ficha',
+  size_grid: 'secao-tabela',
 }
 
 function sectionFor(code: string): string | undefined {
@@ -543,15 +544,6 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                {category.requiresSizeGrid && (
-                  <Alert variant="warning">
-                    <CircleAlert />
-                    <AlertDescription>
-                      Esta categoria exige tabela de medidas, que ainda não é suportada pela
-                      plataforma.
-                    </AlertDescription>
-                  </Alert>
-                )}
                 <FieldGroup className="grid gap-4 sm:grid-cols-2">
                   {required.map((attr) => (
                     <AttributeField
@@ -595,6 +587,15 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
                 )}
               </CardContent>
             </Card>
+          )}
+
+          {category?.requiresSizeGrid && (
+            <SizeChartSection
+              listing={listing}
+              variants={product.variants}
+              dirty={dirty}
+              pending={blocked.has('size_grid')}
+            />
           )}
 
           <div id="secao-detalhes" className="scroll-mt-24">

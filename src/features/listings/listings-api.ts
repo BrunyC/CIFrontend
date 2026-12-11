@@ -314,6 +314,8 @@ export interface ListingView extends ListingSummary {
   categoryPath: string[]
   attributes: ListingAttributeValue[]
   variationMapping: VariationMapping[]
+  /** Tabela de medidas escolhida (moda). */
+  sizeChart: SizeChartRef | null
   variants: VariantPrice[]
   productChanges: ProductChange[]
   /** Publicado com alterações (no anúncio ou no produto) que ainda não estão no ML. */
@@ -337,6 +339,76 @@ export interface UpdateListingInput {
   variationMapping: VariationMapping[]
 }
 
+export type MeasureType = 'BODY_MEASURE' | 'CLOTHING_MEASURE'
+
+/** Tabela de medidas ligada ao anúncio (o que o servidor guarda dela). */
+export interface SizeChartRef {
+  chartId: string
+  name: string
+  /** Conta do ML dona da tabela: o anúncio é publicado nela. */
+  mlUserId: string
+  domainId: string
+  /** Coluna que identifica o tamanho (ex.: SIZE). */
+  mainAttributeId: string
+  genderId: string | null
+  rows: Array<{ id: string; size: string }>
+}
+
+/** Coluna da tabela de medidas, como o ML descreve para o tipo de produto. */
+export interface SizeGridField {
+  id: string
+  label: string
+  /** Faixa 'de - até': as duas pontas têm o mesmo label. */
+  range: 'from' | 'to' | null
+  kind: 'text' | 'list' | 'measure'
+  required: boolean
+  values: Array<{ id: string; name: string }>
+  units: string[]
+  defaultUnit: string | null
+  /** null = vale para medidas do corpo e da roupa. */
+  measureType: MeasureType | null
+}
+
+export interface SizeGridSpec {
+  domainId: string
+  maxRows: number
+  chartFields: SizeGridField[]
+  rowFields: SizeGridField[]
+  mainCandidates: string[]
+  measureTypes: MeasureType[]
+}
+
+/** Tabela de medidas que já existe na conta do ML. */
+export interface SizeChartView {
+  id: string
+  name: string
+  /** SPECIFIC = do vendedor; BRAND/STANDARD = da marca ou do ML. */
+  type: string
+  measureType: string | null
+  mainAttributeId: string
+  attributes: Array<{ id: string; value: string }>
+  rows: Array<{ id: string; values: Record<string, string> }>
+}
+
+export interface SizeChartsOverview {
+  mlUserId: string
+  gender: { id: string; name: string }
+  brand: string
+  spec: SizeGridSpec
+  measureTypeNames: Record<MeasureType, string>
+  charts: SizeChartView[]
+  selected: SizeChartRef | null
+}
+
+export interface CreateSizeChartInput {
+  name: string
+  measureType: MeasureType | null
+  mainAttributeId: string
+  attributes: Record<string, string>
+  /** Uma linha por tamanho: id do valor (listas) ou texto ('92' ou '92 cm'). */
+  rows: Array<Record<string, string>>
+}
+
 /** Chaves de cache do React Query. */
 export const listingKeys = {
   /** Todas as listas (invalidar depois de criar/alterar em lote). */
@@ -345,6 +417,7 @@ export const listingKeys = {
   byProduct: (productId: string) => ['meli-listings', 'product', productId] as const,
   detail: (id: string) => ['meli-listing', id] as const,
   category: (id: string) => ['meli-category', id] as const,
+  sizeCharts: (id: string) => ['meli-listing-size-charts', id] as const,
   bulkJob: (id: string) => ['meli-listing-bulk', id] as const,
   stockCheck: () => ['meli-stock-check'] as const,
 }
@@ -488,6 +561,24 @@ export const listingsApi = {
     api<BulkCloseResult>('/mercadolivre/listings/bulk-close', { method: 'POST', body: { ids } }),
 
   remove: (id: string) => api<void>(`/mercadolivre/listings/${enc(id)}`, { method: 'DELETE' }),
+
+  /** Colunas que o ML pede para o tipo de produto e as tabelas da conta. */
+  sizeCharts: (id: string, signal?: AbortSignal) =>
+    api<SizeChartsOverview>(`/mercadolivre/listings/${enc(id)}/size-charts`, { signal }),
+
+  /** Cria a tabela de medidas na conta do ML e já a liga ao anúncio. */
+  createSizeChart: (id: string, input: CreateSizeChartInput) =>
+    api<ListingView>(`/mercadolivre/listings/${enc(id)}/size-charts`, {
+      method: 'POST',
+      body: input,
+    }),
+
+  /** Liga uma tabela existente ao anúncio (null = desliga). */
+  selectSizeChart: (id: string, chartId: string | null) =>
+    api<ListingView>(`/mercadolivre/listings/${enc(id)}/size-chart`, {
+      method: 'PUT',
+      body: { chartId },
+    }),
 
   suggestCategories: (title: string, signal?: AbortSignal) =>
     api<CategorySuggestion[]>(`/mercadolivre/categories/suggest?title=${enc(title)}`, { signal }),

@@ -39,6 +39,7 @@ const listing: ListingView = {
   freeShipping: false,
   attributes: [{ id: 'BRAND', valueId: null, valueName: 'Arno' }],
   variationMapping: [{ name: 'Voltagem', attributeId: 'VOLTAGE' }],
+  sizeChart: null,
   variants: [],
   productChanges: [],
   mlOutdated: false,
