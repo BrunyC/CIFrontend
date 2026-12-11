@@ -93,6 +93,26 @@ export function initialRows(
   })
 }
 
+/**
+ * Preenche as listas ainda vazias cujo valor tem o nome do tamanho (ex.:
+ * Equivalências "M" para o tamanho M). Listas já escolhidas não mudam.
+ */
+export function fillListMatches(
+  row: ChartRowDraft,
+  fields: SizeGridField[],
+  mainAttributeId: string,
+): ChartRowDraft {
+  const size = row[mainAttributeId]?.trim()
+  if (!size) return row
+  const result = { ...row }
+  for (const field of fields) {
+    if (field.kind !== 'list' || field.id === mainAttributeId || result[field.id]) continue
+    const match = field.values.find((v) => normalize(v.name) === normalize(size))
+    if (match) result[field.id] = match.id
+  }
+  return result
+}
+
 /** Só os campos preenchidos, para enviar ao servidor. */
 export function cleanRow(row: ChartRowDraft): ChartRowDraft {
   return Object.fromEntries(
@@ -100,4 +120,48 @@ export function cleanRow(row: ChartRowDraft): ChartRowDraft {
       .map(([k, v]) => [k, v.trim()] as const)
       .filter(([, v]) => v !== ''),
   )
+}
+
+/**
+ * Linha já criada no formato do formulário: listas viram o id do valor
+ * (o ML devolve o nome) e as demais colunas ficam como texto ("50 cm").
+ */
+export function rowDraftFromChart(
+  values: Record<string, string>,
+  fields: SizeGridField[],
+): ChartRowDraft {
+  const row: ChartRowDraft = {}
+  for (const field of fields) {
+    const text = values[field.id]
+    if (!text) continue
+    const option =
+      field.kind === 'list'
+        ? field.values.find((v) => normalize(v.name) === normalize(text))
+        : undefined
+    row[field.id] = option?.id ?? text
+  }
+  return row
+}
+
+/** Só as colunas que mudaram, para corrigir a linha no ML. */
+export function changedCells(before: ChartRowDraft, after: ChartRowDraft): ChartRowDraft {
+  const result: ChartRowDraft = {}
+  for (const [id, value] of Object.entries(after)) {
+    if (value.trim() !== (before[id] ?? '').trim()) result[id] = value.trim()
+  }
+  return result
+}
+
+/** Tamanhos de uma tabela, na ordem das linhas. */
+export function chartSizes(chart: {
+  mainAttributeId: string
+  rows: Array<{ values: Record<string, string> }>
+}): string[] {
+  return chart.rows.map((r) => r.values[chart.mainAttributeId] ?? '').filter(Boolean)
+}
+
+/** Unidades das medidas, para o texto de ajuda ("cm"). */
+export function measureUnits(fields: SizeGridField[]): string {
+  const units = [...new Set(fields.filter((f) => f.kind === 'measure').map((f) => f.defaultUnit))]
+  return units.filter(Boolean).join(' ou ') || 'cm'
 }

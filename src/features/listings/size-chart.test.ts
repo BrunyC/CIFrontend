@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { SizeGridField, SizeGridSpec } from './listings-api'
 import {
+  changedCells,
+  chartSizes,
   cleanRow,
   fieldLabel,
+  fillListMatches,
   initialRows,
   listingSizes,
+  rowDraftFromChart,
   rowFieldsFor,
   sizeKey,
   sizesOutside,
@@ -139,5 +143,59 @@ describe('tabela de medidas', () => {
 
   it('envia só o que foi preenchido', () => {
     expect(cleanRow({ SIZE: ' P ', CHEST_FROM: '', X: '  ' })).toEqual({ SIZE: 'P' })
+  })
+})
+
+describe('edição de tabela existente', () => {
+  const fields = [
+    field({ id: 'SIZE' }),
+    field({
+      id: 'FILTRABLE_SIZE',
+      kind: 'list',
+      values: [
+        { id: '1', name: 'P' },
+        { id: '2', name: 'M' },
+      ],
+    }),
+    field({ id: 'CHEST', kind: 'measure', defaultUnit: 'cm' }),
+  ]
+
+  it('converte a linha do ML para o formulário', () => {
+    expect(
+      rowDraftFromChart({ SIZE: 'M', FILTRABLE_SIZE: 'm', CHEST: '100 cm', OUTRA: 'x' }, fields),
+    ).toEqual({ SIZE: 'M', FILTRABLE_SIZE: '2', CHEST: '100 cm' })
+    // Valor fora da lista fica como texto.
+    expect(rowDraftFromChart({ FILTRABLE_SIZE: 'GG' }, fields)).toEqual({ FILTRABLE_SIZE: 'GG' })
+  })
+
+  it('só as colunas alteradas', () => {
+    expect(
+      changedCells(
+        { SIZE: 'M', CHEST: '100 cm', FILTRABLE_SIZE: '2' },
+        { SIZE: 'M', CHEST: ' 101 ', FILTRABLE_SIZE: '2 ' },
+      ),
+    ).toEqual({ CHEST: '101' })
+    expect(changedCells({ CHEST: '1' }, { CHEST: '1', NOVA: '5' })).toEqual({ NOVA: '5' })
+  })
+
+  it('tamanho novo: preenche a lista de mesmo nome, sem trocar a escolhida', () => {
+    expect(fillListMatches({ SIZE: ' m ' }, fields, 'SIZE')).toEqual({
+      SIZE: ' m ',
+      FILTRABLE_SIZE: '2',
+    })
+    expect(fillListMatches({ SIZE: 'M', FILTRABLE_SIZE: '1' }, fields, 'SIZE')).toEqual({
+      SIZE: 'M',
+      FILTRABLE_SIZE: '1',
+    })
+    expect(fillListMatches({ SIZE: 'XGG' }, fields, 'SIZE')).toEqual({ SIZE: 'XGG' })
+  })
+
+  it('tamanhos da tabela na ordem', () => {
+    expect(
+      chartSizes({
+        mainAttributeId: 'SIZE',
+        rows: [{ values: { SIZE: 'P' } }, { values: {} }, { values: { SIZE: 'M' } }],
+      }),
+    ).toEqual(['P', 'M'])
   })
 })

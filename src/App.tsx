@@ -18,6 +18,7 @@ import { OrderDetailPage } from '@/features/orders/order-detail-page'
 import { OrderFormPage } from '@/features/orders/order-form-page'
 import { OrdersPage } from '@/features/orders/orders-page'
 import { AttributeGridPage } from '@/features/listings/attribute-grid-page'
+import { SizeChartsPage } from '@/features/listings/size-charts-page'
 import { BulkJobPage } from '@/features/listings/bulk-job-page'
 import { ListingDraftPage } from '@/features/listings/listing-draft-page'
 import { ListingsPage } from '@/features/listings/listings-page'
@@ -77,6 +78,7 @@ const router = createBrowserRouter(
           <Route path="/integracoes" element={<IntegrationsPage />} />
           <Route path="/anuncios" element={<ListingsPage />} />
           <Route path="/anuncios/grade" element={<AttributeGridPage />} />
+          <Route path="/anuncios/tabelas-de-medidas" element={<SizeChartsPage />} />
           <Route path="/anuncios/importados" element={<ImportedItemsPage />} />
           <Route path="/anuncios/lote/:jobId" element={<BulkJobPage />} />
           <Route path="/anuncios/:id" element={<ListingDraftPage />} />
