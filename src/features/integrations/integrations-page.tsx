@@ -274,6 +274,12 @@ function AccountRow({
                 Não foi possível ler os avisos perdidos: {account.checks.missedFeedsError}
               </p>
             )}
+            {account.userProductSeller === false && (
+              <p className="text-warning-foreground">
+                Esta conta ainda está no modelo antigo de anúncios do Mercado Livre: por enquanto a
+                plataforma não publica nela. Importar e vincular os anúncios funciona normalmente.
+              </p>
+            )}
           </div>
         )}
       </div>

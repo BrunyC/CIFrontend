@@ -93,6 +93,8 @@ export interface ProductFromItemInput {
   name?: string
   /** SKU para anúncio sem SKU no ML. */
   sku?: string
+  /** SKU das variações sem SKU no ML (gravado no ML ao criar). */
+  variationSkus?: Array<{ mlVariationId: string; sku: string }>
 }
 
 /**
@@ -115,6 +117,8 @@ export interface ProductFromItemResult {
   writesMlSku: boolean
   /** Quantidade lançada como entrada no estoque. */
   stockEntry: number | null
+  /** Variações sem SKU no ML e o SKU que recebem. */
+  variationSkus: Array<{ mlVariationId: string; label: string; sku: string | null }>
   /** Variações do produto (0 = produto simples). */
   variants: number
 }
@@ -209,7 +213,7 @@ export const importedApi = {
     }),
   /** SKUs sugeridos (pelo título) para os anúncios sem SKU, sem repetir um já usado. */
   suggestSkus: (ids: string[]) =>
-    api<Array<{ id: string; sku: string }>>(
+    api<Array<{ id: string; mlVariationId?: string; sku: string }>>(
       '/mercadolivre/imported-items/products/sku-suggestions',
       {
         method: 'POST',

@@ -54,6 +54,24 @@ export function CreateProductsDialog({ items, onClose }: CreateProductsDialogPro
   )
 }
 
+/** Variações do anúncio que estão sem SKU no Mercado Livre. */
+function missingVariations(item: ImportedItem) {
+  return item.variationCount > 0 ? item.variations.filter((v) => !v.sku) : []
+}
+
+interface VariationDraft {
+  sku: string
+  edited?: boolean
+  suggested?: boolean
+}
+
+interface VariationField {
+  key: string
+  label: string
+  draft: VariationDraft
+  error: string | null
+}
+
 interface Draft {
   name: string
   sku: string
@@ -73,7 +91,11 @@ function CreateForm({ items, onClose }: { items: ImportedItem[]; onClose: () => 
   /** Prévia (conferida) ou resultado (criado). Editar descarta a prévia. */
   const [report, setReport] = useState<ProductsFromItemsReport | null>(null)
 
-  const needsSku = items.filter((i) => !i.sku && i.variationCount === 0)
+  /** Variações sem SKU no ML (chave "anúncio:variação"): recebem o SKU digitado. */
+  const [variationStored, setVariationStored] = useState<Record<string, VariationDraft>>({})
+  const needsSku = items.filter(
+    (i) => (!i.sku && i.variationCount === 0) || missingVariations(i).length > 0,
+  )
   const needsSkuIds = needsSku.map((i) => i.id)
   const suggestions = useQuery({
     queryKey: ['meli-imported-sku-suggestions', needsSkuIds],
@@ -85,7 +107,19 @@ function CreateForm({ items, onClose }: { items: ImportedItem[]; onClose: () => 
     refetchOnWindowFocus: false,
   })
   // Enquanto o vendedor não mexe no SKU, vale o sugerido.
-  const suggestedSku = new Map(suggestions.data?.map((s) => [s.id, s.sku]))
+  const suggestedSku = new Map(
+    suggestions.data?.map((s) => [s.mlVariationId ? `${s.id}:${s.mlVariationId}` : s.id, s.sku]),
+  )
+  const variationDrafts: Record<string, VariationDraft> = Object.fromEntries(
+    items.flatMap((i) =>
+      missingVariations(i).map((v) => {
+        const key = `${i.id}:${v.mlVariationId}`
+        const draft = variationStored[key] ?? { sku: '' }
+        const sku = suggestedSku.get(key)
+        return [key, !draft.edited && sku ? { sku, suggested: true } : draft]
+      }),
+    ),
+  )
   const drafts: Record<string, Draft> = Object.fromEntries(
     items.map((i) => {
       const draft = stored[i.id]
@@ -109,13 +143,24 @@ function CreateForm({ items, onClose }: { items: ImportedItem[]; onClose: () => 
       ]
     }),
   )
-  const invalid = Object.values(errors).some((e) => e.name || e.sku)
+  const variationErrors = Object.fromEntries(
+    Object.entries(variationDrafts).map(([key, d]) => [key, skuInputError(d.sku)]),
+  )
+  const invalid =
+    Object.values(errors).some((e) => e.name || e.sku) ||
+    Object.values(variationErrors).some(Boolean)
 
   const inputs = (): ProductFromItemInput[] =>
     items.map((i) => ({
       id: i.id,
       name: drafts[i.id].name.trim(),
       ...(!i.sku && i.variationCount === 0 && { sku: normalizeSkuInput(drafts[i.id].sku) }),
+      ...(missingVariations(i).length > 0 && {
+        variationSkus: missingVariations(i).map((v) => ({
+          mlVariationId: v.mlVariationId,
+          sku: normalizeSkuInput(variationDrafts[`${i.id}:${v.mlVariationId}`].sku),
+        })),
+      }),
     }))
 
   const preview = useMutation({
@@ -147,6 +192,11 @@ function CreateForm({ items, onClose }: { items: ImportedItem[]; onClose: () => 
     onError: (err) =>
       toast.error(err instanceof ApiError ? err.message : 'Não foi possível criar os produtos'),
   })
+
+  function editVariation(key: string, sku: string) {
+    setVariationStored((prev) => ({ ...prev, [key]: { sku, edited: true } }))
+    setReport(null)
+  }
 
   function edit(id: string, patch: Partial<Draft>) {
     setDrafts((prev) => ({
@@ -185,6 +235,16 @@ function CreateForm({ items, onClose }: { items: ImportedItem[]; onClose: () => 
             item={item}
             draft={drafts[item.id]}
             errors={touched ? errors[item.id] : { name: null, sku: null }}
+            variations={missingVariations(item).map((v) => {
+              const key = `${item.id}:${v.mlVariationId}`
+              return {
+                key,
+                label: v.label,
+                draft: variationDrafts[key],
+                error: touched ? variationErrors[key] : null,
+              }
+            })}
+            onVariationChange={editVariation}
             result={resultById.get(item.id)}
             disabled={busy || !!finished}
             onChange={(patch) => edit(item.id, patch)}
@@ -197,8 +257,9 @@ function CreateForm({ items, onClose }: { items: ImportedItem[]; onClose: () => 
           <Info />
           <AlertDescription>
             {needsSku.length === 1 ? 'O anúncio sem SKU recebe' : 'Os anúncios sem SKU recebem'} o
-            SKU informado também no Mercado Livre, para que os pedidos cheguem com ele. Se o SKU já
-            for de um produto do catálogo, o anúncio só é vinculado a esse produto.
+            SKU informado também no Mercado Livre (inclusive nas variações sem SKU), para que os
+            pedidos cheguem com ele. Se o SKU de um anúncio simples já for de um produto do
+            catálogo, o anúncio só é vinculado a esse produto.
           </AlertDescription>
         </Alert>
       )}
@@ -277,10 +338,14 @@ function ItemFields({
   result,
   disabled,
   onChange,
+  variations,
+  onVariationChange,
 }: {
   item: ImportedItem
   draft: Draft
   errors: { name: string | null; sku: string | null }
+  variations: VariationField[]
+  onVariationChange: (key: string, sku: string) => void
   result: ProductFromItemResult | undefined
   disabled: boolean
   onChange: (patch: Partial<Draft>) => void
@@ -312,8 +377,10 @@ function ItemFields({
           <Field>
             <FieldLabel>SKU</FieldLabel>
             <p className="text-sm text-muted-foreground">
-              {item.variationCount} {item.variationCount === 1 ? 'variação' : 'variações'}, cada uma
-              com o SKU do Mercado Livre
+              {item.variationCount} {item.variationCount === 1 ? 'variação' : 'variações'}
+              {variations.length === 0
+                ? ', cada uma com o SKU do Mercado Livre'
+                : `, ${variations.length} sem SKU no Mercado Livre`}
             </p>
           </Field>
         ) : (
@@ -339,6 +406,42 @@ function ItemFields({
           </Field>
         )}
       </div>
+      {variations.length > 0 && (
+        <div className="space-y-2 rounded-md bg-muted/50 p-2">
+          <p className="text-xs text-muted-foreground">
+            SKU das variações sem SKU (gravado também no Mercado Livre):
+          </p>
+          {variations.map((v) => (
+            <Field
+              key={v.key}
+              data-invalid={!!v.error}
+              className="grid gap-1 sm:grid-cols-[1fr_12rem] sm:items-center"
+            >
+              <FieldLabel htmlFor={`sku-${v.key}`} className="font-normal">
+                {v.label || 'Variação'}
+              </FieldLabel>
+              <div>
+                <Input
+                  id={`sku-${v.key}`}
+                  className="font-mono uppercase"
+                  value={v.draft.sku}
+                  maxLength={60}
+                  disabled={disabled}
+                  aria-invalid={!!v.error}
+                  onChange={(e) => onVariationChange(v.key, e.target.value)}
+                />
+                {v.error ? (
+                  <FieldError>{v.error}</FieldError>
+                ) : (
+                  v.draft.suggested && (
+                    <p className="text-xs text-muted-foreground">Sugerido: confira</p>
+                  )
+                )}
+              </div>
+            </Field>
+          ))}
+        </div>
+      )}
       {result && Icon && (
         <p
           className={cn(
