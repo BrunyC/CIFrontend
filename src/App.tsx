@@ -6,6 +6,9 @@ import { Toaster } from '@/components/ui/sonner'
 import { AcceptInvitationPage } from '@/features/auth/accept-invitation-page'
 import { AuthLayout } from '@/features/auth/auth-layout'
 import { AuthProvider } from '@/features/auth/auth-context'
+import { ConfirmEmailPage } from '@/features/auth/confirm-email-page'
+import { ForgotPasswordPage } from '@/features/auth/forgot-password-page'
+import { ResetPasswordPage } from '@/features/auth/reset-password-page'
 import { LandingPage } from '@/features/auth/landing-page'
 import { RegisterPage } from '@/features/auth/register-page'
 import { GuestOnly, RequireAuth } from '@/features/auth/route-guards'
@@ -53,12 +56,16 @@ const router = createBrowserRouter(
         <Route path="/login" element={<LandingPage />} />
         <Route element={<AuthLayout />}>
           <Route path="/cadastro" element={<RegisterPage />} />
+          <Route path="/esqueci-senha" element={<ForgotPasswordPage />} />
         </Route>
       </Route>
 
       {/* Fora do GuestOnly: quem está logado vê o aviso para sair antes de aceitar. */}
       <Route element={<AuthLayout />}>
         <Route path="/convite" element={<AcceptInvitationPage />} />
+        {/* Links dos e-mails: valem logado ou não. */}
+        <Route path="/redefinir-senha" element={<ResetPasswordPage />} />
+        <Route path="/confirmar-email" element={<ConfirmEmailPage />} />
       </Route>
 
       <Route element={<RequireAuth />}>

@@ -69,7 +69,13 @@ function ProfileCard({ me }: { me: Me }) {
         ...(emailChanged && { currentPassword: values.currentPassword }),
       })
       updateMe(updated)
-      toast.success('Dados salvos')
+      if (emailChanged) {
+        toast.success('Dados salvos', {
+          description: `Enviamos um link para ${updated.user.email}: abra para confirmar o novo e-mail.`,
+        })
+      } else {
+        toast.success('Dados salvos')
+      }
     } catch (err) {
       const message = err instanceof ApiError ? err.message : 'Não foi possível salvar.'
       if (message === 'Senha atual incorreta') form.setError('currentPassword', { message })
