@@ -87,10 +87,51 @@ export interface NfePending {
   scanned: number
 }
 
+export type InvoiceStatus = 'processing' | 'authorized' | 'rejected'
+
+/** NF-e de venda do pedido (uma por pedido). */
+export interface InvoiceView {
+  id: string
+  orderId: string
+  status: InvoiceStatus
+  /** Tentativas de envio (a rejeitada é enviada de novo com o mesmo número). */
+  attempt: number
+  /** null enquanto o número é reservado. */
+  series: number | null
+  number: number | null
+  /** Homologação = teste, sem valor fiscal. */
+  environment: 'homologation' | 'production' | null
+  accessKey: string | null
+  protocol: string | null
+  authorizedAt: string | null
+  rejection: { code: string; message: string } | null
+  /** XML e DANFE disponíveis para baixar. */
+  hasFiles: boolean
+  requestedAt: string
+  finishedAt: string | null
+}
+
+export type InvoiceFileKind = 'xml' | 'danfe'
+
+export interface InvoiceFile {
+  fileName: string
+  contentType: string
+  base64: string
+}
+
 export const nfeApi = {
   preview: (orderId: string, signal?: AbortSignal) =>
     api<NfePreview>(`/orders/${encodeURIComponent(orderId)}/nfe-preview`, { signal }),
   pending: (signal?: AbortSignal) => api<NfePending>('/orders/nfe-pending', { signal }),
+  invoice: (orderId: string, signal?: AbortSignal) =>
+    api<{ invoice: InvoiceView | null }>(`/orders/${encodeURIComponent(orderId)}/nfe`, { signal }),
+  /** Pede a emissão; a nota volta "emitindo" e o resultado chega depois. */
+  issue: (orderId: string) =>
+    api<{ invoice: InvoiceView }>(`/orders/${encodeURIComponent(orderId)}/nfe`, {
+      method: 'POST',
+    }),
+  file: (orderId: string, kind: InvoiceFileKind) =>
+    api<InvoiceFile>(`/orders/${encodeURIComponent(orderId)}/nfe/${kind}`),
 }
 
 /** Aba do certificado A1 na tela Nota fiscal. */

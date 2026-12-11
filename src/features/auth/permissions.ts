@@ -6,6 +6,7 @@ export const OPERATOR_PERMISSIONS = [
   'products.import',
   'products.archive',
   'orders.cancel',
+  'invoices.issue',
   'finance.view',
   'listings.publish',
   'listings.close',
@@ -28,6 +29,10 @@ export const PERMISSION_LABELS: Record<OperatorPermission, { label: string; desc
     'orders.cancel': {
       label: 'Cancelar pedidos',
       description: 'Devolve os itens ao estoque.',
+    },
+    'invoices.issue': {
+      label: 'Emitir notas fiscais',
+      description: 'Emite a NF-e dos pedidos pagos (a nota não pode ser desfeita).',
     },
     'finance.view': {
       label: 'Ver o financeiro',

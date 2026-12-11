@@ -1,6 +1,7 @@
-import { useQuery } from '@tanstack/react-query'
-import { CircleCheck, FileText, TriangleAlert } from 'lucide-react'
-import { useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { CircleCheck, Download, FileText, LoaderCircle, Send, TriangleAlert } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -28,29 +29,108 @@ import { formatMoney } from '@/lib/money'
 import { ORIGINS } from '@/features/catalog/product-form'
 import { addressLines } from '@/features/orders/recipient'
 import type { OrderDetail, PostalAddress } from '@/features/orders/orders-api'
-import { nfeApi, type NfeIssue, type NfePreview } from './nfe-api'
+import { useCan } from '@/features/auth/permissions'
+import { downloadBase64 } from '@/features/shipping/shipping'
+import {
+  canRequestIssue,
+  finishedNow,
+  formatAccessKey,
+  INVOICE_POLL_MS,
+  INVOICE_STATUS_LABELS,
+  invoiceTitle,
+} from './invoice'
+import {
+  nfeApi,
+  type InvoiceFileKind,
+  type InvoiceView,
+  type NfeIssue,
+  type NfePreview,
+} from './nfe-api'
 import { NfeIssueList } from './nfe-issue-list'
 
 const nfePreviewKey = (orderId: string, version: number) =>
   ['nfe-preview', orderId, version] as const
+const invoiceKey = (orderId: string) => ['nfe-invoice', orderId] as const
+
+const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
 /**
- * Prévia da NF-e do pedido: o que a nota levaria e o que falta para emitir.
- * Não emite nada (a emissão entra quando o provedor for contratado).
+ * NF-e do pedido: a prévia (o que a nota leva e o que falta), a emissão e,
+ * depois de autorizada, a chave e os arquivos (XML e DANFE).
  */
 export function NfePreviewCard({ order }: { order: OrderDetail }) {
   const [open, setOpen] = useState(false)
+  const [issuing, setIssuing] = useState(false)
+  const canIssue = useCan('invoices.issue')
+  const queryClient = useQueryClient()
+  const invoiceQuery = useQuery({
+    queryKey: invoiceKey(order.id),
+    queryFn: ({ signal }) => nfeApi.invoice(order.id, signal),
+    // Emitindo: consulta até o provedor responder.
+    refetchInterval: (q) =>
+      q.state.data?.invoice?.status === 'processing' ? INVOICE_POLL_MS : false,
+  })
+  const invoice = invoiceQuery.data?.invoice ?? null
+  const authorized = invoice?.status === 'authorized'
   const query = useQuery({
     // A versão muda a cada alteração do pedido (cliente corrigido etc.).
     queryKey: nfePreviewKey(order.id, order.version),
     queryFn: ({ signal }) => nfeApi.preview(order.id, signal),
+    enabled: !authorized,
   })
-  const preview = query.data
+  const preview = authorized ? undefined : query.data
+
+  // Avisa quando a emissão termina e atualiza o que depende dela.
+  const lastStatus = useRef(invoice?.status)
+  useEffect(() => {
+    const done = finishedNow(lastStatus.current, invoice)
+    lastStatus.current = invoice?.status
+    if (!done) return
+    void queryClient.invalidateQueries({ queryKey: ['nfe-pending'] })
+    void queryClient.invalidateQueries({ queryKey: ['nfe-preview', order.id] })
+    if (done.status === 'authorized') toast.success(`${invoiceTitle(done)} autorizada`)
+    else
+      toast.error(`${invoiceTitle(done)} rejeitada: ${done.rejection?.message ?? 'veja o motivo'}`)
+  }, [invoice, order.id, queryClient])
+
+  async function issue() {
+    setIssuing(true)
+    try {
+      const res = await nfeApi.issue(order.id)
+      queryClient.setQueryData(invoiceKey(order.id), res)
+    } catch (err) {
+      // 409 (já emitida) ou pendência nova: mostra o estado atual.
+      void queryClient.invalidateQueries({ queryKey: invoiceKey(order.id) })
+      void queryClient.invalidateQueries({ queryKey: ['nfe-preview', order.id] })
+      toast.error(err instanceof ApiError ? err.message : 'Não foi possível emitir a nota.')
+    } finally {
+      setIssuing(false)
+    }
+  }
+
+  const issueButton = canIssue && preview && canRequestIssue(invoice, preview.ready) && (
+    <Button size="sm" onClick={() => void issue()} disabled={issuing}>
+      {issuing ? <LoaderCircle className="animate-spin" /> : <Send />}
+      {invoice?.status === 'rejected' ? 'Emitir de novo' : 'Emitir NF-e'}
+    </Button>
+  )
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Nota fiscal</CardTitle>
+        <CardTitle className="flex items-center gap-2">
+          Nota fiscal
+          {invoice && (
+            <Badge variant={invoice.status === 'rejected' ? 'destructive' : 'secondary'}>
+              {INVOICE_STATUS_LABELS[invoice.status]}
+            </Badge>
+          )}
+          {invoice?.environment === 'homologation' && (
+            <Badge variant="outline" title="Emitida em ambiente de teste">
+              Teste, sem valor fiscal
+            </Badge>
+          )}
+        </CardTitle>
         {preview && (
           <CardAction>
             <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
@@ -61,7 +141,14 @@ export function NfePreviewCard({ order }: { order: OrderDetail }) {
         )}
       </CardHeader>
       <CardContent className="space-y-4 text-sm">
-        {query.isError ? (
+        {invoiceQuery.isError && (
+          <Alert variant="destructive">
+            <TriangleAlert />
+            <AlertDescription>Não foi possível consultar a nota deste pedido.</AlertDescription>
+          </Alert>
+        )}
+        {invoice && <InvoiceStatusBlock orderId={order.id} invoice={invoice} />}
+        {authorized ? null : query.isError ? (
           <Alert variant="destructive">
             <TriangleAlert />
             <AlertDescription>
@@ -74,11 +161,16 @@ export function NfePreviewCard({ order }: { order: OrderDetail }) {
           <Skeleton className="h-16 w-full" />
         ) : (
           <>
-            {preview.ready ? (
-              <p className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
-                <CircleCheck className="size-4" aria-hidden />
-                Tudo pronto para emitir quando a emissão for ligada.
-              </p>
+            {invoice?.status === 'processing' ? null : preview.ready ? (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
+                  <CircleCheck className="size-4" aria-hidden />
+                  {canIssue
+                    ? 'Tudo pronto para emitir.'
+                    : 'Tudo pronto para emitir (peça a quem pode emitir notas).'}
+                </p>
+                {issueButton}
+              </div>
             ) : (
               <div className="space-y-2">
                 <p className="text-muted-foreground">
@@ -96,6 +188,95 @@ export function NfePreviewCard({ order }: { order: OrderDetail }) {
       </CardContent>
       {preview && <NfePreviewDialog preview={preview} open={open} onOpenChange={setOpen} />}
     </Card>
+  )
+}
+
+/** Situação da nota já pedida: emitindo, rejeitada ou autorizada (com os arquivos). */
+function InvoiceStatusBlock({ orderId, invoice }: { orderId: string; invoice: InvoiceView }) {
+  const [downloading, setDownloading] = useState<InvoiceFileKind | null>(null)
+
+  async function download(kind: InvoiceFileKind) {
+    setDownloading(kind)
+    try {
+      const file = await nfeApi.file(orderId, kind)
+      downloadBase64({
+        filename: file.fileName,
+        contentType: file.contentType,
+        base64: file.base64,
+      })
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Não foi possível baixar o arquivo.')
+    } finally {
+      setDownloading(null)
+    }
+  }
+
+  if (invoice.status === 'processing') {
+    return (
+      <p className="flex items-center gap-2 text-muted-foreground">
+        <LoaderCircle className="size-4 animate-spin" aria-hidden />
+        {invoiceTitle(invoice)}: enviando para autorização…
+      </p>
+    )
+  }
+  if (invoice.status === 'rejected') {
+    return (
+      <Alert variant="destructive">
+        <TriangleAlert />
+        <AlertDescription>
+          <p>
+            {invoiceTitle(invoice)} rejeitada
+            {invoice.rejection && <> (código {invoice.rejection.code})</>}:{' '}
+            {invoice.rejection?.message ?? 'motivo não informado'}
+          </p>
+          <p>Corrija o que foi apontado e emita de novo: o número da nota continua o mesmo.</p>
+        </AlertDescription>
+      </Alert>
+    )
+  }
+  return (
+    <div className="space-y-3">
+      <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+        <div>
+          <dt className="text-xs text-muted-foreground">Nota</dt>
+          <dd className="font-medium">{invoiceTitle(invoice)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">Autorizada em</dt>
+          <dd className="font-medium">
+            {invoice.authorizedAt ? dateTime.format(new Date(invoice.authorizedAt)) : '—'}
+            {invoice.protocol && (
+              <span className="font-normal text-muted-foreground">
+                {' '}
+                · protocolo {invoice.protocol}
+              </span>
+            )}
+          </dd>
+        </div>
+        {invoice.accessKey && (
+          <div className="sm:col-span-2">
+            <dt className="text-xs text-muted-foreground">Chave de acesso</dt>
+            <dd className="font-mono break-all">{formatAccessKey(invoice.accessKey)}</dd>
+          </div>
+        )}
+      </dl>
+      {invoice.hasFiles && (
+        <div className="flex flex-wrap gap-2">
+          {(['danfe', 'xml'] as const).map((kind) => (
+            <Button
+              key={kind}
+              variant="outline"
+              size="sm"
+              disabled={downloading !== null}
+              onClick={() => void download(kind)}
+            >
+              {downloading === kind ? <LoaderCircle className="animate-spin" /> : <Download />}
+              {kind === 'danfe' ? 'DANFE (PDF)' : 'XML'}
+            </Button>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -136,9 +317,7 @@ function NfePreviewDialog({
               {preview.ready ? 'Pronta' : 'Com pendências'}
             </Badge>
           </DialogTitle>
-          <DialogDescription>
-            Como a nota ficaria hoje. Nada é enviado à SEFAZ: a emissão entra depois.
-          </DialogDescription>
+          <DialogDescription>Como a nota sairia se fosse emitida agora.</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-6 text-sm">
