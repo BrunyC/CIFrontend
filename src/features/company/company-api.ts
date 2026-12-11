@@ -27,6 +27,8 @@ export interface CompanyProfile {
   address: PostalAddress | null
   /** Padrões da NF-e (editados na tela Nota fiscal; vêm com o padrão nos campos nunca salvos). */
   fiscal: FiscalSettings
+  /** Último número de NF-e já reservado na série atual (null = nenhum): o próximo não pode voltar para ele. */
+  nfeLastNumber: number | null
 }
 
 /** null apaga o campo; nos padrões da NF-e, campo ausente fica como está. */

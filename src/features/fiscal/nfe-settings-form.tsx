@@ -162,7 +162,10 @@ function SettingsForm({ company }: { company: CompanyProfile }) {
               {field('nextNumber', 'Próximo número', {
                 maxLength: 9,
                 numeric: true,
-                description: 'Se já emitia notas em outro sistema, continue a numeração de lá.',
+                description:
+                  company.nfeLastNumber === null
+                    ? 'Se já emitia notas em outro sistema, continue a numeração de lá.'
+                    : `A última nota da série ${company.fiscal.series} foi a ${company.nfeLastNumber}: o próximo número não pode ser menor que ${company.nfeLastNumber + 1}.`,
               })}
             </FieldGroup>
           </CardContent>
