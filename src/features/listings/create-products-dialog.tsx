@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, CircleCheck, Info, Link2, LoaderCircle, PackagePlus } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -57,11 +57,15 @@ export function CreateProductsDialog({ items, onClose }: CreateProductsDialogPro
 interface Draft {
   name: string
   sku: string
+  /** O vendedor mexeu no SKU (a sugestão deixa de valer). */
+  edited?: boolean
+  /** O SKU mostrado é o sugerido. */
+  suggested?: boolean
 }
 
 function CreateForm({ items, onClose }: { items: ImportedItem[]; onClose: () => void }) {
   const queryClient = useQueryClient()
-  const [drafts, setDrafts] = useState<Record<string, Draft>>(() =>
+  const [stored, setDrafts] = useState<Record<string, Draft>>(() =>
     Object.fromEntries(items.map((i) => [i.id, { name: i.title, sku: i.sku ?? '' }])),
   )
   const [initialStock, setInitialStock] = useState(true)
@@ -70,6 +74,25 @@ function CreateForm({ items, onClose }: { items: ImportedItem[]; onClose: () => 
   const [report, setReport] = useState<ProductsFromItemsReport | null>(null)
 
   const needsSku = items.filter((i) => !i.sku && i.variationCount === 0)
+  const needsSkuIds = needsSku.map((i) => i.id)
+  const suggestions = useQuery({
+    queryKey: ['meli-imported-sku-suggestions', needsSkuIds],
+    queryFn: () => importedApi.suggestSkus(needsSkuIds),
+    enabled: needsSkuIds.length > 0,
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  })
+  // Enquanto o vendedor não mexe no SKU, vale o sugerido.
+  const suggestedSku = new Map(suggestions.data?.map((s) => [s.id, s.sku]))
+  const drafts: Record<string, Draft> = Object.fromEntries(
+    items.map((i) => {
+      const draft = stored[i.id]
+      const sku = suggestedSku.get(i.id)
+      return [i.id, !draft.edited && sku ? { ...draft, sku, suggested: true } : draft]
+    }),
+  )
   const errors = Object.fromEntries(
     items.map((i) => {
       const draft = drafts[i.id]
@@ -126,7 +149,10 @@ function CreateForm({ items, onClose }: { items: ImportedItem[]; onClose: () => 
   })
 
   function edit(id: string, patch: Partial<Draft>) {
-    setDrafts((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }))
+    setDrafts((prev) => ({
+      ...prev,
+      [id]: { ...prev[id], ...patch, ...('sku' in patch && { edited: true }) },
+    }))
     setReport(null)
   }
 
@@ -303,7 +329,13 @@ function ItemFields({
               aria-invalid={!!errors.sku}
               onChange={(e) => onChange({ sku: e.target.value })}
             />
-            {errors.sku && <FieldError>{errors.sku}</FieldError>}
+            {errors.sku ? (
+              <FieldError>{errors.sku}</FieldError>
+            ) : (
+              draft.suggested && (
+                <p className="text-xs text-muted-foreground">Sugerido pelo título: confira</p>
+              )
+            )}
           </Field>
         )}
       </div>
