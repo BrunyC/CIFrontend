@@ -19,6 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ApiError } from '@/lib/api'
 import { catalogApi } from '@/features/catalog/catalog-api'
 import { STATUS_LABELS } from '@/features/orders/order-status'
+import { CertificateCard } from './certificate-card'
 import { nfeApi } from './nfe-api'
 import { NfeIssueList } from './nfe-issue-list'
 import { NfeSettingsForm } from './nfe-settings-form'
@@ -26,13 +27,16 @@ import { NfeSettingsForm } from './nfe-settings-form'
 /** Quantos produtos pendentes a tela lista (o total aparece no título). */
 const PRODUCTS_SHOWN = 50
 
-/** Abas da tela (na URL: ?aba=padroes abre os padrões direto). */
-type Tab = 'pendencias' | 'padroes'
+/** Abas da tela (na URL: ?aba=padroes ou ?aba=certificado abre direto). */
+type Tab = 'pendencias' | 'padroes' | 'certificado'
+
+const TABS: Tab[] = ['pendencias', 'padroes', 'certificado']
 
 /** Tudo sobre a nota fiscal: o que falta para emitir e os padrões da nota. */
 export function NfePage() {
   const [params, setParams] = useSearchParams()
-  const tab: Tab = params.get('aba') === 'padroes' ? 'padroes' : 'pendencias'
+  const asked = params.get('aba') as Tab | null
+  const tab: Tab = asked && TABS.includes(asked) ? asked : 'pendencias'
 
   return (
     <div className="max-w-4xl space-y-6">
@@ -42,19 +46,21 @@ export function NfePage() {
       />
       <Tabs
         value={tab}
-        onValueChange={(v) =>
-          setParams(v === 'padroes' ? { aba: 'padroes' } : {}, { replace: true })
-        }
+        onValueChange={(v) => setParams(v === 'pendencias' ? {} : { aba: v }, { replace: true })}
       >
         <TabsList>
           <TabsTrigger value="pendencias">Pendências</TabsTrigger>
           <TabsTrigger value="padroes">Padrões da nota</TabsTrigger>
+          <TabsTrigger value="certificado">Certificado</TabsTrigger>
         </TabsList>
         <TabsContent value="pendencias" className="mt-4">
           <PendingTab />
         </TabsContent>
         <TabsContent value="padroes" className="mt-4">
           <NfeSettingsForm />
+        </TabsContent>
+        <TabsContent value="certificado" className="mt-4">
+          <CertificateCard />
         </TabsContent>
       </Tabs>
     </div>
@@ -80,13 +86,15 @@ function PendingTab() {
     <div className="space-y-6">
       <Section
         title="Empresa"
-        description="Dados do emitente, usados em toda nota."
+        description="Dados do emitente e certificado digital, usados em toda nota."
         query={pending}
-        count={pending.data?.company.length}
+        count={pending.data && pending.data.company.length + pending.data.companyWarnings.length}
         action={<GoTo to="/empresa">Dados da empresa</GoTo>}
-        done="Dados da empresa completos."
+        done="Dados da empresa completos e certificado em dia."
       >
-        {pending.data && <NfeIssueList issues={pending.data.company} />}
+        {pending.data && (
+          <NfeIssueList issues={[...pending.data.company, ...pending.data.companyWarnings]} />
+        )}
       </Section>
 
       <Section
