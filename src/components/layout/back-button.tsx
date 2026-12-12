@@ -1,18 +1,45 @@
 import { ArrowLeft } from 'lucide-react'
-import { useLocation, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { canGoBack } from './history'
 
+/** Para onde ir quando a tela foi aberta direto (link colado, aba nova). */
+export interface BackFallback {
+  to: string
+  label: string
+}
+
 /**
- * Volta para a tela anterior do app (como o botão do navegador). Some na
- * primeira tela aberta, quando não há para onde voltar dentro do app.
+ * Volta para a tela anterior do app (como o botão do navegador). Na primeira
+ * tela aberta, sem para onde voltar dentro do app, mostra o `fallback` (ex.:
+ * "← Produtos") ou some.
  */
-export function BackButton({ className }: { className?: string }) {
+export function BackButton({
+  className,
+  fallback,
+}: {
+  className?: string
+  fallback?: BackFallback
+}) {
   const navigate = useNavigate()
   // Relê o histórico a cada troca de tela.
   useLocation()
-  if (!canGoBack(window.history.state)) return null
+  if (!canGoBack(window.history.state)) {
+    if (!fallback) return null
+    return (
+      <Link
+        to={fallback.to}
+        className={cn(
+          'inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground',
+          className,
+        )}
+      >
+        <ArrowLeft className="size-4" />
+        {fallback.label}
+      </Link>
+    )
+  }
   return (
     <Button
       variant="ghost"

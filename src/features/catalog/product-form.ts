@@ -688,5 +688,39 @@ export const SUGGESTED_ITEM_TAX = {
  */
 export const IBS_CBS_REQUIRED_FROM = '01/01/2027'
 
+/** Mesma regra do backend (`ibsCbsRequired` em libs/contracts): horário de Brasília. */
+export function ibsCbsRequired(now: Date = new Date()): boolean {
+  return now.getTime() >= Date.parse('2027-01-01T00:00:00-03:00')
+}
+
+/** Campos sem os quais o produto não sai na nota (os da pendência na tela Nota fiscal). */
+export const FISCAL_REQUIRED_LABELS = {
+  ncm: 'NCM',
+  origin: 'Origem da mercadoria',
+  cfopInState: 'CFOP para o mesmo estado',
+  cfopOutOfState: 'CFOP para outro estado',
+  csosn: 'CSOSN',
+  ibsCbsCst: 'CST do IBS/CBS',
+  ibsCbsClassTrib: 'Classificação tributária (cClassTrib)',
+} as const
+export type FiscalRequiredField = keyof typeof FISCAL_REQUIRED_LABELS
+
+/**
+ * O que falta preencher para emitir a nota, na ordem da tela. Igual ao filtro
+ * `fiscal=pending` do catálogo: IBS/CBS só conta a partir de 01/01/2027.
+ */
+export function missingFiscalFields(
+  values: Pick<ProductFormValues, FiscalRequiredField>,
+  now: Date = new Date(),
+): FiscalRequiredField[] {
+  const fields = Object.keys(FISCAL_REQUIRED_LABELS) as FiscalRequiredField[]
+  return fields.filter((field) => {
+    if ((field === 'ibsCbsCst' || field === 'ibsCbsClassTrib') && !ibsCbsRequired(now)) {
+      return false
+    }
+    return !(values[field] ?? '').trim()
+  })
+}
+
 /** Venda comum com tributação integral. Confirme com o contador. */
 export const SUGGESTED_IBS_CBS = { cst: '000', classTrib: '000001' } as const

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { ProductDetail } from './catalog-api'
 import {
+  ibsCbsRequired,
+  missingFiscalFields,
   emptyFormValues,
   isValidGtin,
   generateVariants,
@@ -453,5 +455,38 @@ describe('dados mestres', () => {
       'lengthCm: Número inteiro de 1 a 500',
       'heightCm: Número inteiro de 1 a 500',
     ])
+  })
+})
+
+describe('missingFiscalFields', () => {
+  const complete = {
+    ncm: '6912.00.00',
+    origin: '0',
+    cfopInState: '5102',
+    cfopOutOfState: '6102',
+    csosn: '102',
+    ibsCbsCst: '000',
+    ibsCbsClassTrib: '000001',
+  }
+  const before = new Date('2026-12-12T12:00:00-03:00')
+  const after = new Date('2027-01-01T00:00:00-03:00')
+
+  it('produto completo: nada falta', () => {
+    expect(missingFiscalFields(complete, after)).toEqual([])
+  })
+
+  it('lista o que está vazio na ordem da tela (origem 0 conta como preenchida)', () => {
+    expect(
+      missingFiscalFields({ ...complete, ncm: ' ', cfopOutOfState: '', csosn: '' }, before),
+    ).toEqual(['ncm', 'cfopOutOfState', 'csosn'])
+    expect(missingFiscalFields({ ...complete, origin: '' }, before)).toEqual(['origin'])
+  })
+
+  it('IBS/CBS só conta a partir de 01/01/2027 (horário de Brasília)', () => {
+    const noIbs = { ...complete, ibsCbsCst: '', ibsCbsClassTrib: '' }
+    expect(missingFiscalFields(noIbs, before)).toEqual([])
+    expect(missingFiscalFields(noIbs, after)).toEqual(['ibsCbsCst', 'ibsCbsClassTrib'])
+    expect(ibsCbsRequired(new Date('2027-01-01T02:59:59Z'))).toBe(false)
+    expect(ibsCbsRequired(new Date('2027-01-01T03:00:00Z'))).toBe(true)
   })
 })

@@ -141,6 +141,8 @@ export const CERTIFICATE_PATH = '/nota-fiscal?aba=certificado'
 export function issueLink(issue: NfeIssue): string | null {
   if (issue.scope === 'company') return '/empresa'
   if (issue.scope === 'certificate') return CERTIFICATE_PATH
-  if (issue.scope === 'product' && issue.productId) return `/produtos/${issue.productId}`
+  if (issue.scope === 'product' && issue.productId) {
+    return `/produtos/${issue.productId}?corrigir=fiscal`
+  }
   return null
 }

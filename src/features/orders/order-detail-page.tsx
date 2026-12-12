@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { BackButton } from '@/components/layout/back-button'
 import { useCan } from '@/features/auth/permissions'
 import {
-  ArrowLeft,
   CircleAlert,
   ExternalLink,
   Info,
@@ -73,15 +73,8 @@ const NOTE_PROMPT: Partial<Record<OrderStatus, { label: string; placeholder: str
   returned: { label: 'Motivo (opcional)', placeholder: 'Ex.: produto com defeito' },
 }
 
-const backLink = (
-  <Link
-    to="/pedidos"
-    className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-  >
-    <ArrowLeft className="size-4" />
-    Pedidos
-  </Link>
-)
+/** Tela anterior (ex.: Nota fiscal ou Financeiro) ou, aberto direto, a lista. */
+const backLink = <BackButton fallback={{ to: '/pedidos', label: 'Pedidos' }} />
 
 export function OrderDetailPage() {
   const { id } = useParams()
