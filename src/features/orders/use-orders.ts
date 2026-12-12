@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { ApiError } from '@/lib/api'
+import { hasProcessing } from './order-invoice'
 import { ordersApi, type ListOrdersParams } from './orders-api'
 
 export const orderKeys = {
@@ -17,6 +18,8 @@ export function useOrders(params: ListOrdersParams) {
     queryFn: ({ signal }) => ordersApi.list(params, signal),
     // Mantém a lista anterior na tela enquanto a próxima página/busca carrega.
     placeholderData: keepPreviousData,
+    // Nota emitindo: confere de novo até a SEFAZ responder.
+    refetchInterval: (q) => (hasProcessing(q.state.data?.items) ? 3000 : false),
   })
 }
 

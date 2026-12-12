@@ -9,7 +9,9 @@ import { ListFooter } from '@/components/list-footer'
 import { PageHeader } from '@/components/page-header'
 import { ProductThumbnail } from '@/components/product-thumbnail'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
@@ -31,10 +33,26 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
+import { useCan } from '@/features/auth/permissions'
 import { ApiError } from '@/lib/api'
 import { formatMoney } from '@/lib/money'
 import { cn } from '@/lib/utils'
-import type { OrderChannel, OrderSort, OrderStatus, OrderSummary } from './orders-api'
+import { BatchIssueBar } from './batch-issue-bar'
+import {
+  canBatchIssue,
+  INVOICE_FILTER_LABELS,
+  INVOICE_FILTERS,
+  invoiceCell,
+  MAX_BATCH_ISSUE,
+  type InvoiceTone,
+} from './order-invoice'
+import type {
+  OrderChannel,
+  OrderInvoiceFilter,
+  OrderSort,
+  OrderStatus,
+  OrderSummary,
+} from './orders-api'
 import { OrderStatusBadge } from './order-status-badge'
 import { CHANNEL_LABELS, STATUS_LABELS, STATUS_TABS } from './order-status'
 import { useOrders } from './use-orders'
@@ -53,6 +71,15 @@ const ORDER_SORTS: readonly string[] = [
 ]
 const CHANNELS = Object.keys(CHANNEL_LABELS) as OrderChannel[]
 
+const NO_SELECTION: ReadonlyMap<string, OrderSummary> = new Map()
+
+const INVOICE_TONES: Record<InvoiceTone, string> = {
+  success: 'border-success text-success',
+  warning: 'border-warning text-warning-foreground',
+  destructive: 'border-destructive/50 text-destructive',
+  muted: 'border-transparent text-muted-foreground',
+}
+
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
 export function OrdersPage() {
@@ -66,7 +93,16 @@ export function OrdersPage() {
   const sortParam = params.get('ordem')
   const sort: OrderSort =
     sortParam && ORDER_SORTS.includes(sortParam) ? (sortParam as OrderSort) : DEFAULT_SORT
+  const invoiceParam = params.get('nota') as OrderInvoiceFilter | null
+  const invoice = invoiceParam && INVOICE_FILTERS.includes(invoiceParam) ? invoiceParam : undefined
   const page = Math.max(1, Number(params.get('pagina')) || 1)
+  const canIssue = useCan('invoices.issue')
+  // Pedidos escolhidos para a emissão em lote: valem para os filtros e a
+  // página em que foram escolhidos (mudou a URL, a seleção some).
+  const viewKey = params.toString()
+  const [selection, setSelection] = useState({ key: '', orders: NO_SELECTION })
+  const selected = selection.key === viewKey ? selection.orders : NO_SELECTION
+  const setSelected = (orders: Map<string, OrderSummary>) => setSelection({ key: viewKey, orders })
   const [search, setSearch] = useState(params.get('busca') ?? '')
   const debouncedSearch = useDebouncedValue(search.trim())
 
@@ -98,6 +134,7 @@ export function OrdersPage() {
     search: params.get('busca') ?? undefined,
     status,
     channel,
+    invoice,
     sort,
     from: from || undefined,
     to: to || undefined,
@@ -106,7 +143,21 @@ export function OrdersPage() {
   })
   const data = query.data
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
-  const filtered = !!params.get('busca') || !!status || !!channel || !!from || !!to
+  const filtered = !!params.get('busca') || !!status || !!channel || !!invoice || !!from || !!to
+  const eligible = canIssue ? (data?.items ?? []).filter(canBatchIssue) : []
+
+  function toggle(order: OrderSummary, checked: boolean) {
+    const next = new Map(selected)
+    if (checked) next.set(order.id, order)
+    else next.delete(order.id)
+    setSelected(next)
+  }
+
+  function toggleAll(checked: boolean) {
+    setSelected(
+      checked ? new Map(eligible.slice(0, MAX_BATCH_ISSUE).map((o) => [o.id, o])) : new Map(),
+    )
+  }
 
   function changeSort(v: string) {
     updateParams({ ordem: v === DEFAULT_SORT ? null : v })
@@ -114,14 +165,25 @@ export function OrdersPage() {
 
   function clearFilters() {
     setSearch('')
-    updateParams({ busca: null, status: null, canal: null, de: null, ate: null })
+    updateParams({ busca: null, status: null, canal: null, nota: null, de: null, ate: null })
   }
 
+  const allSelected = eligible.length > 0 && eligible.every((o) => selected.has(o.id))
   const head = (
     <>
+      {canIssue && (
+        <TableHead className="w-10 pl-6">
+          <Checkbox
+            aria-label="Selecionar os pedidos desta página que podem emitir nota"
+            checked={allSelected ? true : selected.size > 0 ? 'indeterminate' : false}
+            disabled={eligible.length === 0}
+            onCheckedChange={(c) => toggleAll(c === true)}
+          />
+        </TableHead>
+      )}
       <ColumnHeader
         label="Pedido"
-        className="pl-6"
+        className={canIssue ? undefined : 'pl-6'}
         sort={{
           field: 'number',
           ascLabel: 'Mais antigos primeiro',
@@ -163,6 +225,15 @@ export function OrdersPage() {
           options: STATUS_TABS.map((s) => ({ value: s, label: STATUS_LABELS[s] })),
           value: status ?? null,
           onChange: (v) => updateParams({ status: v }),
+        }}
+      />
+      <ColumnHeader
+        label="Nota"
+        filter={{
+          options: INVOICE_FILTERS.map((v) => ({ value: v, label: INVOICE_FILTER_LABELS[v] })),
+          value: invoice ?? null,
+          onChange: (v) => updateParams({ nota: v }),
+          allLabel: 'Todas',
         }}
       />
       <ColumnHeader
@@ -278,9 +349,25 @@ export function OrdersPage() {
         <EmptyOrders />
       ) : (
         <>
+          {canIssue && (
+            <BatchIssueBar
+              selected={[...selected.values()]}
+              onClear={() => setSelected(new Map())}
+            />
+          )}
           <OrdersTable
             orders={data.items}
             head={head}
+            selection={
+              canIssue
+                ? {
+                    selected,
+                    canSelect: (o) =>
+                      canBatchIssue(o) && (selected.has(o.id) || selected.size < MAX_BATCH_ISSUE),
+                    onToggle: toggle,
+                  }
+                : undefined
+            }
             empty={
               <EmptyFilterResult
                 message="Nenhum pedido encontrado com esses filtros."
@@ -315,8 +402,15 @@ function OrdersTable({
   head,
   empty,
   stale,
+  selection,
 }: {
   orders: OrderSummary[]
+  /** Seleção para a emissão em lote (só para quem pode emitir nota). */
+  selection?: {
+    selected: ReadonlyMap<string, OrderSummary>
+    canSelect: (order: OrderSummary) => boolean
+    onToggle: (order: OrderSummary, checked: boolean) => void
+  }
   /** Cabeçalhos das colunas (ordenação e filtros ficam na página). */
   head: ReactNode
   /** Mostrado no lugar das linhas quando os filtros não encontram nada. */
@@ -343,7 +437,17 @@ function OrdersTable({
                 className="cursor-pointer"
                 onClick={() => navigate(`/pedidos/${o.id}`)}
               >
-                <TableCell className="pl-6">
+                {selection && (
+                  <TableCell className="pl-6" onClick={(e) => e.stopPropagation()}>
+                    <Checkbox
+                      aria-label={`Selecionar o pedido #${o.number}`}
+                      checked={selection.selected.has(o.id)}
+                      disabled={!selection.canSelect(o)}
+                      onCheckedChange={(c) => selection.onToggle(o, c === true)}
+                    />
+                  </TableCell>
+                )}
+                <TableCell className={selection ? undefined : 'pl-6'}>
                   <Link
                     to={`/pedidos/${o.id}`}
                     className="font-medium hover:underline"
@@ -391,6 +495,9 @@ function OrdersTable({
                 <TableCell>
                   <OrderStatusBadge status={o.status} />
                 </TableCell>
+                <TableCell>
+                  <InvoiceBadge order={o} />
+                </TableCell>
                 <TableCell className="pr-6 text-right font-medium whitespace-nowrap tabular-nums">
                   {formatMoney(o.total)}
                 </TableCell>
@@ -432,5 +539,15 @@ function EmptyOrders() {
       Os pedidos dos canais aparecem aqui quando a integração estiver ligada. Enquanto isso, lance
       vendas de balcão ou WhatsApp como pedido manual.
     </EmptyState>
+  )
+}
+
+function InvoiceBadge({ order }: { order: OrderSummary }) {
+  const cell = invoiceCell(order.invoice)
+  if (!order.invoice) return <span className="text-muted-foreground">{cell.label}</span>
+  return (
+    <Badge variant="outline" className={cn('whitespace-nowrap', INVOICE_TONES[cell.tone])}>
+      {cell.label}
+    </Badge>
   )
 }
