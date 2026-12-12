@@ -29,6 +29,8 @@ export interface OrderSummary {
   createdAt: string
 }
 
+export type OrderInvoiceFilter = OrderInvoiceSummary['status'] | 'none'
+
 /** Situação da NF-e na lista de pedidos. */
 export interface OrderInvoiceSummary {
   status: 'processing' | 'authorized' | 'rejected'
@@ -205,6 +207,8 @@ export interface ListOrdersParams {
   channel?: OrderChannel
   /** Só o que o vendedor despacha (sem os pedidos do Full). */
   dispatch?: boolean
+  /** Situação da NF-e ("none": sem nota). */
+  invoice?: OrderInvoiceFilter
   /** AAAA-MM-DD (fuso de Brasília). */
   from?: string
   to?: string

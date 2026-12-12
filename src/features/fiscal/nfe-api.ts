@@ -130,12 +130,23 @@ export const nfeApi = {
     api<{ invoice: InvoiceView }>(`/orders/${encodeURIComponent(orderId)}/nfe`, {
       method: 'POST',
     }),
+  /** Emite as notas de vários pedidos (até 50); cada um volta com a nota ou o motivo. */
+  issueMany: (orderIds: string[]) =>
+    api<{ results: BatchIssueResult[] }>('/orders/nfe/batch', {
+      method: 'POST',
+      body: { orderIds },
+    }),
   file: (orderId: string, kind: InvoiceFileKind) =>
     api<InvoiceFile>(`/orders/${encodeURIComponent(orderId)}/nfe/${kind}`),
 }
 
 /** Aba do certificado A1 na tela Nota fiscal. */
 export const CERTIFICATE_PATH = '/nota-fiscal?aba=certificado'
+
+/** Resultado de um pedido na emissão em lote. */
+export type BatchIssueResult =
+  | { orderId: string; invoice: InvoiceView; error?: undefined }
+  | { orderId: string; error: string; invoice?: undefined }
 
 /** Link para corrigir a pendência (null: corrige no próprio pedido). */
 export function issueLink(issue: NfeIssue): string | null {
