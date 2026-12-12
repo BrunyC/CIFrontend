@@ -85,9 +85,12 @@ export function ShippingPage() {
   const [selected, setSelected] = useState<Map<string, OrderSummary>>(new Map())
   const [downloading, setDownloading] = useState(false)
   const rows = query.data?.items ?? []
-  const printable = rows.filter((o) => labelState(o.shipment).printable)
+  const printable = rows.filter((o) => labelState(o.shipment, o.invoice).printable)
   const allSelected = printable.length > 0 && printable.every((o) => selected.has(o.id))
-  const waitingInvoice = rows.filter((o) => o.shipment?.substatus === 'invoice_pending').length
+  const waiting = rows.filter((o) => o.shipment?.substatus === 'invoice_pending')
+  // Com nota emitida: falta só enviar ao ML (ainda não feito pelo sistema).
+  const notSent = waiting.filter((o) => o.invoice?.status === 'authorized').length
+  const waitingInvoice = waiting.length - notSent
 
   function changeStep(param: string) {
     setSelected(new Map())
@@ -170,7 +173,19 @@ export function ShippingPage() {
             {waitingInvoice === 1
               ? '1 pedido aguarda a nota fiscal'
               : `${waitingInvoice} pedidos aguardam a nota fiscal`}
-            : o Mercado Livre só libera a etiqueta depois que a nota do pedido é enviada a ele.
+            : emita a nota no pedido. O Mercado Livre só libera a etiqueta depois de recebê-la.
+          </AlertDescription>
+        </Alert>
+      )}
+      {notSent > 0 && (
+        <Alert variant="warning">
+          <TriangleAlert />
+          <AlertDescription>
+            {notSent === 1
+              ? '1 pedido já tem a nota emitida'
+              : `${notSent} pedidos já têm a nota emitida`}
+            , mas o envio da nota ao Mercado Livre ainda não existe no sistema. Até lá, o ML não
+            libera a etiqueta desses pedidos.
           </AlertDescription>
         </Alert>
       )}
@@ -267,7 +282,7 @@ export function ShippingPage() {
             </TableHeader>
             <TableBody>
               {rows.map((o) => {
-                const label = labelState(o.shipment)
+                const label = labelState(o.shipment, o.invoice)
                 const deadline = deadlineState(o.shipment?.handlingDeadline ?? null)
                 const canSelect =
                   label.printable && (selected.has(o.id) || selected.size < MAX_LABELS)

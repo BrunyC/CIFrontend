@@ -24,7 +24,16 @@ export interface OrderSummary {
   inGroup: boolean
   /** Envio pelo canal (Mercado Envios); null em pedido manual. */
   shipment: OrderShipment | null
+  /** NF-e do pedido (null: nenhuma emitida). */
+  invoice: OrderInvoiceSummary | null
   createdAt: string
+}
+
+/** Situação da NF-e na lista de pedidos. */
+export interface OrderInvoiceSummary {
+  status: 'processing' | 'authorized' | 'rejected'
+  number: number | null
+  series: number | null
 }
 
 /** Envio pelo canal, como o canal informa. */
