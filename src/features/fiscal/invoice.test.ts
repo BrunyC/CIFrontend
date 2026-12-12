@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { canRequestIssue, finishedNow, formatAccessKey, invoiceTitle } from './invoice'
-import type { InvoiceView } from './nfe-api'
+import {
+  cancelFinishedNow,
+  cancellableCount,
+  cancelState,
+  canRequestIssue,
+  finishedNow,
+  formatAccessKey,
+  invoiceTitle,
+  normalizeReason,
+} from './invoice'
+import type { InvoiceCancellation, InvoiceView } from './nfe-api'
 
 const invoice = (patch: Partial<InvoiceView> = {}): InvoiceView => ({
   id: 'i1',
@@ -17,6 +26,19 @@ const invoice = (patch: Partial<InvoiceView> = {}): InvoiceView => ({
   hasFiles: true,
   requestedAt: '2026-12-11T17:59:58Z',
   finishedAt: '2026-12-11T18:00:00Z',
+  cancelDeadline: '2026-12-12T18:00:00Z',
+  cancellation: null,
+  ...patch,
+})
+
+const cancellation = (patch: Partial<InvoiceCancellation> = {}): InvoiceCancellation => ({
+  status: 'processing',
+  reason: 'Venda cancelada pelo comprador',
+  requestedAt: '2026-12-11T19:00:00Z',
+  protocol: null,
+  cancelledAt: null,
+  refusal: null,
+  hasXml: false,
   ...patch,
 })
 
@@ -40,6 +62,8 @@ describe('canRequestIssue', () => {
     expect(canRequestIssue(null, true)).toBe(true)
     expect(canRequestIssue(null, false)).toBe(false)
     expect(canRequestIssue(invoice({ status: 'rejected' }), true)).toBe(true)
+    // Cancelada: sai uma nota nova para o pedido.
+    expect(canRequestIssue(invoice({ status: 'cancelled' }), true)).toBe(true)
     expect(canRequestIssue(invoice({ status: 'processing' }), true)).toBe(false)
     expect(canRequestIssue(invoice(), true)).toBe(false)
   })
@@ -53,5 +77,73 @@ describe('finishedNow', () => {
     expect(finishedNow('authorized', invoice())).toBeNull()
     expect(finishedNow(undefined, invoice())).toBeNull()
     expect(finishedNow('processing', null)).toBeNull()
+  })
+})
+
+describe('cancelState', () => {
+  const now = new Date('2026-12-12T10:00:00Z')
+
+  it('autorizada, dentro do prazo e sem envio: pode cancelar', () => {
+    expect(cancelState(invoice(), 'paid', now)).toEqual({
+      kind: 'available',
+      deadline: new Date('2026-12-12T18:00:00Z'),
+    })
+    expect(cancelState(invoice(), 'cancelled', now).kind).toBe('available')
+  })
+
+  it('sem nota autorizada não mostra nada', () => {
+    expect(cancelState(null, 'paid', now).kind).toBe('none')
+    expect(cancelState(invoice({ status: 'cancelled' }), 'paid', now).kind).toBe('none')
+    expect(cancelState(invoice({ status: 'rejected' }), 'paid', now).kind).toBe('none')
+  })
+
+  it('cancelando, prazo vencido ou mercadoria enviada', () => {
+    expect(cancelState(invoice({ cancellation: cancellation() }), 'paid', now).kind).toBe(
+      'processing',
+    )
+    expect(cancelState(invoice(), 'shipped', now)).toMatchObject({
+      kind: 'expired',
+      reason: 'shipped',
+    })
+    expect(cancelState(invoice(), 'paid', new Date('2026-12-12T18:00:01Z'))).toMatchObject({
+      kind: 'expired',
+      reason: 'deadline',
+    })
+  })
+})
+
+describe('cancelFinishedNow', () => {
+  it('avisa só quando o cancelamento em andamento termina', () => {
+    const before = invoice({ cancellation: cancellation() })
+    const done = invoice({
+      status: 'cancelled',
+      cancellation: cancellation({ status: 'done' }),
+    })
+    const refused = invoice({ cancellation: cancellation({ status: 'refused' }) })
+    expect(cancelFinishedNow(before, done)?.status).toBe('cancelled')
+    expect(cancelFinishedNow(before, refused)?.cancellation?.status).toBe('refused')
+    expect(cancelFinishedNow(before, before)).toBeNull()
+    expect(cancelFinishedNow(invoice(), done)).toBeNull()
+    expect(cancelFinishedNow(null, done)).toBeNull()
+  })
+})
+
+describe('normalizeReason e cancellableCount', () => {
+  it('limpa espaços e conta só os que ainda estão no prazo', () => {
+    expect(normalizeReason('  venda   cancelada\n pelo cliente ')).toBe(
+      'venda cancelada pelo cliente',
+    )
+    const now = new Date('2026-12-12T10:00:00Z')
+    expect(
+      cancellableCount(
+        [
+          { cancelDeadline: '2026-12-12T18:00:00Z' },
+          { cancelDeadline: '2026-12-11T18:00:00Z' },
+          { cancelDeadline: null },
+        ],
+        now,
+      ),
+    ).toBe(1)
+    expect(cancellableCount(undefined)).toBeUndefined()
   })
 })

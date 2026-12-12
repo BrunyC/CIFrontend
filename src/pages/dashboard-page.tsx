@@ -33,6 +33,7 @@ import {
 } from '@/features/dashboard/dashboard-api'
 import { SalesChart } from '@/features/dashboard/sales-chart'
 import { nfeApi } from '@/features/fiscal/nfe-api'
+import { cancellableCount } from '@/features/fiscal/invoice'
 import { useMeliAccounts } from '@/features/integrations/use-integrations'
 import { inventoryApi } from '@/features/inventory/inventory-api'
 import { listingsApi } from '@/features/listings/listings-api'
@@ -307,6 +308,7 @@ function AttentionCard({ dashboard }: { dashboard?: OrdersDashboard }) {
     paid: statusCounts.data?.counts.paid,
     readyToShip: statusCounts.data?.counts.ready_to_ship,
     invoiceOrders: nfe.data?.orders.length,
+    invoicesToCancel: cancellableCount(nfe.data?.cancelPending),
     companyIssues: nfe.data?.company.filter((i) => i.scope === 'company').length,
     certificateIssues: nfe.data
       ? [...nfe.data.company, ...nfe.data.companyWarnings].filter((i) => i.scope === 'certificate')
