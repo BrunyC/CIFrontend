@@ -191,3 +191,18 @@
     @apply font-sans;
   }
 }
+
+/* Barra de carregamento da próxima tela (NavigationProgress). */
+@keyframes nav-progress-in {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes nav-progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
