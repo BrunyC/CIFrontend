@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { canBatchIssue, hasProcessing, invoiceCell } from './order-invoice'
 
-const inv = (status: 'processing' | 'authorized' | 'rejected', number: number | null = 12) => ({
+const inv = (
+  status: 'processing' | 'authorized' | 'rejected' | 'cancelled',
+  number: number | null = 12,
+) => ({
   status,
   number,
   series: 1,
@@ -11,6 +14,8 @@ describe('canBatchIssue', () => {
   it('pedido pago (ou depois) sem nota ou com nota rejeitada', () => {
     expect(canBatchIssue({ status: 'paid', invoice: null })).toBe(true)
     expect(canBatchIssue({ status: 'delivered', invoice: inv('rejected') })).toBe(true)
+    // Nota cancelada: sai uma nova.
+    expect(canBatchIssue({ status: 'paid', invoice: inv('cancelled') })).toBe(true)
   })
 
   it('não entra: sem pagamento, cancelado, nota autorizada ou emitindo', () => {
@@ -27,6 +32,7 @@ describe('invoiceCell', () => {
     expect(invoiceCell(inv('authorized', null)).label).toBe('Autorizada')
     expect(invoiceCell(inv('processing')).label).toBe('Emitindo')
     expect(invoiceCell(inv('rejected')).tone).toBe('destructive')
+    expect(invoiceCell(inv('cancelled'))).toEqual({ label: 'Cancelada nº 12', tone: 'muted' })
     expect(invoiceCell(null)).toEqual({ label: '—', tone: 'muted' })
   })
 })

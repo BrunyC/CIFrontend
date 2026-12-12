@@ -21,9 +21,11 @@ import { catalogApi } from '@/features/catalog/catalog-api'
 import { catalogKeys } from '@/features/catalog/use-catalog'
 import { STATUS_LABELS } from '@/features/orders/order-status'
 import { CertificateCard } from './certificate-card'
-import { CERTIFICATE_PATH, nfeApi } from './nfe-api'
+import { CERTIFICATE_PATH, nfeApi, type NfeCancelPendingOrder } from './nfe-api'
 import { NfeIssueList } from './nfe-issue-list'
 import { NfeSettingsForm } from './nfe-settings-form'
+
+const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
 /** Quantos produtos pendentes a tela lista (o total aparece no título). */
 const PRODUCTS_SHOWN = 50
@@ -87,6 +89,35 @@ function PendingTab() {
 
   return (
     <div className="space-y-6">
+      {!!pending.data?.cancelPending.length && (
+        <Section
+          title="Pedidos cancelados com nota ativa"
+          description="A venda foi cancelada, mas a NF-e continua autorizada. Cancele a nota no pedido (até 24 h depois da autorização)."
+          query={pending}
+          count={pending.data.cancelPending.length}
+          done=""
+        >
+          <ul className="divide-y">
+            {pending.data.cancelPending.map((o) => (
+              <li key={o.id}>
+                <Link
+                  to={`/pedidos/${o.id}`}
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm hover:bg-muted/50"
+                >
+                  <span className="font-medium">Pedido #{o.number}</span>
+                  <span className="text-muted-foreground">{o.customerName}</span>
+                  {o.invoiceNumber !== null && (
+                    <Badge variant="outline">NF-e nº {o.invoiceNumber}</Badge>
+                  )}
+                  <span className="ml-auto text-muted-foreground">{cancelPendingHint(o)}</span>
+                  <ArrowRight className="size-3 text-primary" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
       <Section
         title="Empresa"
         description="Dados do emitente e certificado digital, usados em toda nota."
@@ -172,6 +203,17 @@ function PendingTab() {
       </Section>
     </div>
   )
+}
+
+/** Situação do cancelamento na lista (prazo, andamento ou devolução). */
+function cancelPendingHint(o: NfeCancelPendingOrder, now = new Date()): string {
+  if (o.cancellation === 'processing') return 'Cancelando…'
+  const deadline = o.cancelDeadline ? new Date(o.cancelDeadline) : null
+  if (!deadline || deadline.getTime() < now.getTime()) {
+    return 'Prazo encerrado: emitir nota de devolução'
+  }
+  const refused = o.cancellation === 'refused' ? 'Cancelamento recusado · ' : ''
+  return `${refused}Cancelar até ${dateTime.format(deadline)}`
 }
 
 function Section({

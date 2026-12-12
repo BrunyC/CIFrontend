@@ -77,6 +77,18 @@ export interface NfePendingOrder {
   issues: NfeIssue[]
 }
 
+/** Pedido cancelado com a NF-e ainda autorizada. */
+export interface NfeCancelPendingOrder {
+  id: string
+  number: number
+  customerName: string
+  invoiceNumber: number | null
+  invoiceSeries: number | null
+  /** Até quando a nota pode ser cancelada (null: já não há prazo). */
+  cancelDeadline: string | null
+  cancellation: 'processing' | 'refused' | null
+}
+
 /** Pendências da empresa e dos pedidos pagos ainda não enviados. */
 export interface NfePending {
   company: NfeIssue[]
@@ -85,9 +97,27 @@ export interface NfePending {
   orders: NfePendingOrder[]
   /** Pedidos conferidos (os mais recentes, até 200). */
   scanned: number
+  /** Pedidos cancelados com a NF-e ainda autorizada. */
+  cancelPending: NfeCancelPendingOrder[]
 }
 
-export type InvoiceStatus = 'processing' | 'authorized' | 'rejected'
+export type InvoiceStatus = 'processing' | 'authorized' | 'rejected' | 'cancelled'
+
+/** Mínimo e máximo do motivo do cancelamento (exigência da SEFAZ). */
+export const CANCEL_REASON_MIN = 15
+export const CANCEL_REASON_MAX = 255
+
+/** Pedido de cancelamento da nota autorizada. */
+export interface InvoiceCancellation {
+  status: 'processing' | 'refused' | 'done'
+  reason: string
+  requestedAt: string
+  protocol: string | null
+  cancelledAt: string | null
+  refusal: { code: string; message: string } | null
+  /** XML do evento disponível para baixar. */
+  hasXml: boolean
+}
 
 /** NF-e de venda do pedido (uma por pedido). */
 export interface InvoiceView {
@@ -109,9 +139,12 @@ export interface InvoiceView {
   hasFiles: boolean
   requestedAt: string
   finishedAt: string | null
+  /** Até quando a nota autorizada pode ser cancelada (null: não se aplica). */
+  cancelDeadline: string | null
+  cancellation: InvoiceCancellation | null
 }
 
-export type InvoiceFileKind = 'xml' | 'danfe'
+export type InvoiceFileKind = 'xml' | 'danfe' | 'cancelamento'
 
 export interface InvoiceFile {
   fileName: string
@@ -135,6 +168,12 @@ export const nfeApi = {
     api<{ results: BatchIssueResult[] }>('/orders/nfe/batch', {
       method: 'POST',
       body: { orderIds },
+    }),
+  /** Pede o cancelamento; a nota volta "cancelando" e o resultado chega depois. */
+  cancel: (orderId: string, reason: string) =>
+    api<{ invoice: InvoiceView }>(`/orders/${encodeURIComponent(orderId)}/nfe/cancel`, {
+      method: 'POST',
+      body: { reason },
     }),
   file: (orderId: string, kind: InvoiceFileKind) =>
     api<InvoiceFile>(`/orders/${encodeURIComponent(orderId)}/nfe/${kind}`),

@@ -11,6 +11,7 @@ import {
   PackageCheck,
   PackageX,
   ShoppingCart,
+  TriangleAlert,
   Undo2,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -48,6 +49,10 @@ import { documentKind, formatDocument } from '@/lib/brazil'
 import { formatMoney } from '@/lib/money'
 import { inventoryKeys } from '@/features/inventory/use-inventory'
 import { NfePreviewCard } from '@/features/fiscal/nfe-preview-card'
+import { CancelInvoiceDialog } from '@/features/fiscal/cancel-invoice-dialog'
+import { cancelState, invoiceTitle, normalizeReason } from '@/features/fiscal/invoice'
+import { CANCEL_REASON_MIN } from '@/features/fiscal/nfe-api'
+import { useOrderInvoice } from '@/features/fiscal/use-invoice'
 import {
   channelItemUrl,
   channelOrderUrl,
@@ -116,6 +121,12 @@ function OrderView({ order }: { order: OrderDetail }) {
   /** Item sendo ligado ao catálogo. */
   const [linking, setLinking] = useState<number | null>(null)
   const canCancel = useCan('orders.cancel')
+  const canIssue = useCan('invoices.issue')
+  const invoice = useOrderInvoice(order.id).data?.invoice ?? null
+  /** Nota autorizada que ainda dá para cancelar (o pedido vai ser cancelado). */
+  const activeInvoice = cancelState(invoice, 'cancelled').kind === 'available' ? invoice : null
+  /** Pedido recém-cancelado: oferece cancelar a nota (motivo vem da observação). */
+  const [cancelInvoiceReason, setCancelInvoiceReason] = useState<string | null>(null)
   // Sem a permissão, o cancelamento nem aparece (o backend também recusa).
   const actions = statusActions(order.status, order.nextStatuses).filter(
     (a) => canCancel || a.to !== 'cancelled',
@@ -157,9 +168,15 @@ function OrderView({ order }: { order: OrderDetail }) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: orderKeys.lists() }),
         queryClient.invalidateQueries({ queryKey: inventoryKeys.all }),
+        // Pago, cancelado...: muda o que falta para a nota.
+        queryClient.invalidateQueries({ queryKey: ['nfe-pending'] }),
       ])
       toast.success(`Pedido #${order.number}: ${STATUS_LABELS[to].toLowerCase()}`)
       setPrompt(null)
+      if (to === 'cancelled' && activeInvoice && canIssue) {
+        const reason = normalizeReason(note ?? '')
+        setCancelInvoiceReason(reason.length >= CANCEL_REASON_MIN ? reason : '')
+      }
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         await queryClient.invalidateQueries({ queryKey: orderKeys.detail(order.id) })
@@ -311,9 +328,7 @@ function OrderView({ order }: { order: OrderDetail }) {
               </Table>
             </CardContent>
           </Card>
-          {order.status !== 'cancelled' && order.status !== 'returned' && (
-            <NfePreviewCard order={order} />
-          )}
+          <NfePreviewCard order={order} />
         </div>
 
         <div className="space-y-6">
@@ -390,7 +405,28 @@ function OrderView({ order }: { order: OrderDetail }) {
         pending={!!pending}
         onCancel={() => setPrompt(null)}
         onConfirm={(note) => prompt && void changeStatus(prompt.to, note)}
+        warning={
+          prompt?.to === 'cancelled' && activeInvoice
+            ? `Este pedido tem a ${invoiceTitle(activeInvoice)} autorizada. Cancelar o pedido não cancela a nota${
+                canIssue
+                  ? ': em seguida você poderá cancelá-la (o motivo abaixo é aproveitado se tiver ao menos ' +
+                    CANCEL_REASON_MIN +
+                    ' caracteres).'
+                  : '. Peça a quem pode emitir notas para cancelá-la.'
+              }`
+            : undefined
+        }
       />
+      {activeInvoice && (
+        <CancelInvoiceDialog
+          key={cancelInvoiceReason ?? 'closed'}
+          orderId={order.id}
+          invoice={activeInvoice}
+          open={cancelInvoiceReason !== null}
+          onOpenChange={(open) => !open && setCancelInvoiceReason(null)}
+          defaultReason={cancelInvoiceReason ?? ''}
+        />
+      )}
     </div>
   )
 }
@@ -696,11 +732,14 @@ function StatusDialog({
   pending,
   onCancel,
   onConfirm,
+  warning,
 }: {
   action: StatusAction | null
   pending: boolean
   onCancel: () => void
   onConfirm: (note: string) => void
+  /** Aviso extra (ex.: o pedido tem NF-e autorizada). */
+  warning?: string
 }) {
   const [note, setNote] = useState('')
   const prompt = action ? NOTE_PROMPT[action.to] : undefined
@@ -713,6 +752,12 @@ function StatusDialog({
             {action?.confirm ?? 'O status do pedido será atualizado.'}
           </DialogDescription>
         </DialogHeader>
+        {warning && (
+          <Alert>
+            <TriangleAlert />
+            <AlertDescription>{warning}</AlertDescription>
+          </Alert>
+        )}
         {prompt && (
           <Field>
             <FieldLabel htmlFor="status-note">{prompt.label}</FieldLabel>

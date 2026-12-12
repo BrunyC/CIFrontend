@@ -33,7 +33,7 @@ export type OrderInvoiceFilter = OrderInvoiceSummary['status'] | 'none'
 
 /** Situação da NF-e na lista de pedidos. */
 export interface OrderInvoiceSummary {
-  status: 'processing' | 'authorized' | 'rejected'
+  status: 'processing' | 'authorized' | 'rejected' | 'cancelled'
   number: number | null
   series: number | null
 }

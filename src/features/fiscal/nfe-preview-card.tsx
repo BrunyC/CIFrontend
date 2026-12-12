@@ -1,5 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleCheck, Download, FileText, LoaderCircle, Send, TriangleAlert } from 'lucide-react'
+import {
+  Ban,
+  CircleCheck,
+  Download,
+  FileText,
+  Info as InfoIcon,
+  LoaderCircle,
+  Send,
+  TriangleAlert,
+} from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -31,13 +40,16 @@ import { addressLines } from '@/features/orders/recipient'
 import type { OrderDetail, PostalAddress } from '@/features/orders/orders-api'
 import { useCan } from '@/features/auth/permissions'
 import { downloadBase64 } from '@/features/shipping/shipping'
+import { CancelInvoiceDialog } from './cancel-invoice-dialog'
 import {
+  cancelFinishedNow,
+  cancelState,
   canRequestIssue,
   finishedNow,
   formatAccessKey,
-  INVOICE_POLL_MS,
   INVOICE_STATUS_LABELS,
   invoiceTitle,
+  type CancelState,
 } from './invoice'
 import {
   nfeApi,
@@ -47,38 +59,36 @@ import {
   type NfePreview,
 } from './nfe-api'
 import { NfeIssueList } from './nfe-issue-list'
+import { invoiceKey, useOrderInvoice } from './use-invoice'
 
 const nfePreviewKey = (orderId: string, version: number) =>
   ['nfe-preview', orderId, version] as const
-const invoiceKey = (orderId: string) => ['nfe-invoice', orderId] as const
 
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
+/** Pedido cancelado ou devolvido: não leva nota nova (só mostra a que já tem). */
+const CLOSED = new Set<OrderDetail['status']>(['cancelled', 'returned'])
+
 /**
  * NF-e do pedido: a prévia (o que a nota leva e o que falta), a emissão e,
- * depois de autorizada, a chave e os arquivos (XML e DANFE).
+ * depois de autorizada, a chave, os arquivos (XML e DANFE) e o cancelamento.
  */
 export function NfePreviewCard({ order }: { order: OrderDetail }) {
   const [open, setOpen] = useState(false)
   const [issuing, setIssuing] = useState(false)
   const canIssue = useCan('invoices.issue')
   const queryClient = useQueryClient()
-  const invoiceQuery = useQuery({
-    queryKey: invoiceKey(order.id),
-    queryFn: ({ signal }) => nfeApi.invoice(order.id, signal),
-    // Emitindo: consulta até o provedor responder.
-    refetchInterval: (q) =>
-      q.state.data?.invoice?.status === 'processing' ? INVOICE_POLL_MS : false,
-  })
+  const invoiceQuery = useOrderInvoice(order.id)
   const invoice = invoiceQuery.data?.invoice ?? null
   const authorized = invoice?.status === 'authorized'
+  const closed = CLOSED.has(order.status)
   const query = useQuery({
     // A versão muda a cada alteração do pedido (cliente corrigido etc.).
     queryKey: nfePreviewKey(order.id, order.version),
     queryFn: ({ signal }) => nfeApi.preview(order.id, signal),
-    enabled: !authorized,
+    enabled: !authorized && !closed,
   })
-  const preview = authorized ? undefined : query.data
+  const preview = authorized || closed ? undefined : query.data
 
   // Avisa quando a emissão termina e atualiza o que depende dela.
   const lastStatus = useRef(invoice?.status)
@@ -91,6 +101,21 @@ export function NfePreviewCard({ order }: { order: OrderDetail }) {
     if (done.status === 'authorized') toast.success(`${invoiceTitle(done)} autorizada`)
     else
       toast.error(`${invoiceTitle(done)} rejeitada: ${done.rejection?.message ?? 'veja o motivo'}`)
+  }, [invoice, order.id, queryClient])
+
+  // Avisa quando o cancelamento termina.
+  const lastInvoice = useRef(invoice)
+  useEffect(() => {
+    const done = cancelFinishedNow(lastInvoice.current, invoice)
+    lastInvoice.current = invoice
+    if (!done) return
+    void queryClient.invalidateQueries({ queryKey: ['nfe-pending'] })
+    void queryClient.invalidateQueries({ queryKey: ['nfe-preview', order.id] })
+    if (done.status === 'cancelled') toast.success(`${invoiceTitle(done)} cancelada`)
+    else
+      toast.error(
+        `Cancelamento recusado: ${done.cancellation?.refusal?.message ?? 'veja o motivo'}`,
+      )
   }, [invoice, order.id, queryClient])
 
   async function issue() {
@@ -111,9 +136,16 @@ export function NfePreviewCard({ order }: { order: OrderDetail }) {
   const issueButton = canIssue && preview && canRequestIssue(invoice, preview.ready) && (
     <Button size="sm" onClick={() => void issue()} disabled={issuing}>
       {issuing ? <LoaderCircle className="animate-spin" /> : <Send />}
-      {invoice?.status === 'rejected' ? 'Emitir de novo' : 'Emitir NF-e'}
+      {invoice?.status === 'rejected'
+        ? 'Emitir de novo'
+        : invoice?.status === 'cancelled'
+          ? 'Emitir nova NF-e'
+          : 'Emitir NF-e'}
     </Button>
   )
+
+  // Pedido cancelado ou devolvido sem nota: não há o que mostrar.
+  if (closed && invoiceQuery.isSuccess && !invoice) return null
 
   return (
     <Card>
@@ -121,8 +153,18 @@ export function NfePreviewCard({ order }: { order: OrderDetail }) {
         <CardTitle className="flex items-center gap-2">
           Nota fiscal
           {invoice && (
-            <Badge variant={invoice.status === 'rejected' ? 'destructive' : 'secondary'}>
-              {INVOICE_STATUS_LABELS[invoice.status]}
+            <Badge
+              variant={
+                invoice.status === 'rejected'
+                  ? 'destructive'
+                  : invoice.status === 'cancelled'
+                    ? 'outline'
+                    : 'secondary'
+              }
+            >
+              {invoice.cancellation?.status === 'processing'
+                ? 'Cancelando'
+                : INVOICE_STATUS_LABELS[invoice.status]}
             </Badge>
           )}
           {invoice?.environment === 'homologation' && (
@@ -147,8 +189,15 @@ export function NfePreviewCard({ order }: { order: OrderDetail }) {
             <AlertDescription>Não foi possível consultar a nota deste pedido.</AlertDescription>
           </Alert>
         )}
-        {invoice && <InvoiceStatusBlock orderId={order.id} invoice={invoice} />}
-        {authorized ? null : query.isError ? (
+        {invoice && (
+          <InvoiceStatusBlock
+            orderId={order.id}
+            invoice={invoice}
+            cancel={cancelState(invoice, order.status)}
+            canCancel={canIssue}
+          />
+        )}
+        {authorized || closed ? null : query.isError ? (
           <Alert variant="destructive">
             <TriangleAlert />
             <AlertDescription>
@@ -191,9 +240,30 @@ export function NfePreviewCard({ order }: { order: OrderDetail }) {
   )
 }
 
-/** Situação da nota já pedida: emitindo, rejeitada ou autorizada (com os arquivos). */
-function InvoiceStatusBlock({ orderId, invoice }: { orderId: string; invoice: InvoiceView }) {
+const FILE_LABELS: Record<InvoiceFileKind, string> = {
+  danfe: 'DANFE (PDF)',
+  xml: 'XML',
+  cancelamento: 'XML do cancelamento',
+}
+
+/**
+ * Situação da nota já pedida: emitindo, rejeitada, autorizada (com os
+ * arquivos e o cancelamento) ou cancelada.
+ */
+function InvoiceStatusBlock({
+  orderId,
+  invoice,
+  cancel,
+  canCancel,
+}: {
+  orderId: string
+  invoice: InvoiceView
+  cancel: CancelState
+  canCancel: boolean
+}) {
   const [downloading, setDownloading] = useState<InvoiceFileKind | null>(null)
+  const [cancelling, setCancelling] = useState(false)
+  const cancellation = invoice.cancellation
 
   async function download(kind: InvoiceFileKind) {
     setDownloading(kind)
@@ -234,8 +304,46 @@ function InvoiceStatusBlock({ orderId, invoice }: { orderId: string; invoice: In
       </Alert>
     )
   }
+  const files: InvoiceFileKind[] = [
+    ...(invoice.hasFiles ? (['danfe', 'xml'] as const) : []),
+    ...(cancellation?.hasXml ? (['cancelamento'] as const) : []),
+  ]
   return (
     <div className="space-y-3">
+      {invoice.status === 'cancelled' && (
+        <Alert>
+          <Ban />
+          <AlertDescription>
+            <p>
+              {invoiceTitle(invoice)} cancelada
+              {cancellation?.cancelledAt && (
+                <> em {dateTime.format(new Date(cancellation.cancelledAt))}</>
+              )}
+              {cancellation?.protocol && <> (protocolo {cancellation.protocol})</>}.
+            </p>
+            {cancellation?.reason && <p>Motivo: {cancellation.reason}</p>}
+          </AlertDescription>
+        </Alert>
+      )}
+      {cancel.kind === 'processing' && (
+        <p className="flex items-center gap-2 text-muted-foreground">
+          <LoaderCircle className="size-4 animate-spin" aria-hidden />
+          Cancelamento enviado para a SEFAZ…
+        </p>
+      )}
+      {invoice.status === 'authorized' && cancellation?.status === 'refused' && (
+        <Alert variant="destructive">
+          <TriangleAlert />
+          <AlertDescription>
+            <p>
+              Cancelamento recusado
+              {cancellation.refusal && <> (código {cancellation.refusal.code})</>}:{' '}
+              {cancellation.refusal?.message ?? 'motivo não informado'}
+            </p>
+            {cancel.kind === 'available' && <p>A nota continua válida. Dá para tentar de novo.</p>}
+          </AlertDescription>
+        </Alert>
+      )}
       <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
         <div>
           <dt className="text-xs text-muted-foreground">Nota</dt>
@@ -260,9 +368,9 @@ function InvoiceStatusBlock({ orderId, invoice }: { orderId: string; invoice: In
           </div>
         )}
       </dl>
-      {invoice.hasFiles && (
+      {(files.length > 0 || (canCancel && cancel.kind === 'available')) && (
         <div className="flex flex-wrap gap-2">
-          {(['danfe', 'xml'] as const).map((kind) => (
+          {files.map((kind) => (
             <Button
               key={kind}
               variant="outline"
@@ -271,10 +379,39 @@ function InvoiceStatusBlock({ orderId, invoice }: { orderId: string; invoice: In
               onClick={() => void download(kind)}
             >
               {downloading === kind ? <LoaderCircle className="animate-spin" /> : <Download />}
-              {kind === 'danfe' ? 'DANFE (PDF)' : 'XML'}
+              {FILE_LABELS[kind]}
             </Button>
           ))}
+          {canCancel && cancel.kind === 'available' && (
+            <Button variant="outline" size="sm" onClick={() => setCancelling(true)}>
+              <Ban />
+              {cancellation?.status === 'refused' ? 'Tentar cancelar de novo' : 'Cancelar nota'}
+            </Button>
+          )}
         </div>
+      )}
+      {cancel.kind === 'available' && (
+        <p className="text-xs text-muted-foreground">
+          Pode ser cancelada até {dateTime.format(cancel.deadline)}, enquanto o pedido não for
+          enviado.
+        </p>
+      )}
+      {cancel.kind === 'expired' && (
+        <p className="flex items-start gap-2 text-xs text-muted-foreground">
+          <InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          {cancel.reason === 'shipped'
+            ? 'A mercadoria já saiu: a nota não pode mais ser cancelada.'
+            : `O prazo para cancelar terminou${cancel.deadline ? ` em ${dateTime.format(cancel.deadline)}` : ''}.`}{' '}
+          Para desfazer a venda, o caminho é uma nota de devolução.
+        </p>
+      )}
+      {cancel.kind === 'available' && (
+        <CancelInvoiceDialog
+          orderId={orderId}
+          invoice={invoice}
+          open={cancelling}
+          onOpenChange={setCancelling}
+        />
       )}
     </div>
   )
