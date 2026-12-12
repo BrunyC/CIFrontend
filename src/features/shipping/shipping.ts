@@ -1,4 +1,4 @@
-import type { OrderShipment } from '@/features/orders/orders-api'
+import type { OrderInvoiceSummary, OrderShipment } from '@/features/orders/orders-api'
 
 /** Como o pacote chega ao comprador (tipo logístico do Mercado Envios). */
 const LOGISTIC_LABELS: Record<string, string> = {
@@ -25,8 +25,11 @@ export interface LabelState {
   hint?: string
 }
 
-/** Situação da etiqueta de envio do pedido. */
-export function labelState(shipment: OrderShipment | null): LabelState {
+/** Situação da etiqueta de envio do pedido (a nota explica o "aguardando nota"). */
+export function labelState(
+  shipment: OrderShipment | null,
+  invoice: OrderInvoiceSummary | null = null,
+): LabelState {
   if (!shipment) {
     return { label: 'Sem etiqueta do canal', tone: 'muted', printable: false }
   }
@@ -38,14 +41,7 @@ export function labelState(shipment: OrderShipment | null): LabelState {
       hint: 'O Mercado Livre separa e despacha do armazém dele.',
     }
   }
-  if (shipment.substatus === 'invoice_pending') {
-    return {
-      label: 'Aguardando nota fiscal',
-      tone: 'warning',
-      printable: false,
-      hint: 'O Mercado Livre só libera a etiqueta depois que a nota fiscal do pedido é enviada.',
-    }
-  }
+  if (shipment.substatus === 'invoice_pending') return invoicePendingState(invoice)
   switch (shipment.status) {
     case 'ready_to_ship':
       return shipment.substatus === 'printed'
@@ -109,4 +105,38 @@ export function downloadBase64(file: { filename: string; contentType: string; ba
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
+/**
+ * O ML segura a etiqueta até receber a NF-e. A nota emitida aqui ainda não é
+ * enviada a ele: a tela deixa claro se falta emitir ou só enviar.
+ */
+function invoicePendingState(invoice: OrderInvoiceSummary | null): LabelState {
+  const base = { tone: 'warning', printable: false } as const
+  switch (invoice?.status) {
+    case 'authorized':
+      return {
+        ...base,
+        label: 'Nota emitida, falta enviar ao ML',
+        hint: `A NF-e${invoice.number ? ` nº ${invoice.number}` : ''} já foi emitida, mas o envio da nota ao Mercado Livre ainda não existe no sistema. O ML só libera a etiqueta depois de recebê-la.`,
+      }
+    case 'processing':
+      return {
+        ...base,
+        label: 'Nota em emissão',
+        hint: 'A nota está sendo autorizada. O ML só libera a etiqueta depois de recebê-la.',
+      }
+    case 'rejected':
+      return {
+        ...base,
+        label: 'Nota rejeitada',
+        hint: 'Corrija o pedido e emita a nota de novo. O ML só libera a etiqueta depois de recebê-la.',
+      }
+    default:
+      return {
+        ...base,
+        label: 'Aguardando nota fiscal',
+        hint: 'Emita a nota no pedido. O ML só libera a etiqueta depois de recebê-la.',
+      }
+  }
 }

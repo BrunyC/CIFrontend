@@ -39,6 +39,22 @@ describe('labelState', () => {
     })
   })
 
+  it('com a nota já emitida, diz que falta enviar ao ML', () => {
+    const pending = shipment({ substatus: 'invoice_pending' })
+    const invoice = (status: 'processing' | 'authorized' | 'rejected') => ({
+      status,
+      number: 7,
+      series: 1,
+    })
+    const sent = labelState(pending, invoice('authorized'))
+    expect(sent).toMatchObject({ label: 'Nota emitida, falta enviar ao ML', printable: false })
+    expect(sent.hint).toContain('nº 7')
+    expect(labelState(pending, invoice('processing')).label).toBe('Nota em emissão')
+    expect(labelState(pending, invoice('rejected')).label).toBe('Nota rejeitada')
+    // Etiqueta liberada: a nota não muda nada.
+    expect(labelState(shipment(), invoice('authorized')).label).toBe('Etiqueta pronta')
+  })
+
   it('Full e pedido sem envio do canal não têm etiqueta', () => {
     expect(labelState(shipment({ logisticType: 'fulfillment' })).printable).toBe(false)
     expect(labelState(null).printable).toBe(false)
