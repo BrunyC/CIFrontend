@@ -2,14 +2,12 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { CircleAlert, LoaderCircle, MailCheck } from 'lucide-react'
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
-import { Link, useLocation } from 'react-router'
 import { z } from 'zod'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { ApiError } from '@/lib/api'
-import { LOGIN_STATE } from './account-recovery'
 import { authApi } from './auth-api'
 
 const forgotSchema = z.object({
@@ -18,13 +16,21 @@ const forgotSchema = z.object({
 
 type ForgotForm = z.infer<typeof forgotSchema>
 
-/** "Esqueci minha senha": pede o link de redefinição por e-mail. */
-export function ForgotPasswordPage() {
-  const typed = (useLocation().state as { email?: string } | null)?.email ?? ''
+/**
+ * "Esqueci minha senha", dentro da caixa de login da página inicial: pede o
+ * link de redefinição por e-mail. `onBack` volta para o login.
+ */
+export function ForgotPasswordPanel({
+  initialEmail = '',
+  onBack,
+}: {
+  initialEmail?: string
+  onBack: () => void
+}) {
   const [sentTo, setSentTo] = useState<string | null>(null)
   const form = useForm<ForgotForm>({
     resolver: zodResolver(forgotSchema),
-    defaultValues: { email: typed },
+    defaultValues: { email: initialEmail },
   })
   const rootError = form.formState.errors.root?.message
 
@@ -52,11 +58,7 @@ export function ForgotPasswordPage() {
           spam ou peça de novo em um minuto.
         </p>
         <div className="flex flex-col gap-2">
-          <Button asChild>
-            <Link to="/login" state={LOGIN_STATE}>
-              Voltar para o login
-            </Link>
-          </Button>
+          <Button onClick={onBack}>Voltar para o login</Button>
           <Button variant="outline" onClick={() => setSentTo(null)}>
             Usar outro e-mail
           </Button>
@@ -110,13 +112,13 @@ export function ForgotPasswordPage() {
 
       <p className="text-center text-sm text-muted-foreground">
         Lembrou a senha?{' '}
-        <Link
-          to="/login"
-          state={LOGIN_STATE}
+        <button
+          type="button"
+          onClick={onBack}
           className="font-medium text-primary underline-offset-4 hover:underline"
         >
           Entrar
-        </Link>
+        </button>
       </p>
     </div>
   )

@@ -18,7 +18,8 @@ const loginSchema = z.object({
 
 type LoginForm = z.infer<typeof loginSchema>
 
-export function LoginPage() {
+/** Formulário de login (na caixa da página inicial). */
+export function LoginPage({ onForgotPassword }: { onForgotPassword: (email: string) => void }) {
   const { login } = useAuth()
   const form = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
@@ -81,13 +82,13 @@ export function LoginPage() {
               <Field data-invalid={fieldState.invalid}>
                 <div className="flex items-center justify-between gap-2">
                   <FieldLabel htmlFor="password">Senha</FieldLabel>
-                  <Link
-                    to="/esqueci-senha"
-                    state={{ email: typedEmail.trim() }}
+                  <button
+                    type="button"
+                    onClick={() => onForgotPassword(typedEmail.trim())}
                     className="text-sm text-primary underline-offset-4 hover:underline"
                   >
                     Esqueci minha senha
-                  </Link>
+                  </button>
                 </div>
                 <PasswordInput
                   {...field}
