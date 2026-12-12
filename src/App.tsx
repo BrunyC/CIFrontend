@@ -1,4 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { LoaderCircle } from 'lucide-react'
+import type { ComponentType } from 'react'
 import { createBrowserRouter, createRoutesFromElements, Route } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { AppLayout } from '@/components/layout/app-layout'
@@ -9,29 +11,9 @@ import { AuthProvider } from '@/features/auth/auth-context'
 import { LandingPage } from '@/features/auth/landing-page'
 import { RegisterPage } from '@/features/auth/register-page'
 import { GuestOnly, RequireAuth } from '@/features/auth/route-guards'
-import { ImportProductsPage } from '@/features/catalog/import-products-page'
-import { StockPage } from '@/features/inventory/stock-page'
-import { ShippingPage } from '@/features/shipping/shipping-page'
-import { FinancePage } from '@/features/finance/finance-page'
-import { IntegrationsPage } from '@/features/integrations/integrations-page'
-import { OrderDetailPage } from '@/features/orders/order-detail-page'
-import { OrderFormPage } from '@/features/orders/order-form-page'
-import { OrdersPage } from '@/features/orders/orders-page'
-import { AttributeGridPage } from '@/features/listings/attribute-grid-page'
-import { SizeChartsPage } from '@/features/listings/size-charts-page'
-import { BulkJobPage } from '@/features/listings/bulk-job-page'
-import { ListingDraftPage } from '@/features/listings/listing-draft-page'
-import { ListingsPage } from '@/features/listings/listings-page'
-import { ImportedItemsPage } from '@/features/listings/imported-items-page'
-import { ProductFormPage } from '@/features/catalog/product-form-page'
-import { ProductsPage } from '@/features/catalog/products-page'
+import { RouteError } from '@/components/errors/route-error'
 import { ApiError } from '@/lib/api'
-import { DashboardPage } from '@/pages/dashboard-page'
 import { NotFoundPage } from '@/pages/not-found-page'
-import { AccountPage } from '@/features/account/account-page'
-import { CompanyPage } from '@/features/company/company-page'
-import { TeamPage } from '@/features/team/team-page'
-import { NfePage } from '@/features/fiscal/nfe-page'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -45,10 +27,27 @@ const queryClient = new QueryClient({
   },
 })
 
+/**
+ * Tela carregada sob demanda: o navegador só baixa o código dela quando ela é
+ * aberta (a tela atual continua visível enquanto isso).
+ */
+function page<M, K extends keyof M>(load: () => Promise<M>, name: K) {
+  return async () => ({ Component: (await load())[name] as ComponentType })
+}
+
+function AppLoading() {
+  return (
+    <div className="flex min-h-svh items-center justify-center">
+      <LoaderCircle className="size-6 animate-spin text-muted-foreground" aria-label="Carregando" />
+    </div>
+  )
+}
+
 // Roteador "de dados": necessário para o aviso de alterações não salvas (useBlocker).
 const router = createBrowserRouter(
   createRoutesFromElements(
-    <>
+    // Erro fora do painel: página inteira. Primeira tela ainda baixando: carregando.
+    <Route errorElement={<RouteError fullScreen />} hydrateFallbackElement={<AppLoading />}>
       <Route element={<GuestOnly />}>
         <Route path="/login" element={<LandingPage />} />
         <Route path="/esqueci-senha" element={<LandingPage panel="forgot" />} />
@@ -68,33 +67,114 @@ const router = createBrowserRouter(
 
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
-          <Route index element={<DashboardPage />} />
-          <Route path="/produtos" element={<ProductsPage />} />
-          <Route path="/produtos/novo" element={<ProductFormPage />} />
-          <Route path="/produtos/importar" element={<ImportProductsPage />} />
-          <Route path="/produtos/:id" element={<ProductFormPage />} />
-          <Route path="/pedidos" element={<OrdersPage />} />
-          <Route path="/pedidos/novo" element={<OrderFormPage />} />
-          <Route path="/pedidos/:id" element={<OrderDetailPage />} />
-          <Route path="/expedicao" element={<ShippingPage />} />
-          <Route path="/estoque" element={<StockPage />} />
-          <Route path="/nota-fiscal" element={<NfePage />} />
-          <Route path="/financeiro" element={<FinancePage />} />
-          <Route path="/integracoes" element={<IntegrationsPage />} />
-          <Route path="/anuncios" element={<ListingsPage />} />
-          <Route path="/anuncios/grade" element={<AttributeGridPage />} />
-          <Route path="/anuncios/tabelas-de-medidas" element={<SizeChartsPage />} />
-          <Route path="/anuncios/importados" element={<ImportedItemsPage />} />
-          <Route path="/anuncios/lote/:jobId" element={<BulkJobPage />} />
-          <Route path="/anuncios/:id" element={<ListingDraftPage />} />
-          <Route path="/conta" element={<AccountPage />} />
-          <Route path="/empresa" element={<CompanyPage />} />
-          <Route path="/usuarios" element={<TeamPage />} />
+          {/* Erro numa tela do painel: o menu continua e só a área da tela mostra o erro. */}
+          <Route errorElement={<RouteError />}>
+            <Route index lazy={page(() => import('@/pages/dashboard-page'), 'DashboardPage')} />
+            <Route
+              path="/produtos"
+              lazy={page(() => import('@/features/catalog/products-page'), 'ProductsPage')}
+            />
+            <Route
+              path="/produtos/novo"
+              lazy={page(() => import('@/features/catalog/product-form-page'), 'ProductFormPage')}
+            />
+            <Route
+              path="/produtos/importar"
+              lazy={page(
+                () => import('@/features/catalog/import-products-page'),
+                'ImportProductsPage',
+              )}
+            />
+            <Route
+              path="/produtos/:id"
+              lazy={page(() => import('@/features/catalog/product-form-page'), 'ProductFormPage')}
+            />
+            <Route
+              path="/pedidos"
+              lazy={page(() => import('@/features/orders/orders-page'), 'OrdersPage')}
+            />
+            <Route
+              path="/pedidos/novo"
+              lazy={page(() => import('@/features/orders/order-form-page'), 'OrderFormPage')}
+            />
+            <Route
+              path="/pedidos/:id"
+              lazy={page(() => import('@/features/orders/order-detail-page'), 'OrderDetailPage')}
+            />
+            <Route
+              path="/expedicao"
+              lazy={page(() => import('@/features/shipping/shipping-page'), 'ShippingPage')}
+            />
+            <Route
+              path="/estoque"
+              lazy={page(() => import('@/features/inventory/stock-page'), 'StockPage')}
+            />
+            <Route
+              path="/nota-fiscal"
+              lazy={page(() => import('@/features/fiscal/nfe-page'), 'NfePage')}
+            />
+            <Route
+              path="/financeiro"
+              lazy={page(() => import('@/features/finance/finance-page'), 'FinancePage')}
+            />
+            <Route
+              path="/integracoes"
+              lazy={page(
+                () => import('@/features/integrations/integrations-page'),
+                'IntegrationsPage',
+              )}
+            />
+            <Route
+              path="/anuncios"
+              lazy={page(() => import('@/features/listings/listings-page'), 'ListingsPage')}
+            />
+            <Route
+              path="/anuncios/grade"
+              lazy={page(
+                () => import('@/features/listings/attribute-grid-page'),
+                'AttributeGridPage',
+              )}
+            />
+            <Route
+              path="/anuncios/tabelas-de-medidas"
+              lazy={page(() => import('@/features/listings/size-charts-page'), 'SizeChartsPage')}
+            />
+            <Route
+              path="/anuncios/importados"
+              lazy={page(
+                () => import('@/features/listings/imported-items-page'),
+                'ImportedItemsPage',
+              )}
+            />
+            <Route
+              path="/anuncios/lote/:jobId"
+              lazy={page(() => import('@/features/listings/bulk-job-page'), 'BulkJobPage')}
+            />
+            <Route
+              path="/anuncios/:id"
+              lazy={page(
+                () => import('@/features/listings/listing-draft-page'),
+                'ListingDraftPage',
+              )}
+            />
+            <Route
+              path="/conta"
+              lazy={page(() => import('@/features/account/account-page'), 'AccountPage')}
+            />
+            <Route
+              path="/empresa"
+              lazy={page(() => import('@/features/company/company-page'), 'CompanyPage')}
+            />
+            <Route
+              path="/usuarios"
+              lazy={page(() => import('@/features/team/team-page'), 'TeamPage')}
+            />
+          </Route>
         </Route>
       </Route>
 
       <Route path="*" element={<NotFoundPage />} />
-    </>,
+    </Route>,
   ),
 )
 

@@ -11,6 +11,29 @@ export default defineConfig({
       '@': path.resolve(import.meta.dirname, './src'),
     },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        // Bibliotecas em pacotes próprios: mudam pouco, então o navegador
+        // as mantém em cache quando sai uma versão nova do sistema. Cada tela
+        // do painel já vira um pacote separado (lazy nas rotas do App.tsx).
+        codeSplitting: {
+          groups: [
+            {
+              name: 'react',
+              test: /node_modules[\\/](react|react-dom|scheduler|react-router)[\\/]/,
+            },
+            {
+              name: 'ui',
+              test: /node_modules[\\/](radix-ui|@radix-ui|cmdk|sonner|lucide-react|next-themes)[\\/]/,
+            },
+            { name: 'forms', test: /node_modules[\\/](zod|react-hook-form|@hookform)[\\/]/ },
+            { name: 'vendor', test: /node_modules[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     // Permite abrir o app pelo túnel do ngrok (npm run tunnel no Backend),

@@ -9,6 +9,7 @@ import { EmailConfirmationBanner } from '@/features/auth/email-confirmation-bann
 import { cn } from '@/lib/utils'
 import { BreadcrumbProvider, Breadcrumbs } from './breadcrumbs'
 import { CommandMenu } from './command-menu'
+import { NavigationProgress } from './navigation-progress'
 import { SidebarNav } from './sidebar-nav'
 import { useSidebarCollapsed } from './use-sidebar-collapsed'
 import { UserMenu } from './user-menu'
@@ -22,6 +23,7 @@ export function AppLayout() {
     <BreadcrumbProvider>
       <div className="min-h-svh bg-background">
         <BrandStripe className="fixed inset-x-0 top-0 z-30" />
+        <NavigationProgress />
         <aside
           className={cn(
             'fixed inset-y-0 left-0 z-20 hidden flex-col border-r bg-sidebar pt-1 transition-[width] duration-200 lg:flex',
