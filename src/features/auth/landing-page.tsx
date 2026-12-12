@@ -16,13 +16,26 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useLocation } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { BrandStripe } from '@/components/brand/brand-stripe'
 import { APP_NAME, Logo } from '@/components/brand/logo'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
+import { ConfirmEmailPage } from './confirm-email-page'
+import { ForgotPasswordPanel } from './forgot-password-page'
 import { LoginPage } from './login-page'
+import { ResetPasswordPage } from './reset-password-page'
+
+/** O que a caixa da página inicial mostra. */
+export type AuthPanel = 'login' | 'forgot' | 'reset' | 'confirm'
+
+const PANEL_TEXT: Record<AuthPanel, { title: string; description: string }> = {
+  login: { title: 'Entrar', description: 'Acesse o painel da sua loja' },
+  forgot: { title: 'Esqueci minha senha', description: 'Receba um link para criar uma nova senha' },
+  reset: { title: 'Criar nova senha', description: 'Defina a nova senha da sua conta' },
+  confirm: { title: 'Confirmação de e-mail', description: 'Confirmação do e-mail da conta' },
+}
 
 interface Feature {
   icon: LucideIcon
@@ -226,14 +239,27 @@ const FLOW_COLORS = [
 /**
  * Tela inicial pública (`/login`): apresentação da plataforma. O login abre
  * numa caixa pelo botão "Entrar", e já aberto quando a pessoa chegou aqui
- * tentando acessar uma tela que exige login.
+ * tentando acessar uma tela que exige login. A mesma caixa mostra "Esqueci
+ * minha senha" e, pelos links dos e-mails (`/redefinir-senha#…`,
+ * `/confirmar-email#…`), a nova senha e a confirmação do e-mail.
  */
-export function LandingPage() {
+export function LandingPage({ panel: initialPanel }: { panel?: AuthPanel }) {
   const location = useLocation()
+  const navigate = useNavigate()
+  const [panel, setPanel] = useState<AuthPanel>(initialPanel ?? 'login')
   const [loginOpen, setLoginOpen] = useState(
-    () => !!(location.state as { from?: string } | null)?.from,
+    () => !!initialPanel || !!(location.state as { from?: string } | null)?.from,
   )
-  const openLogin = () => setLoginOpen(true)
+  const [forgotEmail, setForgotEmail] = useState('')
+  const openLogin = () => {
+    setPanel('login')
+    setLoginOpen(true)
+  }
+  const onOpenChange = (open: boolean) => {
+    setLoginOpen(open)
+    // Fechou a caixa aberta por um link: volta para o endereço da página inicial.
+    if (!open && location.pathname !== '/login') void navigate('/login', { replace: true })
+  }
 
   return (
     <div className="relative min-h-svh overflow-hidden bg-navy text-white">
@@ -278,12 +304,24 @@ export function LandingPage() {
 
       <Footer />
 
-      <Dialog open={loginOpen} onOpenChange={setLoginOpen}>
+      <Dialog open={loginOpen} onOpenChange={onOpenChange}>
         <DialogContent className="bg-navy text-foreground shadow-2xl shadow-black/40 ring-1 ring-white/15 sm:max-w-md">
-          <DialogTitle className="sr-only">Entrar</DialogTitle>
-          <DialogDescription className="sr-only">Acesse o painel da sua loja</DialogDescription>
+          <DialogTitle className="sr-only">{PANEL_TEXT[panel].title}</DialogTitle>
+          <DialogDescription className="sr-only">{PANEL_TEXT[panel].description}</DialogDescription>
           <div className="p-2 sm:p-4">
-            <LoginPage />
+            {panel === 'login' && (
+              <LoginPage
+                onForgotPassword={(email) => {
+                  setForgotEmail(email)
+                  setPanel('forgot')
+                }}
+              />
+            )}
+            {panel === 'forgot' && (
+              <ForgotPasswordPanel initialEmail={forgotEmail} onBack={() => setPanel('login')} />
+            )}
+            {panel === 'reset' && <ResetPasswordPage />}
+            {panel === 'confirm' && <ConfirmEmailPage />}
           </div>
         </DialogContent>
       </Dialog>
