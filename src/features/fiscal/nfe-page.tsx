@@ -18,6 +18,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ApiError } from '@/lib/api'
 import { catalogApi } from '@/features/catalog/catalog-api'
+import { catalogKeys } from '@/features/catalog/use-catalog'
 import { STATUS_LABELS } from '@/features/orders/order-status'
 import { CertificateCard } from './certificate-card'
 import { CERTIFICATE_PATH, nfeApi } from './nfe-api'
@@ -26,6 +27,8 @@ import { NfeSettingsForm } from './nfe-settings-form'
 
 /** Quantos produtos pendentes a tela lista (o total aparece no título). */
 const PRODUCTS_SHOWN = 50
+
+const PENDING_PRODUCTS = { fiscal: 'pending', sort: 'name', pageSize: PRODUCTS_SHOWN } as const
 
 /** Abas da tela (na URL: ?aba=padroes ou ?aba=certificado abre direto). */
 type Tab = 'pendencias' | 'padroes' | 'certificado'
@@ -76,10 +79,10 @@ function PendingTab() {
     queryKey: ['nfe-pending'],
     queryFn: ({ signal }) => nfeApi.pending(signal),
   })
+  // Chave das listas do catálogo: salvar, arquivar ou importar produto já a atualiza.
   const products = useQuery({
-    queryKey: ['nfe-pending-products'],
-    queryFn: ({ signal }) =>
-      catalogApi.list({ fiscal: 'pending', sort: 'name', pageSize: PRODUCTS_SHOWN }, signal),
+    queryKey: catalogKeys.list(PENDING_PRODUCTS),
+    queryFn: ({ signal }) => catalogApi.list(PENDING_PRODUCTS, signal),
   })
 
   return (
@@ -114,7 +117,7 @@ function PendingTab() {
             {products.data.items.map((p) => (
               <li key={p.id}>
                 <Link
-                  to={`/produtos/${p.id}`}
+                  to={`/produtos/${p.id}?corrigir=fiscal`}
                   className="flex items-center gap-3 py-2 text-sm hover:bg-muted/50"
                 >
                   <ProductThumbnail url={p.imageUrl} alt={p.name} />

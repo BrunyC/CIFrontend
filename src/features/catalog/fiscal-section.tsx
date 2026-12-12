@@ -1,6 +1,7 @@
-import { LoaderCircle, Search } from 'lucide-react'
+import { LoaderCircle, Search, TriangleAlert } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Controller, useWatch, type UseFormReturn } from 'react-hook-form'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -25,7 +26,9 @@ import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import type { CestOption, ClassTribOption, NcmDetail } from './catalog-api'
 import {
   CSOSN_LABELS,
+  FISCAL_REQUIRED_LABELS,
   formatCest,
+  missingFiscalFields,
   formatNcm,
   onlyDigits,
   IBS_CBS_REQUIRED_FROM,
@@ -33,6 +36,7 @@ import {
   SUGGESTED_IBS_CBS,
   SUGGESTED_ITEM_TAX,
   type Csosn,
+  type FiscalRequiredField,
   type ProductFormValues,
 } from './product-form'
 import { filterClassTribs, groupClassTribs } from './class-trib'
@@ -42,6 +46,21 @@ interface Props {
   form: UseFormReturn<ProductFormValues>
 }
 
+interface FieldsProps extends Props {
+  /** Campo obrigatório para a nota ainda vazio (destacado em vermelho). */
+  missing: (field: FiscalRequiredField) => boolean
+}
+
+interface SectionProps extends Props {
+  /** Avisa e destaca o que falta para emitir (produto já salvo). */
+  showMissing?: boolean
+  /** Veio do "Corrigir" da tela Nota fiscal: rola até aqui e foca o 1º campo vazio. */
+  focusMissing?: boolean
+}
+
+/** Âncora do bloco: `/produtos/:id?corrigir=fiscal` abre direto nele. */
+export const FISCAL_SECTION_ID = 'dados-fiscais'
+
 /** Valor do Select para "não informada" (o Select não aceita valor vazio). */
 const NO_ORIGIN = 'none'
 
@@ -49,7 +68,7 @@ const NO_ORIGIN = 'none'
  * NCM (com busca na tabela oficial), origem e CEST (sugerido pelo NCM a
  * partir do Convênio ICMS 142/2018): usados na emissão da nota fiscal.
  */
-export function FiscalSection({ form }: Props) {
+export function FiscalSection({ form, showMissing = false, focusMissing = false }: SectionProps) {
   const ncm = onlyDigits(useWatch({ control: form.control, name: 'ncm' }) ?? '')
   const cest = onlyDigits(useWatch({ control: form.control, name: 'cest' }) ?? '')
   const detail = useNcm(ncm)
@@ -74,12 +93,38 @@ export function FiscalSection({ form }: Props) {
     }
   }, [ncmDetail, form])
 
+  const required = useWatch({
+    control: form.control,
+    name: Object.keys(FISCAL_REQUIRED_LABELS) as FiscalRequiredField[],
+  })
+  const missingList = showMissing
+    ? missingFiscalFields(
+        Object.fromEntries(
+          (Object.keys(FISCAL_REQUIRED_LABELS) as FiscalRequiredField[]).map((k, i) => [
+            k,
+            required[i],
+          ]),
+        ) as Record<FiscalRequiredField, string>,
+      )
+    : []
+  const missing = (field: FiscalRequiredField) => missingList.includes(field)
+
+  // Uma vez, ao abrir pelo "Corrigir": o bloco no topo e o cursor no que falta.
+  const card = useRef<HTMLDivElement>(null)
+  const firstMissing = useRef(missingList[0])
+  useEffect(() => {
+    if (!focusMissing) return
+    card.current?.scrollIntoView({ block: 'start' })
+    const field = firstMissing.current
+    if (field) document.getElementById(field)?.focus({ preventScroll: true })
+  }, [focusMissing])
+
   function pickNcm(code: string) {
     form.setValue('ncm', formatNcm(code), { shouldDirty: true, shouldValidate: true })
   }
 
   return (
-    <Card>
+    <Card id={FISCAL_SECTION_ID} ref={card} className="scroll-mt-24">
       <CardHeader>
         <CardTitle>Dados fiscais</CardTitle>
         <CardDescription>
@@ -88,12 +133,21 @@ export function FiscalSection({ form }: Props) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        {missingList.length > 0 && (
+          <Alert variant="destructive" role="status">
+            <TriangleAlert />
+            <AlertTitle>Este produto ainda não sai na nota fiscal</AlertTitle>
+            <AlertDescription>
+              Falta preencher: {missingList.map((f) => FISCAL_REQUIRED_LABELS[f]).join(', ')}.
+            </AlertDescription>
+          </Alert>
+        )}
         <FieldGroup className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <Controller
             name="ncm"
             control={form.control}
             render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
+              <Field data-invalid={fieldState.invalid || missing('ncm')}>
                 <FieldLabel htmlFor="ncm">NCM</FieldLabel>
                 <div className="flex gap-2">
                   <Input
@@ -103,7 +157,7 @@ export function FiscalSection({ form }: Props) {
                     autoComplete="off"
                     maxLength={12}
                     placeholder="0000.00.00"
-                    aria-invalid={fieldState.invalid || ncmDetail === null}
+                    aria-invalid={fieldState.invalid || ncmDetail === null || missing('ncm')}
                   />
                   <NcmPicker onSelect={pickNcm} />
                 </div>
@@ -116,13 +170,17 @@ export function FiscalSection({ form }: Props) {
             name="origin"
             control={form.control}
             render={({ field }) => (
-              <Field>
+              <Field data-invalid={missing('origin')}>
                 <FieldLabel htmlFor="origin">Origem da mercadoria</FieldLabel>
                 <Select
                   value={field.value === '' ? NO_ORIGIN : field.value}
                   onValueChange={(v) => field.onChange(v === NO_ORIGIN ? '' : v)}
                 >
-                  <SelectTrigger id="origin" className="w-full min-w-0">
+                  <SelectTrigger
+                    id="origin"
+                    className="w-full min-w-0"
+                    aria-invalid={missing('origin')}
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -176,8 +234,8 @@ export function FiscalSection({ form }: Props) {
           )}
         />
 
-        <SaleTaxFields form={form} />
-        <IbsCbsFields form={form} />
+        <SaleTaxFields form={form} missing={missing} />
+        <IbsCbsFields form={form} missing={missing} />
 
         <p className="text-xs text-muted-foreground">
           Tabelas: NCM do Siscomex; CEST do Convênio ICMS 142/2018 (dados abertos do projeto
@@ -346,7 +404,7 @@ const NO_CSOSN = 'none'
  * CFOP (mesmo estado e outro estado) e CSOSN do produto: obrigatórios para
  * emitir. A sugestão da venda comum só é aplicada pelo botão.
  */
-function SaleTaxFields({ form }: Props) {
+function SaleTaxFields({ form, missing }: FieldsProps) {
   const [inState, outOfState, csosn] = useWatch({
     control: form.control,
     name: ['cfopInState', 'cfopOutOfState', 'csosn'],
@@ -365,7 +423,7 @@ function SaleTaxFields({ form }: Props) {
       name={name}
       control={form.control}
       render={({ field, fieldState }) => (
-        <Field data-invalid={fieldState.invalid}>
+        <Field data-invalid={fieldState.invalid || missing(name)}>
           <FieldLabel htmlFor={name}>{label}</FieldLabel>
           <Input
             {...field}
@@ -374,7 +432,7 @@ function SaleTaxFields({ form }: Props) {
             autoComplete="off"
             maxLength={5}
             placeholder={hint}
-            aria-invalid={fieldState.invalid}
+            aria-invalid={fieldState.invalid || missing(name)}
           />
           <FieldError errors={[fieldState.error]} />
         </Field>
@@ -402,13 +460,17 @@ function SaleTaxFields({ form }: Props) {
           name="csosn"
           control={form.control}
           render={({ field }) => (
-            <Field>
+            <Field data-invalid={missing('csosn')}>
               <FieldLabel htmlFor="csosn">CSOSN</FieldLabel>
               <Select
                 value={field.value === '' ? NO_CSOSN : field.value}
                 onValueChange={(v) => field.onChange(v === NO_CSOSN ? '' : (v as Csosn))}
               >
-                <SelectTrigger id="csosn" className="w-full min-w-0">
+                <SelectTrigger
+                  id="csosn"
+                  className="w-full min-w-0"
+                  aria-invalid={missing('csosn')}
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -432,7 +494,7 @@ function SaleTaxFields({ form }: Props) {
  * CST e classificação tributária (cClassTrib) do IBS/CBS. As alíquotas não
  * ficam no produto: vêm da tabela oficial na emissão.
  */
-function IbsCbsFields({ form }: Props) {
+function IbsCbsFields({ form, missing }: FieldsProps) {
   const [cst, classTrib] = useWatch({
     control: form.control,
     name: ['ibsCbsCst', 'ibsCbsClassTrib'],
@@ -475,7 +537,7 @@ function IbsCbsFields({ form }: Props) {
           name="ibsCbsCst"
           control={form.control}
           render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
+            <Field data-invalid={fieldState.invalid || missing('ibsCbsCst')}>
               <FieldLabel htmlFor="ibsCbsCst">CST do IBS/CBS</FieldLabel>
               <Input
                 {...field}
@@ -484,7 +546,7 @@ function IbsCbsFields({ form }: Props) {
                 autoComplete="off"
                 maxLength={3}
                 placeholder="000"
-                aria-invalid={fieldState.invalid}
+                aria-invalid={fieldState.invalid || missing('ibsCbsCst')}
               />
               <FieldError errors={[fieldState.error]} />
             </Field>
@@ -494,7 +556,7 @@ function IbsCbsFields({ form }: Props) {
           name="ibsCbsClassTrib"
           control={form.control}
           render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
+            <Field data-invalid={fieldState.invalid || missing('ibsCbsClassTrib')}>
               <FieldLabel htmlFor="ibsCbsClassTrib">
                 Classificação tributária (cClassTrib)
               </FieldLabel>
@@ -507,7 +569,7 @@ function IbsCbsFields({ form }: Props) {
                   maxLength={7}
                   placeholder="000001"
                   className="sm:max-w-36"
-                  aria-invalid={fieldState.invalid}
+                  aria-invalid={fieldState.invalid || missing('ibsCbsClassTrib')}
                 />
                 <ClassTribPicker
                   options={table.data}

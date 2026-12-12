@@ -1,18 +1,19 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { BackButton } from '@/components/layout/back-button'
+import { useGoBack } from '@/components/layout/history'
 import { useCan } from '@/features/auth/permissions'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   Archive,
   Megaphone,
   ArchiveRestore,
-  ArrowLeft,
   CircleAlert,
   LoaderCircle,
   RefreshCw,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { useBreadcrumb } from '@/components/layout/breadcrumb-context'
 import { PageHeader } from '@/components/page-header'
@@ -55,15 +56,8 @@ import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
 import { leaveWithoutPrompt } from '@/lib/unsaved-changes'
 import { SingleVariantFields, VariantsSection } from './variants-section'
 
-const backLink = (
-  <Link
-    to="/produtos"
-    className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-  >
-    <ArrowLeft className="size-4" />
-    Produtos
-  </Link>
-)
+/** Tela anterior (ex.: Nota fiscal, pelo "Corrigir") ou, aberta direto, a lista. */
+const backLink = <BackButton fallback={{ to: '/produtos', label: 'Produtos' }} />
 
 /** /produtos/novo (?tipo=kit) e /produtos/:id. */
 export function ProductFormPage() {
@@ -105,6 +99,8 @@ export function ProductFormPage() {
 function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDetail }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const [params] = useSearchParams()
+  const goBack = useGoBack('/produtos')
   const schema = useMemo(() => productFormSchema(kind), [kind])
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(schema),
@@ -122,6 +118,9 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
     void queryClient.invalidateQueries({ queryKey: [...catalogKeys.all, 'variant-options'] })
     // Os rascunhos mostram o que mudou no produto ("Atualizar rascunho").
     void queryClient.invalidateQueries({ queryKey: listingKeys.byProduct(saved.id) })
+    // Dados fiscais do produto entram nas pendências e na prévia da nota dos pedidos.
+    void queryClient.invalidateQueries({ queryKey: ['nfe-pending'] })
+    void queryClient.invalidateQueries({ queryKey: ['nfe-preview'] })
   }
 
   async function onSubmit(values: ProductFormValues, announce = false) {
@@ -319,7 +318,11 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
 
       <ListingDetailsSection form={form} />
       <PackageSection form={form} />
-      <FiscalSection form={form} />
+      <FiscalSection
+        form={form}
+        showMissing={!!product}
+        focusMissing={!!product && params.get('corrigir') === 'fiscal'}
+      />
 
       {product && (
         <ProductListingsCard
@@ -331,7 +334,7 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
 
       <div className="fixed inset-x-0 bottom-0 z-10 border-t bg-background/95 backdrop-blur lg:left-64">
         <div className="flex flex-wrap justify-end gap-2 px-4 py-3 sm:px-6 lg:px-8">
-          <Button type="button" variant="ghost" onClick={() => navigate('/produtos')}>
+          <Button type="button" variant="ghost" onClick={goBack}>
             {product ? 'Voltar' : 'Cancelar'}
           </Button>
           <Button
