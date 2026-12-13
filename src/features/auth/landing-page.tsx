@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils'
 import { ConfirmEmailPage } from './confirm-email-page'
 import { ForgotPasswordPanel } from './forgot-password-page'
 import { LoginPage } from './login-page'
+import type { LoginRequiredState } from './route-guards'
 import { ResetPasswordPage } from './reset-password-page'
 
 /** O que a caixa da página inicial mostra. */
@@ -248,7 +249,7 @@ export function LandingPage({ panel: initialPanel }: { panel?: AuthPanel }) {
   const navigate = useNavigate()
   const [panel, setPanel] = useState<AuthPanel>(initialPanel ?? 'login')
   const [loginOpen, setLoginOpen] = useState(
-    () => !!initialPanel || !!(location.state as { from?: string } | null)?.from,
+    () => !!initialPanel || !!(location.state as Partial<LoginRequiredState> | null)?.loginRequired,
   )
   const [forgotEmail, setForgotEmail] = useState('')
   const openLogin = () => {

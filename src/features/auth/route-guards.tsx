@@ -1,5 +1,7 @@
 import { LoaderCircle } from 'lucide-react'
-import { Navigate, Outlet, useLocation } from 'react-router'
+import { useEffect } from 'react'
+import { Navigate, Outlet } from 'react-router'
+import { forgetReturn, returnPathFor } from './return-path'
 import { useAuth } from './use-auth'
 
 function FullScreenLoader() {
@@ -10,25 +12,42 @@ function FullScreenLoader() {
   )
 }
 
-/** Rotas que exigem login. Sem sessão, redireciona para /login e volta depois. */
+/** Estado da ida para /login vinda de uma tela que exige login (abre a caixa de login). */
+export interface LoginRequiredState {
+  loginRequired: true
+}
+
+/**
+ * Rotas que exigem login. Sem sessão, redireciona para /login com a caixa de
+ * login aberta. Quem entra começa pela Visão geral; a exceção é a sessão que
+ * expirou no meio do uso (volta à mesma tela se a mesma pessoa entrar).
+ */
 export function RequireAuth() {
   const { status } = useAuth()
-  const location = useLocation()
+  // Já dentro do app: a tela guardada foi usada (ou não valia).
+  useEffect(() => {
+    if (status === 'authenticated') forgetReturn()
+  }, [status])
 
   if (status === 'loading') return <FullScreenLoader />
   if (status === 'anonymous') {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />
+    return (
+      <Navigate to="/login" replace state={{ loginRequired: true } satisfies LoginRequiredState} />
+    )
   }
   return <Outlet />
 }
 
-/** Rotas só para quem NÃO está logado (login, cadastro). */
+/**
+ * Rotas só para quem NÃO está logado (login, cadastro). Logado vai para a
+ * Visão geral, ou de volta à tela em que a sessão expirou.
+ */
 export function GuestOnly() {
-  const { status } = useAuth()
-  const location = useLocation()
-  const from = (location.state as { from?: string } | null)?.from ?? '/'
+  const { status, me } = useAuth()
 
   if (status === 'loading') return <FullScreenLoader />
-  if (status === 'authenticated') return <Navigate to={from} replace />
+  if (status === 'authenticated') {
+    return <Navigate to={(me && returnPathFor(me.user.id)) || '/'} replace />
+  }
   return <Outlet />
 }
