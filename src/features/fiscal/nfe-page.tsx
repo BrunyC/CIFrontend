@@ -21,8 +21,9 @@ import { catalogApi } from '@/features/catalog/catalog-api'
 import { catalogKeys } from '@/features/catalog/use-catalog'
 import { STATUS_LABELS } from '@/features/orders/order-status'
 import { CertificateCard } from './certificate-card'
-import { CERTIFICATE_PATH, nfeApi, type NfeCancelPendingOrder } from './nfe-api'
+import { CERTIFICATE_PATH, nfeApi, NUMBERING_PATH, type NfeCancelPendingOrder } from './nfe-api'
 import { NfeIssueList } from './nfe-issue-list'
+import { NumbersTab } from './nfe-numbers-tab'
 import { NfeSettingsForm } from './nfe-settings-form'
 
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
@@ -32,10 +33,10 @@ const PRODUCTS_SHOWN = 50
 
 const PENDING_PRODUCTS = { fiscal: 'pending', sort: 'name', pageSize: PRODUCTS_SHOWN } as const
 
-/** Abas da tela (na URL: ?aba=padroes ou ?aba=certificado abre direto). */
-type Tab = 'pendencias' | 'padroes' | 'certificado'
+/** Abas da tela (na URL: ?aba=padroes, ?aba=numeracao ou ?aba=certificado abre direto). */
+type Tab = 'pendencias' | 'padroes' | 'numeracao' | 'certificado'
 
-const TABS: Tab[] = ['pendencias', 'padroes', 'certificado']
+const TABS: Tab[] = ['pendencias', 'padroes', 'numeracao', 'certificado']
 
 /** Tudo sobre a nota fiscal: o que falta para emitir e os padrões da nota. */
 export function NfePage() {
@@ -47,7 +48,7 @@ export function NfePage() {
     <div className="max-w-4xl space-y-6">
       <PageHeader
         title="Nota fiscal"
-        description="O que falta para emitir, os padrões da nota e o certificado digital."
+        description="O que falta para emitir, os padrões da nota, a numeração e o certificado digital."
       />
       <Tabs
         value={tab}
@@ -56,6 +57,7 @@ export function NfePage() {
         <TabsList>
           <TabsTrigger value="pendencias">Pendências</TabsTrigger>
           <TabsTrigger value="padroes">Padrões da nota</TabsTrigger>
+          <TabsTrigger value="numeracao">Numeração</TabsTrigger>
           <TabsTrigger value="certificado">Certificado</TabsTrigger>
         </TabsList>
         <TabsContent value="pendencias" className="mt-4">
@@ -63,6 +65,9 @@ export function NfePage() {
         </TabsContent>
         <TabsContent value="padroes" className="mt-4">
           <NfeSettingsForm />
+        </TabsContent>
+        <TabsContent value="numeracao" className="mt-4">
+          <NumbersTab />
         </TabsContent>
         <TabsContent value="certificado" className="mt-4">
           <CertificateCard />
@@ -116,6 +121,21 @@ function PendingTab() {
             ))}
           </ul>
         </Section>
+      )}
+
+      {!!pending.data?.unusedNumbers && (
+        <Alert>
+          <TriangleAlert />
+          <AlertDescription>
+            <p>
+              {pending.data.unusedNumbers === 1
+                ? '1 número de NF-e foi reservado e não virou nota.'
+                : `${pending.data.unusedNumbers} números de NF-e foram reservados e não viraram nota.`}{' '}
+              Inutilize na SEFAZ.
+            </p>
+            <GoTo to={NUMBERING_PATH}>Ver a numeração</GoTo>
+          </AlertDescription>
+        </Alert>
       )}
 
       {!!pending.data?.returnPending.length && (
