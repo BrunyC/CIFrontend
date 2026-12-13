@@ -14,6 +14,7 @@ import {
   type Me,
   type RegisterInput,
 } from './auth-api'
+import { forgetReturn, rememberReturn } from './return-path'
 
 export type AuthStatus = 'loading' | 'authenticated' | 'anonymous'
 
@@ -65,7 +66,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [startSession, clearSession])
 
-  useEffect(() => onSessionExpired(clearSession), [clearSession])
+  // Sessão expirou no meio do uso: guarda a tela para voltar a ela depois do
+  // login (só se a mesma pessoa entrar de novo).
+  const userId = me?.user.id
+  useEffect(
+    () =>
+      onSessionExpired(() => {
+        if (userId) rememberReturn(userId, window.location.pathname + window.location.search)
+        clearSession()
+      }),
+    [clearSession, userId],
+  )
 
   // Sessão renovada depois de um 401 (ex.: papel trocado): recarrega o usuário
   // para o menu e as permissões da tela acompanharem o papel novo.
@@ -107,6 +118,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const logout = useCallback(async () => {
+    // Saiu de propósito: o próximo login começa pela Visão geral.
+    forgetReturn()
     try {
       await authApi.logout()
     } finally {
