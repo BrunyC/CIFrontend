@@ -89,6 +89,17 @@ export interface NfeCancelPendingOrder {
   cancellation: 'processing' | 'refused' | null
 }
 
+/** Pedido devolvido sem nota de devolução autorizada. */
+export interface NfeReturnPendingOrder {
+  id: string
+  number: number
+  customerName: string
+  invoiceNumber: number | null
+  invoiceSeries: number | null
+  /** Nota de devolução já pedida (null: nenhuma). */
+  returnStatus: 'processing' | 'rejected' | null
+}
+
 /** Pendências da empresa e dos pedidos pagos ainda não enviados. */
 export interface NfePending {
   company: NfeIssue[]
@@ -99,6 +110,8 @@ export interface NfePending {
   scanned: number
   /** Pedidos cancelados com a NF-e ainda autorizada. */
   cancelPending: NfeCancelPendingOrder[]
+  /** Pedidos devolvidos sem nota de devolução. */
+  returnPending: NfeReturnPendingOrder[]
 }
 
 export type InvoiceStatus = 'processing' | 'authorized' | 'rejected' | 'cancelled'
@@ -146,6 +159,42 @@ export interface InvoiceView {
 
 export type InvoiceFileKind = 'xml' | 'danfe' | 'cancelamento'
 
+/** Nota de devolução de venda (entrada emitida pela loja quando a mercadoria volta). */
+export interface ReturnInvoiceView extends InvoiceView {
+  /** Nota de venda devolvida. */
+  sale: { series: number; number: number; accessKey: string }
+  items: { description: string; quantity: number; unit: string }[]
+  /** Centavos; null enquanto o número é reservado. */
+  total: number | null
+}
+
+/** Item da nota de venda que pode voltar. */
+export interface ReturnableItem {
+  position: number
+  sku: string
+  description: string
+  unit: string
+  /** Quantidade vendida (máximo a devolver). */
+  quantity: number
+  /** Centavos. */
+  unitPrice: number
+  saleCfop: string
+  /** null: sem CFOP de devolução conhecido. */
+  returnCfop: string | null
+}
+
+export interface ReturnOverview {
+  invoice: ReturnInvoiceView | null
+  /** Já dá para emitir? Com o motivo, se não. */
+  check: { allowed: boolean; message: string | null }
+  items: ReturnableItem[]
+}
+
+export interface ReturnItemRequest {
+  position: number
+  quantity: number
+}
+
 export interface InvoiceFile {
   fileName: string
   contentType: string
@@ -175,6 +224,16 @@ export const nfeApi = {
       method: 'POST',
       body: { reason },
     }),
+  returnOverview: (orderId: string, signal?: AbortSignal) =>
+    api<ReturnOverview>(`/orders/${encodeURIComponent(orderId)}/nfe/return`, { signal }),
+  /** Pede a nota de devolução (sem itens: tudo); volta "emitindo". */
+  issueReturn: (orderId: string, items?: ReturnItemRequest[]) =>
+    api<{ invoice: ReturnInvoiceView }>(`/orders/${encodeURIComponent(orderId)}/nfe/return`, {
+      method: 'POST',
+      body: items ? { items } : {},
+    }),
+  returnFile: (orderId: string, kind: 'xml' | 'danfe') =>
+    api<InvoiceFile>(`/orders/${encodeURIComponent(orderId)}/nfe/return/${kind}`),
   file: (orderId: string, kind: InvoiceFileKind) =>
     api<InvoiceFile>(`/orders/${encodeURIComponent(orderId)}/nfe/${kind}`),
 }

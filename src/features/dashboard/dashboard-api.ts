@@ -76,6 +76,8 @@ export interface AttentionSources {
   invoiceOrders?: number
   /** Pedidos cancelados com a NF-e ainda autorizada (e dentro do prazo). */
   invoicesToCancel?: number
+  /** Pedidos devolvidos sem nota de devolução. */
+  returnsWithoutInvoice?: number
   companyIssues?: number
   /** Certificado A1 a enviar, vencido ou perto de vencer. */
   certificateIssues?: number
@@ -144,6 +146,13 @@ export function attentionItems(s: AttentionSources): AttentionItem[] {
       count: s.invoicesToCancel ?? 0,
       to: '/nota-fiscal',
       tone: 'urgent',
+    },
+    {
+      id: 'invoice-return',
+      label: 'Pedidos devolvidos sem nota de devolução',
+      count: s.returnsWithoutInvoice ?? 0,
+      to: '/nota-fiscal',
+      tone: 'warning',
     },
     {
       id: 'invoice',
