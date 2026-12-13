@@ -118,6 +118,41 @@ function PendingTab() {
         </Section>
       )}
 
+      {!!pending.data?.returnPending.length && (
+        <Section
+          title="Pedidos devolvidos sem nota de devolução"
+          description="A mercadoria voltou, mas a NF-e de venda continua valendo. Emita a nota de devolução no pedido."
+          query={pending}
+          count={pending.data.returnPending.length}
+          done=""
+        >
+          <ul className="divide-y">
+            {pending.data.returnPending.map((o) => (
+              <li key={o.id}>
+                <Link
+                  to={`/pedidos/${o.id}`}
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm hover:bg-muted/50"
+                >
+                  <span className="font-medium">Pedido #{o.number}</span>
+                  <span className="text-muted-foreground">{o.customerName}</span>
+                  {o.invoiceNumber !== null && (
+                    <Badge variant="outline">NF-e nº {o.invoiceNumber}</Badge>
+                  )}
+                  <span className="ml-auto text-muted-foreground">
+                    {o.returnStatus === 'processing'
+                      ? 'Emitindo a devolução…'
+                      : o.returnStatus === 'rejected'
+                        ? 'Devolução rejeitada'
+                        : 'Emitir nota de devolução'}
+                  </span>
+                  <ArrowRight className="size-3 text-primary" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
       <Section
         title="Empresa"
         description="Dados do emitente e certificado digital, usados em toda nota."

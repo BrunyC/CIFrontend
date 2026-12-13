@@ -52,7 +52,9 @@ import { NfePreviewCard } from '@/features/fiscal/nfe-preview-card'
 import { CancelInvoiceDialog } from '@/features/fiscal/cancel-invoice-dialog'
 import { cancelState, invoiceTitle, normalizeReason } from '@/features/fiscal/invoice'
 import { CANCEL_REASON_MIN } from '@/features/fiscal/nfe-api'
-import { useOrderInvoice } from '@/features/fiscal/use-invoice'
+import { returnKey, useOrderInvoice, useOrderReturn } from '@/features/fiscal/use-invoice'
+import { ReturnInvoiceDialog } from '@/features/fiscal/return-invoice-dialog'
+import { nfeApi } from '@/features/fiscal/nfe-api'
 import {
   channelItemUrl,
   channelOrderUrl,
@@ -127,6 +129,14 @@ function OrderView({ order }: { order: OrderDetail }) {
   const activeInvoice = cancelState(invoice, 'cancelled').kind === 'available' ? invoice : null
   /** Pedido recém-cancelado: oferece cancelar a nota (motivo vem da observação). */
   const [cancelInvoiceReason, setCancelInvoiceReason] = useState<string | null>(null)
+  /** Nota de venda autorizada (pode ganhar nota de devolução). */
+  const saleInvoice =
+    invoice?.status === 'authorized' && invoice.cancellation?.status !== 'processing'
+      ? invoice
+      : null
+  const returnOverview = useOrderReturn(order.id, !!saleInvoice).data
+  /** Devolução recém-registrada: oferece a nota de devolução. */
+  const [offerReturn, setOfferReturn] = useState(false)
   // Sem a permissão, o cancelamento nem aparece (o backend também recusa).
   const actions = statusActions(order.status, order.nextStatuses).filter(
     (a) => canCancel || a.to !== 'cancelled',
@@ -176,6 +186,16 @@ function OrderView({ order }: { order: OrderDetail }) {
       if (to === 'cancelled' && activeInvoice && canIssue) {
         const reason = normalizeReason(note ?? '')
         setCancelInvoiceReason(reason.length >= CANCEL_REASON_MIN ? reason : '')
+      }
+      if (to === 'returned' && saleInvoice && canIssue) {
+        const overview = await queryClient.fetchQuery({
+          queryKey: returnKey(order.id),
+          queryFn: ({ signal }) => nfeApi.returnOverview(order.id, signal),
+          staleTime: 0,
+        })
+        if (overview.check.allowed && !overview.invoice && overview.items.length) {
+          setOfferReturn(true)
+        }
       }
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -414,9 +434,25 @@ function OrderView({ order }: { order: OrderDetail }) {
                     ' caracteres).'
                   : '. Peça a quem pode emitir notas para cancelá-la.'
               }`
-            : undefined
+            : prompt?.to === 'returned' && saleInvoice
+              ? `Este pedido tem a ${invoiceTitle(saleInvoice)} autorizada. Registrar a devolução não emite nota${
+                  canIssue
+                    ? ': em seguida você poderá emitir a nota de devolução.'
+                    : '. Peça a quem pode emitir notas para emitir a nota de devolução.'
+                }`
+              : undefined
         }
       />
+      {saleInvoice && returnOverview && (
+        <ReturnInvoiceDialog
+          key={offerReturn ? 'open' : 'closed'}
+          orderId={order.id}
+          saleTitle={invoiceTitle(saleInvoice)}
+          items={returnOverview.items}
+          open={offerReturn}
+          onOpenChange={setOfferReturn}
+        />
+      )}
       {activeInvoice && (
         <CancelInvoiceDialog
           key={cancelInvoiceReason ?? 'closed'}

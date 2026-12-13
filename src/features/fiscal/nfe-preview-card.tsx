@@ -59,6 +59,7 @@ import {
   type NfePreview,
 } from './nfe-api'
 import { NfeIssueList } from './nfe-issue-list'
+import { ReturnInvoiceSection } from './return-invoice-section'
 import { invoiceKey, useOrderInvoice } from './use-invoice'
 
 const nfePreviewKey = (orderId: string, version: number) =>
@@ -195,6 +196,13 @@ export function NfePreviewCard({ order }: { order: OrderDetail }) {
             invoice={invoice}
             cancel={cancelState(invoice, order.status)}
             canCancel={canIssue}
+          />
+        )}
+        {invoice && authorized && (
+          <ReturnInvoiceSection
+            orderId={order.id}
+            saleTitle={invoiceTitle(invoice)}
+            canIssue={canIssue}
           />
         )}
         {authorized || closed ? null : query.isError ? (
@@ -402,7 +410,7 @@ function InvoiceStatusBlock({
           {cancel.reason === 'shipped'
             ? 'A mercadoria já saiu: a nota não pode mais ser cancelada.'
             : `O prazo para cancelar terminou${cancel.deadline ? ` em ${dateTime.format(cancel.deadline)}` : ''}.`}{' '}
-          Para desfazer a venda, o caminho é uma nota de devolução.
+          Para desfazer a venda, emita a nota de devolução.
         </p>
       )}
       {cancel.kind === 'available' && (
