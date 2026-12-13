@@ -310,6 +310,7 @@ function AttentionCard({ dashboard }: { dashboard?: OrdersDashboard }) {
     invoiceOrders: nfe.data?.orders.length,
     invoicesToCancel: cancellableCount(nfe.data?.cancelPending),
     returnsWithoutInvoice: nfe.data?.returnPending.length,
+    unusedInvoiceNumbers: nfe.data?.unusedNumbers,
     companyIssues: nfe.data?.company.filter((i) => i.scope === 'company').length,
     certificateIssues: nfe.data
       ? [...nfe.data.company, ...nfe.data.companyWarnings].filter((i) => i.scope === 'certificate')

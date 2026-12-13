@@ -112,6 +112,8 @@ export interface NfePending {
   cancelPending: NfeCancelPendingOrder[]
   /** Pedidos devolvidos sem nota de devolução. */
   returnPending: NfeReturnPendingOrder[]
+  /** Números reservados que não viraram nota (inutilizar). */
+  unusedNumbers: number
 }
 
 export type InvoiceStatus = 'processing' | 'authorized' | 'rejected' | 'cancelled'
@@ -195,6 +197,44 @@ export interface ReturnItemRequest {
   quantity: number
 }
 
+/** Faixa de números da NF-e (inclusive nas duas pontas). */
+export interface NumberRange {
+  from: number
+  to: number
+}
+
+/** Numeração de uma série: números reservados que não viraram nota. */
+export interface NfeSeriesGaps {
+  series: number
+  first: number | null
+  last: number
+  /** As primeiras faixas sem nota. */
+  gaps: NumberRange[]
+  /** Quantos números sem nota ao todo. */
+  gapCount: number
+}
+
+export type NfeVoidStatus = 'processing' | 'voided' | 'refused'
+
+/** Inutilização de uma faixa de números na SEFAZ. */
+export interface NfeVoidView extends NumberRange {
+  id: string
+  series: number
+  reason: string
+  status: NfeVoidStatus
+  requestedAt: string
+  protocol: string | null
+  voidedAt: string | null
+  refusal: { code: string; message: string } | null
+  hasXml: boolean
+}
+
+export interface NfeNumbersOverview {
+  series: NfeSeriesGaps[]
+  /** As mais recentes primeiro. */
+  voids: NfeVoidView[]
+}
+
 export interface InvoiceFile {
   fileName: string
   contentType: string
@@ -236,7 +276,16 @@ export const nfeApi = {
     api<InvoiceFile>(`/orders/${encodeURIComponent(orderId)}/nfe/return/${kind}`),
   file: (orderId: string, kind: InvoiceFileKind) =>
     api<InvoiceFile>(`/orders/${encodeURIComponent(orderId)}/nfe/${kind}`),
+  numbers: (signal?: AbortSignal) => api<NfeNumbersOverview>('/orders/nfe-numbers', { signal }),
+  /** Pede a inutilização; volta "inutilizando" e o resultado chega depois. */
+  voidNumbers: (input: { series: number; from: number; to: number; reason: string }) =>
+    api<{ void: NfeVoidView }>('/orders/nfe-numbers/void', { method: 'POST', body: input }),
+  voidFile: (voidId: string) =>
+    api<InvoiceFile>(`/orders/nfe-numbers/voids/${encodeURIComponent(voidId)}/xml`),
 }
+
+/** Aba da numeração (números sem nota e inutilizações) na tela Nota fiscal. */
+export const NUMBERING_PATH = '/nota-fiscal?aba=numeracao'
 
 /** Aba do certificado A1 na tela Nota fiscal. */
 export const CERTIFICATE_PATH = '/nota-fiscal?aba=certificado'
