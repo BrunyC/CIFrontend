@@ -1,0 +1,46 @@
+# Servidor do app (imagem Docker). As variáveis ${...} em maiúsculas são
+# preenchidas pelo envsubst da imagem do nginx ao subir o container.
+server {
+  listen 8080;
+  server_name _;
+  server_tokens off;
+  root /usr/share/nginx/html;
+
+  gzip on;
+  gzip_types text/css application/javascript application/json image/svg+xml text/csv;
+
+  # O nginx só herda add_header quando o bloco não declara nenhum; por isso os
+  # blocos que acrescentam Cache-Control repetem o include.
+  include /etc/nginx/app/security-headers.conf;
+
+  # API na mesma origem: o cookie do refresh token funciona sem CORS. O gateway
+  # precisa contar este proxy em TRUST_PROXY para ver o IP real do cliente.
+  location /api/ {
+    proxy_pass ${API_UPSTREAM};
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 120s;
+    # O gateway aceita até 2 MB e responde o erro em JSON; aqui só um teto.
+    client_max_body_size 3m;
+  }
+
+  # Arquivos com hash no nome: nunca mudam. Um pacote que não existe mais
+  # (deploy novo) precisa dar 404, e não o index.html, para o app recarregar.
+  location /assets/ {
+    try_files $uri =404;
+    include /etc/nginx/app/security-headers.conf;
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+  }
+
+  # Rotas do app (SPA): sempre o index.html mais recente.
+  location / {
+    try_files $uri $uri/ /index.html;
+    include /etc/nginx/app/security-headers.conf;
+    add_header Cache-Control "no-cache" always;
+  }
+
+  # /storage (fotos dos produtos), só quando STORAGE_UPSTREAM está definido.
+  include /etc/nginx/app/locations/*.conf;
+}
