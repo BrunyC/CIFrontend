@@ -55,6 +55,12 @@ import type {
 } from './orders-api'
 import { OrderStatusBadge } from './order-status-badge'
 import { CHANNEL_LABELS, STATUS_LABELS, STATUS_TABS } from './order-status'
+import {
+  channelFilterOptions,
+  MELI_ACCOUNT_PREFIX,
+  useChannelAccounts,
+  type ChannelAccounts,
+} from './use-channel-accounts'
 import { useOrders } from './use-orders'
 
 const PAGE_SIZE = 20
@@ -90,6 +96,13 @@ export function OrdersPage() {
   const to = params.get('ate') ?? ''
   const channelParam = params.get('canal') as OrderChannel | null
   const channel = channelParam && CHANNELS.includes(channelParam) ? channelParam : undefined
+  // Conta do canal (?conta=<user_id do ML>): só junto com o canal Mercado Livre.
+  const accountParam = params.get('conta')
+  const account =
+    channel === 'mercadolivre' && accountParam && /^\d{1,20}$/.test(accountParam)
+      ? accountParam
+      : undefined
+  const accounts = useChannelAccounts()
   const sortParam = params.get('ordem')
   const sort: OrderSort =
     sortParam && ORDER_SORTS.includes(sortParam) ? (sortParam as OrderSort) : DEFAULT_SORT
@@ -136,6 +149,7 @@ export function OrdersPage() {
     search: params.get('busca') ?? undefined,
     status,
     channel,
+    account,
     invoice,
     refund,
     sort,
@@ -169,7 +183,15 @@ export function OrdersPage() {
 
   function clearFilters() {
     setSearch('')
-    updateParams({ busca: null, status: null, canal: null, nota: null, de: null, ate: null })
+    updateParams({
+      busca: null,
+      status: null,
+      canal: null,
+      conta: null,
+      nota: null,
+      de: null,
+      ate: null,
+    })
   }
 
   const allSelected = eligible.length > 0 && eligible.every((o) => selected.has(o.id))
@@ -210,9 +232,12 @@ export function OrdersPage() {
         label="Canal"
         className="hidden sm:table-cell"
         filter={{
-          options: CHANNELS.map((c) => ({ value: c, label: CHANNEL_LABELS[c] })),
-          value: channel ?? null,
-          onChange: (v) => updateParams({ canal: v }),
+          options: channelFilterOptions(accounts),
+          value: account ? MELI_ACCOUNT_PREFIX + account : (channel ?? null),
+          onChange: (v) =>
+            v?.startsWith(MELI_ACCOUNT_PREFIX)
+              ? updateParams({ canal: 'mercadolivre', conta: v.slice(MELI_ACCOUNT_PREFIX.length) })
+              : updateParams({ canal: v, conta: null }),
           allLabel: 'Todos os canais',
         }}
       />
@@ -367,6 +392,7 @@ export function OrdersPage() {
           )}
           <OrdersTable
             orders={data.items}
+            accounts={accounts}
             head={head}
             selection={
               canIssue
@@ -402,6 +428,16 @@ export function OrdersPage() {
   )
 }
 
+/** Conta do canal que vendeu, abaixo do nome do canal. */
+function AccountName({ name }: { name: string | null }) {
+  if (!name) return null
+  return (
+    <p className="max-w-40 truncate text-xs text-muted-foreground" title={name}>
+      {name}
+    </p>
+  )
+}
+
 function Count({ value }: { value: number | undefined }) {
   if (!value) return null
   return <span className="text-muted-foreground tabular-nums">{value}</span>
@@ -409,12 +445,14 @@ function Count({ value }: { value: number | undefined }) {
 
 function OrdersTable({
   orders,
+  accounts,
   head,
   empty,
   stale,
   selection,
 }: {
   orders: OrderSummary[]
+  accounts: ChannelAccounts
   /** Seleção para a emissão em lote (só para quem pode emitir nota). */
   selection?: {
     selected: ReadonlyMap<string, OrderSummary>
@@ -478,7 +516,10 @@ function OrdersTable({
                     {dateTime.format(new Date(o.createdAt))}
                   </p>
                 </TableCell>
-                <TableCell className="hidden sm:table-cell">{CHANNEL_LABELS[o.channel]}</TableCell>
+                <TableCell className="hidden sm:table-cell">
+                  {CHANNEL_LABELS[o.channel]}
+                  <AccountName name={accounts.name(o.channel, o.channelAccountId)} />
+                </TableCell>
                 <TableCell className="max-w-48 truncate">{o.customerName}</TableCell>
                 <TableCell className="hidden max-w-80 md:table-cell">
                   <div className="flex items-center gap-3">

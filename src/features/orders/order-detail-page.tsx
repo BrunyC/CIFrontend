@@ -74,6 +74,7 @@ import { orderKeys, useOrder } from './use-orders'
 import { PAYMENT_METHOD_LABELS, type PaymentMethod } from './payment'
 import { PaymentMethodSelect } from './payment-method-select'
 import { RefundDialog } from './refund-dialog'
+import { useChannelAccounts } from './use-channel-accounts'
 
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
@@ -694,8 +695,10 @@ function ChannelNotice({ order }: { order: OrderDetail }) {
 
 /** Venda no canal: número, comprador e tarifas. */
 function ChannelCard({ order, url }: { order: OrderDetail; url: string | null }) {
+  const accounts = useChannelAccounts()
   if (!isChannelOrder(order) || !order.ref) return null
   const fees = order.channelFees
+  const accountName = accounts.name(order.channel, order.ref.accountId)
   return (
     <Card>
       <CardHeader>
@@ -703,6 +706,12 @@ function ChannelCard({ order, url }: { order: OrderDetail; url: string | null })
       </CardHeader>
       <CardContent>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+          {accountName && (
+            <>
+              <dt className="text-muted-foreground">Conta</dt>
+              <dd className="truncate text-right">{accountName}</dd>
+            </>
+          )}
           <dt className="text-muted-foreground">Venda</dt>
           <dd className="text-right">
             {url ? (

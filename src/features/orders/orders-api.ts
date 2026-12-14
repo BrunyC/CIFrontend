@@ -12,6 +12,8 @@ export interface OrderSummary {
   id: string
   number: number
   channel: OrderChannel
+  /** Conta do canal que vendeu (no ML, o user_id); null em pedido manual. */
+  channelAccountId: string | null
   status: OrderStatus
   customerName: string
   /** Soma das quantidades. */
@@ -216,6 +218,8 @@ export interface ListOrdersParams {
   sort?: OrderSort
   status?: OrderStatus
   channel?: OrderChannel
+  /** Conta do canal (no ML, o user_id); vai junto com `channel`. */
+  account?: string
   /** Só o que o vendedor despacha (sem os pedidos do Full). */
   dispatch?: boolean
   /** Situação da NF-e ("none": sem nota). */
