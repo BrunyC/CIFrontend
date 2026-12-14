@@ -28,10 +28,11 @@ import { ForgotPasswordPanel } from './forgot-password-page'
 import { LoginPage } from './login-page'
 import { RegisterPage } from './register-page'
 import type { LoginRequiredState } from './route-guards'
+import { RecoverAccountPage } from './recover-account-page'
 import { ResetPasswordPage } from './reset-password-page'
 
 /** O que a caixa da página inicial mostra. */
-export type AuthPanel = 'login' | 'register' | 'forgot' | 'reset' | 'confirm' | 'invite'
+export type AuthPanel = 'login' | 'register' | 'forgot' | 'reset' | 'confirm' | 'invite' | 'recover'
 
 const PANEL_TEXT: Record<AuthPanel, { title: string; description: string }> = {
   login: { title: 'Entrar', description: 'Acesse o painel da sua loja' },
@@ -43,6 +44,10 @@ const PANEL_TEXT: Record<AuthPanel, { title: string; description: string }> = {
   reset: { title: 'Criar nova senha', description: 'Defina a nova senha da sua conta' },
   confirm: { title: 'Confirmação de e-mail', description: 'Confirmação do e-mail da conta' },
   invite: { title: 'Convite', description: 'Aceite o convite para a equipe da loja' },
+  recover: {
+    title: 'Recuperar minha conta',
+    description: 'Volte a conta para o e-mail anterior com uma senha nova',
+  },
 }
 
 interface Feature {
@@ -250,8 +255,8 @@ const FLOW_COLORS = [
  * tentando acessar uma tela que exige login. A mesma caixa mostra o cadastro
  * ("Criar conta", e já aberto em `/cadastro`), "Esqueci minha senha" e, pelos
  * links dos e-mails (`/redefinir-senha#…`,
- * `/confirmar-email#…`, `/convite#…`), a nova senha, a confirmação do e-mail
- * e o aceite do convite.
+ * `/confirmar-email#…`, `/convite#…`, `/recuperar-conta#…`), a nova senha,
+ * a confirmação do e-mail, o aceite do convite e a recuperação da conta.
  */
 export function LandingPage({ panel: initialPanel }: { panel?: AuthPanel }) {
   const location = useLocation()
@@ -337,6 +342,7 @@ export function LandingPage({ panel: initialPanel }: { panel?: AuthPanel }) {
             {panel === 'reset' && <ResetPasswordPage />}
             {panel === 'confirm' && <ConfirmEmailPage />}
             {panel === 'invite' && <AcceptInvitationPage />}
+            {panel === 'recover' && <RecoverAccountPage />}
           </div>
         </DialogContent>
       </Dialog>

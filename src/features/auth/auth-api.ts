@@ -110,6 +110,22 @@ export const authApi = {
   resetPassword: (input: { token: string; password: string }) =>
     api<void>('/auth/password/reset', { method: 'POST', body: input, auth: false }),
 
+  /** Confere o link "Não fui eu" e devolve o e-mail para onde a conta volta. */
+  lookupAccountRecovery: (token: string) =>
+    api<{ email: string }>('/auth/account/recover/lookup', {
+      method: 'POST',
+      body: { token },
+      auth: false,
+    }),
+
+  /** "Não fui eu": volta o e-mail anterior com senha nova e encerra todas as sessões. */
+  recoverAccount: (input: { token: string; password: string }) =>
+    api<{ email: string }>('/auth/account/recover', {
+      method: 'POST',
+      body: input,
+      auth: false,
+    }),
+
   verifyEmail: (token: string) =>
     api<{ email: string }>('/auth/email/verify', {
       method: 'POST',
