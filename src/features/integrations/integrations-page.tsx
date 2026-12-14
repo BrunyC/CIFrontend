@@ -290,6 +290,13 @@ function AccountRow({
                 plataforma não publica nela. Importar e vincular os anúncios funciona normalmente.
               </p>
             )}
+            {account.mercadoEnvios === false && (
+              <p className="text-warning-foreground">
+                Esta conta está sem Mercado Envios: a plataforma não publica nela, porque os
+                anúncios ficariam sem envio e as vendas chegariam sem etiqueta. Ative o Mercado
+                Envios nas preferências de venda da conta, no site do Mercado Livre.
+              </p>
+            )}
           </div>
         )}
       </div>

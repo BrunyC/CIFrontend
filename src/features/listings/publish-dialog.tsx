@@ -22,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { MercadoEnviosAlert } from '@/features/integrations/mercado-envios-alert'
 import { useMeliAccounts } from '@/features/integrations/use-integrations'
 import { listingKeys, listingsApi, type ListingView } from './listings-api'
 import { itemCountLabel, publishFailureOf, type PublishFailure } from './publication'
@@ -162,6 +163,7 @@ export function PublishButton({
             </Field>
           )}
 
+          <MercadoEnviosAlert account={account} />
           {failure && <PublishFailureAlert failure={failure} />}
 
           <DialogFooter>
@@ -173,7 +175,11 @@ export function PublishButton({
             >
               Cancelar
             </Button>
-            <Button type="button" onClick={publish} disabled={publishing || !account}>
+            <Button
+              type="button"
+              onClick={publish}
+              disabled={publishing || !account || account.mercadoEnvios === false}
+            >
               {publishing ? <LoaderCircle className="animate-spin" /> : <Rocket />}
               {publishing ? 'Publicando...' : 'Publicar'}
             </Button>
