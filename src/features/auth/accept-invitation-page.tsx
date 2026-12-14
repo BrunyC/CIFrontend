@@ -12,6 +12,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/c
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api'
+import { LOGIN_STATE } from './account-recovery'
 import { authApi, ROLE_LABELS, type InvitationPreview } from './auth-api'
 import { useAuth } from './use-auth'
 
@@ -32,8 +33,9 @@ const acceptSchema = z
 type AcceptForm = z.infer<typeof acceptSchema>
 
 /**
- * Aceite do convite: o link é /convite#<token>. O token fica no fragmento,
- * que o navegador não envia ao servidor (não aparece em logs).
+ * Aceite do convite (na caixa da página inicial): o link é /convite#<token>.
+ * O token fica no fragmento, que o navegador não envia ao servidor (não
+ * aparece em logs).
  */
 export function AcceptInvitationPage() {
   const { status, me, logout } = useAuth()
@@ -113,7 +115,11 @@ function InvitationForm({ token }: { token: string }) {
         </Alert>
         <p className="text-center text-sm text-muted-foreground">
           Já tem conta?{' '}
-          <Link to="/login" className="font-medium text-primary underline-offset-4 hover:underline">
+          <Link
+            to="/login"
+            state={LOGIN_STATE}
+            className="font-medium text-primary underline-offset-4 hover:underline"
+          >
             Entrar
           </Link>
         </p>

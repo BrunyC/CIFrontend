@@ -22,6 +22,7 @@ import { APP_NAME, Logo } from '@/components/brand/logo'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
+import { AcceptInvitationPage } from './accept-invitation-page'
 import { ConfirmEmailPage } from './confirm-email-page'
 import { ForgotPasswordPanel } from './forgot-password-page'
 import { LoginPage } from './login-page'
@@ -30,7 +31,7 @@ import type { LoginRequiredState } from './route-guards'
 import { ResetPasswordPage } from './reset-password-page'
 
 /** O que a caixa da página inicial mostra. */
-export type AuthPanel = 'login' | 'register' | 'forgot' | 'reset' | 'confirm'
+export type AuthPanel = 'login' | 'register' | 'forgot' | 'reset' | 'confirm' | 'invite'
 
 const PANEL_TEXT: Record<AuthPanel, { title: string; description: string }> = {
   login: { title: 'Entrar', description: 'Acesse o painel da sua loja' },
@@ -41,6 +42,7 @@ const PANEL_TEXT: Record<AuthPanel, { title: string; description: string }> = {
   forgot: { title: 'Esqueci minha senha', description: 'Receba um link para criar uma nova senha' },
   reset: { title: 'Criar nova senha', description: 'Defina a nova senha da sua conta' },
   confirm: { title: 'Confirmação de e-mail', description: 'Confirmação do e-mail da conta' },
+  invite: { title: 'Convite', description: 'Aceite o convite para a equipe da loja' },
 }
 
 interface Feature {
@@ -248,7 +250,8 @@ const FLOW_COLORS = [
  * tentando acessar uma tela que exige login. A mesma caixa mostra o cadastro
  * ("Criar conta", e já aberto em `/cadastro`), "Esqueci minha senha" e, pelos
  * links dos e-mails (`/redefinir-senha#…`,
- * `/confirmar-email#…`), a nova senha e a confirmação do e-mail.
+ * `/confirmar-email#…`, `/convite#…`), a nova senha, a confirmação do e-mail
+ * e o aceite do convite.
  */
 export function LandingPage({ panel: initialPanel }: { panel?: AuthPanel }) {
   const location = useLocation()
@@ -333,6 +336,7 @@ export function LandingPage({ panel: initialPanel }: { panel?: AuthPanel }) {
             )}
             {panel === 'reset' && <ResetPasswordPage />}
             {panel === 'confirm' && <ConfirmEmailPage />}
+            {panel === 'invite' && <AcceptInvitationPage />}
           </div>
         </DialogContent>
       </Dialog>
