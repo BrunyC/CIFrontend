@@ -5,8 +5,6 @@ import { createBrowserRouter, createRoutesFromElements, Route } from 'react-rout
 import { RouterProvider } from 'react-router/dom'
 import { AppLayout } from '@/components/layout/app-layout'
 import { Toaster } from '@/components/ui/sonner'
-import { AcceptInvitationPage } from '@/features/auth/accept-invitation-page'
-import { AuthLayout } from '@/features/auth/auth-layout'
 import { AuthProvider } from '@/features/auth/auth-context'
 import { LandingPage } from '@/features/auth/landing-page'
 import { GuestOnly, RequireAuth } from '@/features/auth/route-guards'
@@ -54,9 +52,7 @@ const router = createBrowserRouter(
       </Route>
 
       {/* Fora do GuestOnly: quem está logado vê o aviso para sair antes de aceitar. */}
-      <Route element={<AuthLayout />}>
-        <Route path="/convite" element={<AcceptInvitationPage />} />
-      </Route>
+      <Route path="/convite" element={<LandingPage panel="invite" />} />
 
       {/* Links dos e-mails (valem logado ou não): abrem a caixa da página inicial. */}
       <Route path="/redefinir-senha" element={<LandingPage panel="reset" />} />

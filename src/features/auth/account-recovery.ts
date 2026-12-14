@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { LoginRequiredState } from './route-guards'
 
 /** Nova senha com confirmação (mesmas regras do backend: 8 a 128 caracteres). */
 export const newPasswordSchema = z
@@ -22,4 +23,4 @@ export function needsEmailConfirmation(user: { emailVerified?: boolean }): boole
 }
 
 /** Estado que faz a página inicial abrir a caixa de login. */
-export const LOGIN_STATE = { from: '/' }
+export const LOGIN_STATE: LoginRequiredState = { loginRequired: true }
