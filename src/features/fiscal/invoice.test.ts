@@ -28,6 +28,7 @@ const invoice = (patch: Partial<InvoiceView> = {}): InvoiceView => ({
   finishedAt: '2026-12-11T18:00:00Z',
   cancelDeadline: '2026-12-12T18:00:00Z',
   cancellation: null,
+  corrections: [],
   ...patch,
 })
 
