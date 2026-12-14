@@ -282,6 +282,9 @@ export const nfeApi = {
   preview: (orderId: string, signal?: AbortSignal) =>
     api<NfePreview>(`/orders/${encodeURIComponent(orderId)}/nfe-preview`, { signal }),
   pending: (signal?: AbortSignal) => api<NfePending>('/orders/nfe-pending', { signal }),
+  /** ZIP com os XML fiscais do mês (AAAA-MM) e o resumo; 404 se o mês não tem nada. */
+  exportXml: (month: string) =>
+    api<InvoiceFile>(`/orders/nfe-export?month=${encodeURIComponent(month)}`),
   invoice: (orderId: string, signal?: AbortSignal) =>
     api<{ invoice: InvoiceView | null }>(`/orders/${encodeURIComponent(orderId)}/nfe`, { signal }),
   /** Pede a emissão; a nota volta "emitindo" e o resultado chega depois. */
