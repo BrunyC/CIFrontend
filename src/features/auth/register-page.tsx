@@ -1,7 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { CircleAlert, LoaderCircle } from 'lucide-react'
 import { Controller, useForm, type FieldPath } from 'react-hook-form'
-import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { PasswordInput } from '@/components/password-input'
@@ -58,7 +57,8 @@ const TEXT_FIELDS: TextFieldConfig[] = [
   },
 ]
 
-export function RegisterPage() {
+/** Formulário de cadastro (na caixa da página inicial). `onLogin` troca para o login. */
+export function RegisterPage({ onLogin }: { onLogin: () => void }) {
   const { register } = useAuth()
   const form = useForm<RegisterForm>({
     resolver: zodResolver(registerSchema),
@@ -178,9 +178,13 @@ export function RegisterPage() {
 
       <p className="text-center text-sm text-muted-foreground">
         Já tem conta?{' '}
-        <Link to="/login" className="font-medium text-primary underline-offset-4 hover:underline">
+        <button
+          type="button"
+          onClick={onLogin}
+          className="font-medium text-primary underline-offset-4 hover:underline"
+        >
           Entrar
-        </Link>
+        </button>
       </p>
     </div>
   )

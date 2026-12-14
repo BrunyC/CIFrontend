@@ -9,7 +9,7 @@ const HIGHLIGHTS = [
   'Estoque baixado a cada venda e dados fiscais conferidos',
 ]
 
-/** Layout do cadastro e do convite: painel da marca + formulário. O login abre na página inicial (LandingPage). */
+/** Layout do convite: painel da marca + formulário. Login e cadastro abrem na caixa da página inicial (LandingPage). */
 export function AuthLayout() {
   return (
     <div className="grid min-h-svh lg:grid-cols-2">
