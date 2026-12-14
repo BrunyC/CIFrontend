@@ -180,6 +180,16 @@
   --sidebar-ring: oklch(0.74 0.13 255);
 }
 
+/*
+ * Contorno do checkbox desmarcado: com o `--input` (branco 18%) ele ficava em
+ * 1,7:1 sobre o cartão, abaixo dos 3:1 pedidos para controles (WCAG 1.4.11).
+ * 40% passa de 3:1 em todos os fundos. Só o contorno: o `--input` também
+ * pinta o fundo dos campos. Foco e erro mantêm as cores próprias.
+ */
+.dark [data-slot='checkbox'][data-state='unchecked']:not(:focus-visible, [aria-invalid='true']) {
+  border-color: oklch(1 0 0 / 40%);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
