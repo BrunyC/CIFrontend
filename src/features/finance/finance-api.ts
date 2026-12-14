@@ -1,5 +1,6 @@
 import { api } from '@/lib/api'
 import type { OrderChannel, OrderStatus } from '@/features/orders/orders-api'
+import type { PaymentMethod } from '@/features/orders/payment'
 
 /** Centavos. */
 export interface FinanceAmounts {
@@ -27,6 +28,8 @@ export interface FinanceEntry extends FinanceAmounts {
   status: OrderStatus
   customerName: string
   paidAt: string | null
+  /** Pedido manual: como o cliente pagou (null: não informado ou canal). */
+  paymentMethod: PaymentMethod | null
   /** O canal ainda não informou o líquido: calculado pelas tarifas. */
   estimated: boolean
   releaseDate: string | null
@@ -48,6 +51,16 @@ export interface FinanceReport {
   totals: FinanceTotals
   byChannel: Array<FinanceTotals & { channel: OrderChannel }>
   receivables: { total: number; orders: number; days: ReceivableDay[] }
+  /** Pedidos manuais do período por forma de pagamento (null: não informada). */
+  byPaymentMethod: Array<{ method: PaymentMethod | null; orders: number; gross: number }>
+  /**
+   * Dinheiro devolvido a clientes (pedido manual pago e depois cancelado ou
+   * devolvido, que sai das vendas): registrado no período e ainda a devolver.
+   */
+  refunds: {
+    refunded: { amount: number; orders: number }
+    pending: { amount: number; orders: number }
+  }
   entries: { items: FinanceEntry[]; total: number; page: number; pageSize: number }
 }
 

@@ -47,6 +47,7 @@ import { toast } from 'sonner'
 import { useCan } from '@/features/auth/permissions'
 import { CHANNEL_LABELS } from '@/features/orders/order-status'
 import type { OrderChannel } from '@/features/orders/orders-api'
+import { PAYMENT_METHOD_LABELS } from '@/features/orders/payment'
 import { financeApi, financeKeys, type FinanceEntry, type FinanceReport } from './finance-api'
 import {
   DEFAULT_PERIOD,
@@ -262,6 +263,12 @@ function Finance() {
             <ChannelsCard data={data} className="xl:col-span-2" />
             <ReceivablesCard data={data} />
           </div>
+          {data && (data.byPaymentMethod.length > 0 || hasRefunds(data)) && (
+            <div className="grid gap-6 lg:grid-cols-2">
+              {data.byPaymentMethod.length > 0 && <PaymentMethodsCard data={data} />}
+              {hasRefunds(data) && <RefundsCard data={data} />}
+            </div>
+          )}
           <Statement
             data={data}
             stale={query.isPlaceholderData}
@@ -405,6 +412,96 @@ function ChannelsCard({ data, className }: { data?: FinanceReport; className?: s
             </TableBody>
           </Table>
         )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function hasRefunds(data: FinanceReport): boolean {
+  return data.refunds.refunded.orders > 0 || data.refunds.pending.orders > 0
+}
+
+/** Pedidos manuais por forma de pagamento (o canal recebe pelos dele). */
+function PaymentMethodsCard({ data }: { data: FinanceReport }) {
+  const total = data.byPaymentMethod.reduce((sum, m) => sum + m.gross, 0)
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Por forma de pagamento</CardTitle>
+        <CardDescription>
+          Pedidos manuais pagos no período. Os dos canais o próprio canal recebe.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ul className="divide-y divide-border/60">
+          {data.byPaymentMethod.map((m) => (
+            <li key={m.method ?? 'none'} className="flex items-center gap-3 py-2.5 text-sm">
+              <span className="min-w-0 flex-1">
+                <span className="block">
+                  {m.method ? PAYMENT_METHOD_LABELS[m.method] : 'Forma não informada'}
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  {m.orders} {m.orders === 1 ? 'venda' : 'vendas'}
+                  {total > 0 && <> · {Math.round((m.gross / total) * 100)}%</>}
+                </span>
+              </span>
+              <span className="font-medium tabular-nums">{formatMoney(m.gross)}</span>
+            </li>
+          ))}
+        </ul>
+      </CardContent>
+    </Card>
+  )
+}
+
+/** Dinheiro devolvido a clientes no período e o que ainda falta devolver. */
+function RefundsCard({ data }: { data: FinanceReport }) {
+  const { refunded, pending } = data.refunds
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Reembolsos</CardTitle>
+        <CardDescription>
+          Pedidos manuais pagos e depois cancelados ou devolvidos. Eles já saem das vendas; aqui
+          fica o dinheiro que voltou ao cliente.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ul className="divide-y divide-border/60">
+          <li className="flex items-center gap-3 py-2.5 text-sm">
+            <span className="min-w-0 flex-1">
+              <span className="block">Devolvido no período</span>
+              <span className="block text-xs text-muted-foreground">
+                {refunded.orders} {refunded.orders === 1 ? 'pedido' : 'pedidos'}
+              </span>
+            </span>
+            <span className="font-medium tabular-nums">{formatMoney(refunded.amount)}</span>
+          </li>
+          <li className="flex items-center gap-3 py-2.5 text-sm">
+            <span className="min-w-0 flex-1">
+              <span className="block">A devolver</span>
+              <span
+                className={cn(
+                  'block text-xs',
+                  pending.orders > 0 ? 'text-warning-foreground' : 'text-muted-foreground',
+                )}
+              >
+                {pending.orders > 0 ? (
+                  <Link
+                    to="/pedidos?reembolso=pendente"
+                    className="underline-offset-2 hover:underline"
+                  >
+                    {pending.orders} {pending.orders === 1 ? 'pedido' : 'pedidos'} com reembolso
+                    pendente
+                  </Link>
+                ) : (
+                  'Nada pendente'
+                )}
+              </span>
+            </span>
+            <span className="font-medium tabular-nums">{formatMoney(pending.amount)}</span>
+          </li>
+        </ul>
       </CardContent>
     </Card>
   )
@@ -562,6 +659,11 @@ function Statement({
                   </TableCell>
                   <TableCell className="hidden md:table-cell">
                     <ChannelName channel={e.channel} />
+                    {e.paymentMethod && (
+                      <span className="block text-xs text-muted-foreground">
+                        {PAYMENT_METHOD_LABELS[e.paymentMethod]}
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell className="hidden text-muted-foreground lg:table-cell">
                     {e.paidAt ? date.format(new Date(e.paidAt)) : '—'}
