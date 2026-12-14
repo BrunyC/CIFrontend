@@ -10,6 +10,7 @@
     "test": "vitest run",
     "typecheck": "tsc -b",
     "preview": "vite preview",
+    "check:bundle": "node scripts/check-bundle.mjs",
     "prepare": "husky",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
