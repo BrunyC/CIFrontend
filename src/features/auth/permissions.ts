@@ -32,7 +32,8 @@ export const PERMISSION_LABELS: Record<OperatorPermission, { label: string; desc
     },
     'invoices.issue': {
       label: 'Emitir notas fiscais',
-      description: 'Emite a NF-e dos pedidos pagos (a nota não pode ser desfeita).',
+      description:
+        'Emite a NF-e dos pedidos pagos (a nota não pode ser desfeita). Inclui baixar os XML do mês para o contador.',
     },
     'finance.view': {
       label: 'Ver o financeiro',
