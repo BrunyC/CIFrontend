@@ -98,6 +98,7 @@ export function ReturnInvoiceSection({
           invoice={r}
           numbered={returns.length > 1}
           downloading={downloading}
+          onRecheck={canIssue ? recheck : undefined}
           onDownload={(kind) => void download({ sequence: r.sequence, kind })}
         />
       ))}
@@ -141,12 +142,15 @@ function ReturnEntry({
   numbered,
   downloading,
   onDownload,
+  onRecheck,
 }: {
   invoice: ReturnInvoiceView
   /** Mais de uma devolução: mostra a ordem (1ª, 2ª...). */
   numbered: boolean
   downloading: DownloadTarget | null
   onDownload: (kind: 'xml' | 'danfe') => void
+  /** "Consultar de novo" (só para quem pode emitir notas). */
+  onRecheck?: () => Promise<unknown>
 }) {
   return (
     <div className="space-y-2 rounded-md border p-3">
@@ -163,8 +167,8 @@ function ReturnEntry({
           {invoiceTitle(invoice)}: enviando para autorização…
         </p>
       )}
-      {invoice?.status === 'processing' && invoice.stuck && (
-        <StuckNotice what="A nota de devolução" onRecheck={canIssue ? recheck : undefined} />
+      {invoice.status === 'processing' && invoice.stuck && (
+        <StuckNotice what="A nota de devolução" onRecheck={onRecheck} />
       )}
 
       {invoice.status === 'rejected' && (
