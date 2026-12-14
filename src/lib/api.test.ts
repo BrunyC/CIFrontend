@@ -150,4 +150,28 @@ describe('api', () => {
     const err = await api('/x', { auth: false }).catch((e: unknown) => e)
     expect((err as ApiError).messages).toEqual(['Campo A inválido', 'Campo B inválido'])
   })
+
+  it('falha do servidor traz o código da requisição; erro de validação não', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ message: 'Internal server error' }), {
+        status: 500,
+        headers: { 'Content-Type': 'application/json', 'X-Request-Id': 'a1b2c3d4e5f6' },
+      }),
+    )
+    const err = (await api('/x', { auth: false }).catch((e: unknown) => e)) as ApiError
+    expect(err.requestId).toBe('a1b2c3d4e5f6')
+    expect(err.message).toBe(
+      'Erro no servidor. Tente novamente em instantes. (código do erro: a1b2c3d4e5f6)',
+    )
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ message: 'SKU já existe' }), {
+        status: 409,
+        headers: { 'Content-Type': 'application/json', 'X-Request-Id': 'b2c3d4e5f6a1' },
+      }),
+    )
+    const conflict = (await api('/x', { auth: false }).catch((e: unknown) => e)) as ApiError
+    expect(conflict.requestId).toBe('b2c3d4e5f6a1')
+    expect(conflict.message).toBe('SKU já existe')
+  })
 })
