@@ -59,6 +59,13 @@ const router = createBrowserRouter(
       <Route path="/confirmar-email" element={<LandingPage panel="confirm" />} />
       <Route path="/recuperar-conta" element={<LandingPage panel="recover" />} />
 
+      {/* Documentos públicos (logado ou não; o Mercado Livre exige o link da política). */}
+      <Route
+        path="/privacidade"
+        lazy={page(() => import('@/features/legal/privacy-page'), 'PrivacyPage')}
+      />
+      <Route path="/termos" lazy={page(() => import('@/features/legal/terms-page'), 'TermsPage')} />
+
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           {/* Erro numa tela do painel: o menu continua e só a área da tela mostra o erro. */}

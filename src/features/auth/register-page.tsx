@@ -176,6 +176,22 @@ export function RegisterPage({ onLogin }: { onLogin: () => void }) {
         </FieldGroup>
       </form>
 
+      <p className="text-center text-xs text-muted-foreground">
+        Ao criar a conta, você concorda com os{' '}
+        <a href="/termos" target="_blank" className="text-primary underline underline-offset-4">
+          Termos de uso
+        </a>{' '}
+        e a{' '}
+        <a
+          href="/privacidade"
+          target="_blank"
+          className="text-primary underline underline-offset-4"
+        >
+          Política de privacidade
+        </a>
+        .
+      </p>
+
       <p className="text-center text-sm text-muted-foreground">
         Já tem conta?{' '}
         <button
