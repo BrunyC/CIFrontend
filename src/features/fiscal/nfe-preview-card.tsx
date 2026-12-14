@@ -59,6 +59,7 @@ import {
   type NfePreview,
 } from './nfe-api'
 import { NfeIssueList } from './nfe-issue-list'
+import { InvoiceCorrectionSection } from './invoice-correction-section'
 import { ReturnInvoiceSection } from './return-invoice-section'
 import { invoiceKey, useOrderInvoice } from './use-invoice'
 
@@ -197,6 +198,9 @@ export function NfePreviewCard({ order }: { order: OrderDetail }) {
             cancel={cancelState(invoice, order.status)}
             canCancel={canIssue}
           />
+        )}
+        {invoice && (
+          <InvoiceCorrectionSection orderId={order.id} invoice={invoice} canCorrect={canIssue} />
         )}
         {invoice && authorized && (
           <ReturnInvoiceSection

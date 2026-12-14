@@ -4,12 +4,16 @@ import { nfeApi, type InvoiceView } from './nfe-api'
 
 export const invoiceKey = (orderId: string) => ['nfe-invoice', orderId] as const
 
-/** Emitindo ou cancelando: o resultado ainda vai chegar do provedor. */
+/** Emitindo, cancelando ou corrigindo: o resultado ainda vai chegar do provedor. */
 export function invoiceBusy(invoice: InvoiceView | null | undefined): boolean {
-  return invoice?.status === 'processing' || invoice?.cancellation?.status === 'processing'
+  return (
+    invoice?.status === 'processing' ||
+    invoice?.cancellation?.status === 'processing' ||
+    !!invoice?.corrections?.some((c) => c.status === 'processing')
+  )
 }
 
-/** NF-e do pedido; consulta de novo enquanto emite ou cancela. */
+/** NF-e do pedido; consulta de novo enquanto emite, cancela ou corrige. */
 export function useOrderInvoice(orderId: string) {
   return useQuery({
     queryKey: invoiceKey(orderId),

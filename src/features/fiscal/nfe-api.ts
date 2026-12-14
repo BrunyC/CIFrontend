@@ -157,7 +157,27 @@ export interface InvoiceView {
   /** Até quando a nota autorizada pode ser cancelada (null: não se aplica). */
   cancelDeadline: string | null
   cancellation: InvoiceCancellation | null
+  /** Cartas de correção, a mais recente primeiro (vale a última registrada). */
+  corrections: InvoiceCorrection[]
 }
+
+/** Carta de correção (CC-e) da nota: a registrada mais recente substitui as anteriores. */
+export interface InvoiceCorrection {
+  /** Número da carta na nota (1 a 20). */
+  sequence: number
+  text: string
+  status: 'processing' | 'registered' | 'refused'
+  requestedAt: string
+  protocol: string | null
+  registeredAt: string | null
+  refusal: { code: string; message: string } | null
+  hasXml: boolean
+}
+
+/** Texto da carta de correção (exigência da SEFAZ) e quantas cabem por nota. */
+export const CORRECTION_TEXT_MIN = 15
+export const CORRECTION_TEXT_MAX = 1000
+export const MAX_CORRECTIONS = 20
 
 export type InvoiceFileKind = 'xml' | 'danfe' | 'cancelamento'
 
@@ -264,6 +284,14 @@ export const nfeApi = {
       method: 'POST',
       body: { reason },
     }),
+  /** Pede a carta de correção; volta com a carta "processing" e o resultado chega depois. */
+  correct: (orderId: string, text: string) =>
+    api<{ invoice: InvoiceView }>(`/orders/${encodeURIComponent(orderId)}/nfe/correction`, {
+      method: 'POST',
+      body: { text },
+    }),
+  correctionFile: (orderId: string, sequence: number) =>
+    api<InvoiceFile>(`/orders/${encodeURIComponent(orderId)}/nfe/correction/${sequence}`),
   returnOverview: (orderId: string, signal?: AbortSignal) =>
     api<ReturnOverview>(`/orders/${encodeURIComponent(orderId)}/nfe/return`, { signal }),
   /** Pede a nota de devolução (sem itens: tudo); volta "emitindo". */
