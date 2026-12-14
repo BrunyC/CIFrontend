@@ -15,6 +15,8 @@ export interface MeliAccount {
    * família). false = a plataforma ainda não publica nela; null = não conferido.
    */
   userProductSeller: boolean | null
+  /** Mercado Envios ativo. false = a plataforma não publica nesta conta; null = não conferido. */
+  mercadoEnvios: boolean | null
   /** Conferências que recuperam o que os avisos do ML não trouxeram. */
   checks: MeliAccountChecks
 }

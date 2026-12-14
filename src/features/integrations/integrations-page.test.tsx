@@ -27,6 +27,7 @@ function account(overrides: Partial<MeliAccount>): MeliAccount {
     disconnectedAt: null,
     disconnectReason: null,
     userProductSeller: true,
+    mercadoEnvios: true,
     checks,
     ...overrides,
   }
@@ -95,5 +96,11 @@ describe('IntegrationsPage (Mercado Livre)', () => {
     expect(integrationsApi.reconnectMeli).toHaveBeenCalledWith('222')
     expect(integrationsApi.authorizeMeli).not.toHaveBeenCalled()
     expect(assign).toHaveBeenCalledWith('https://ml/r')
+  })
+
+  it('avisa a conta sem Mercado Envios', async () => {
+    vi.mocked(integrationsApi.meliAccounts).mockResolvedValue([account({ mercadoEnvios: false })])
+    renderPage()
+    expect(await screen.findByText(/Esta conta está sem Mercado Envios/)).toBeInTheDocument()
   })
 })

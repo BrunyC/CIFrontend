@@ -20,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { MercadoEnviosAlert } from '@/features/integrations/mercado-envios-alert'
 import { useMeliAccounts } from '@/features/integrations/use-integrations'
 import { listingKeys, listingsApi, type ListingRow } from './listings-api'
 import { isReadyRow, publishFailureOf, type PublishFailure } from './publication'
@@ -180,6 +181,7 @@ export function BulkPublishDialog({
                   </Select>
                 </Field>
               ))}
+            <MercadoEnviosAlert account={account} />
           </>
         )}
 
@@ -243,7 +245,10 @@ export function BulkPublishDialog({
               <Button variant="outline" onClick={() => close(false)}>
                 Cancelar
               </Button>
-              <Button onClick={() => void run()} disabled={ready.length === 0 || !account}>
+              <Button
+                onClick={() => void run()}
+                disabled={ready.length === 0 || !account || account.mercadoEnvios === false}
+              >
                 <Rocket />
                 {ready.length === 1 ? 'Publicar 1 rascunho' : `Publicar ${ready.length} rascunhos`}
               </Button>
