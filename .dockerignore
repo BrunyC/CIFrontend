@@ -1,0 +1,17 @@
+# Reinstalado/gerado dentro da imagem.
+node_modules
+dist
+coverage
+
+# Segredos e arquivos locais: nunca entram na imagem.
+.env
+.env.*
+!.env.example
+tmp
+
+# Repositório e editor.
+.git
+.github
+.husky
+.vscode
+TODO.md

@@ -38,6 +38,18 @@ O CI (GitHub Actions, [.github/workflows/ci.yml](.github/workflows/ci.yml)) roda
 
 **Segredos:** tudo o que está em `dist/` vai para o navegador de qualquer pessoa. O front não guarda chave, senha nem token: tudo isso fica no backend. Variável `VITE_*` tem o valor embutido no build, então só pode ser pública e precisa entrar na lista `PUBLIC_ENV` de [scripts/check-bundle.mjs](scripts/check-bundle.mjs). O `check:bundle` falha com mapa de código-fonte, algo com cara de segredo (chave privada, JWT, chaves de nuvem, `secret`/`password`/`token` com valor) ou variável `VITE_*` fora da lista.
 
+### Imagem Docker
+
+```bash
+docker build -t cardoso/frontend .
+docker run -p 8080:8080 -e API_UPSTREAM=http://api-gateway:3000 cardoso/frontend
+```
+
+- O [Dockerfile](Dockerfile) faz o build (com o `check:bundle`) e serve o `dist/` pelo nginx sem root, na porta `8080`.
+- Cabeçalhos de segurança: gerados no build a partir de [security-headers.ts](security-headers.ts) por [scripts/nginx-headers.mjs](scripts/nginx-headers.mjs), os mesmos do `vite preview`.
+- `/api` vai para o `API_UPSTREAM` (o api-gateway) na mesma origem; o gateway deve contar esse proxy em `TRUST_PROXY`. `/storage` só é repassado se `STORAGE_UPSTREAM` estiver definido (ex.: `http://seaweedfs:8333`); com CDN em produção, deixe vazio.
+- Cache: `assets/` (nomes com hash) por 1 ano; `index.html` sempre revalidado. Pacote que sumiu num deploy responde 404 (não o `index.html`), para o app recarregar sozinho.
+
 ## Estrutura
 
 ```
