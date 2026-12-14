@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -56,5 +57,10 @@ export default defineConfig({
   // dev e os cabeçalhos de segurança que a hospedagem deve repetir.
   preview: {
     headers: SECURITY_HEADERS,
+  },
+  test: {
+    // e2e/ é do Playwright (npm run e2e), não do Vitest.
+    include: ['src/**/*.test.{ts,tsx}'],
+    setupFiles: ['./src/test/setup.ts'],
   },
 })
