@@ -2,6 +2,7 @@ import path from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { SECURITY_HEADERS } from './security-headers.ts'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -50,5 +51,10 @@ export default defineConfig({
         rewrite: (path) => path.replace(/^\/storage/, ''),
       },
     },
+  },
+  // Build de produção (npm run build && npm run preview): mesmos repasses do
+  // dev e os cabeçalhos de segurança que a hospedagem deve repetir.
+  preview: {
+    headers: SECURITY_HEADERS,
   },
 })

@@ -1,3 +1,5 @@
+// Antes de tudo: configura o zod antes de os schemas serem criados.
+import './lib/zod-config'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
