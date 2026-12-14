@@ -79,10 +79,11 @@ export function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection title="8. Preço">
+      <LegalSection title="8. Fase atual e preço">
         <p>
-          Durante a fase atual, o uso é gratuito. Se passarmos a cobrar, os planos e valores serão
-          informados com pelo menos 30 dias de antecedência, e nada será cobrado sem a sua adesão.
+          No momento, o {APP_NAME} está em construção e ainda não está recebendo clientes: o
+          cadastro de novas lojas está fechado. Quando a plataforma for aberta, os planos e valores
+          serão informados antes, e nada será cobrado sem a sua adesão.
         </p>
       </LegalSection>
 
