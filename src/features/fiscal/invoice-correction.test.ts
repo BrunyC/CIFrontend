@@ -15,6 +15,7 @@ const correction = (
   registeredAt: status === 'registered' ? '2026-12-13T12:00:01Z' : null,
   refusal: status === 'refused' ? { code: '999', message: 'Recusada' } : null,
   hasXml: status === 'registered',
+  stuck: false,
 })
 
 /** Cartas na ordem da API: a mais recente primeiro. */

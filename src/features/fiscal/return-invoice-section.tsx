@@ -12,7 +12,8 @@ import { finishedNow, formatAccessKey, INVOICE_STATUS_LABELS, invoiceTitle } fro
 import { nfeApi, type ReturnInvoiceView } from './nfe-api'
 import { canRequestReturn } from './return-invoice'
 import { ReturnInvoiceDialog } from './return-invoice-dialog'
-import { useOrderReturn } from './use-invoice'
+import { StuckNotice } from './stuck-notice'
+import { useOrderReturn, useOrderRecheck } from './use-invoice'
 
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
@@ -36,6 +37,7 @@ export function ReturnInvoiceSection({
 }) {
   const queryClient = useQueryClient()
   const query = useOrderReturn(orderId, true)
+  const recheck = useOrderRecheck(orderId)
   const [open, setOpen] = useState(false)
   const [downloading, setDownloading] = useState<DownloadTarget | null>(null)
   const overview = query.data
@@ -96,6 +98,7 @@ export function ReturnInvoiceSection({
           invoice={r}
           numbered={returns.length > 1}
           downloading={downloading}
+          onRecheck={canIssue ? recheck : undefined}
           onDownload={(kind) => void download({ sequence: r.sequence, kind })}
         />
       ))}
@@ -139,12 +142,15 @@ function ReturnEntry({
   numbered,
   downloading,
   onDownload,
+  onRecheck,
 }: {
   invoice: ReturnInvoiceView
   /** Mais de uma devolução: mostra a ordem (1ª, 2ª...). */
   numbered: boolean
   downloading: DownloadTarget | null
   onDownload: (kind: 'xml' | 'danfe') => void
+  /** "Consultar de novo" (só para quem pode emitir notas). */
+  onRecheck?: () => Promise<unknown>
 }) {
   return (
     <div className="space-y-2 rounded-md border p-3">
@@ -160,6 +166,9 @@ function ReturnEntry({
           <LoaderCircle className="size-4 animate-spin" aria-hidden />
           {invoiceTitle(invoice)}: enviando para autorização…
         </p>
+      )}
+      {invoice.status === 'processing' && invoice.stuck && (
+        <StuckNotice what="A nota de devolução" onRecheck={onRecheck} />
       )}
 
       {invoice.status === 'rejected' && (

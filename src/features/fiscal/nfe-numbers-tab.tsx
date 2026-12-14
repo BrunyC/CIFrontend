@@ -22,6 +22,7 @@ import { ApiError } from '@/lib/api'
 import { useCan } from '@/features/auth/permissions'
 import { downloadBase64 } from '@/features/shipping/shipping'
 import { normalizeReason } from './invoice'
+import { StuckNotice } from './stuck-notice'
 import {
   CANCEL_REASON_MAX,
   CANCEL_REASON_MIN,
@@ -138,7 +139,7 @@ export function NumbersTab() {
           <CardContent>
             <ul className="divide-y">
               {voids.map((v) => (
-                <VoidRow key={v.id} item={v} />
+                <VoidRow key={v.id} item={v} canRecheck={canVoid} />
               ))}
             </ul>
           </CardContent>
@@ -157,8 +158,17 @@ export function NumbersTab() {
   )
 }
 
-function VoidRow({ item }: { item: NfeVoidView }) {
+function VoidRow({ item, canRecheck }: { item: NfeVoidView; canRecheck: boolean }) {
+  const queryClient = useQueryClient()
   const [downloading, setDownloading] = useState(false)
+
+  async function recheck() {
+    try {
+      await nfeApi.recheckVoid(item.id)
+    } finally {
+      void queryClient.invalidateQueries({ queryKey: numbersKey })
+    }
+  }
 
   async function download() {
     setDownloading(true)
@@ -212,6 +222,9 @@ function VoidRow({ item }: { item: NfeVoidView }) {
         )}
       </div>
       <p className="text-muted-foreground">Justificativa: {item.reason}</p>
+      {item.status === 'processing' && item.stuck && (
+        <StuckNotice what="A inutilização" onRecheck={canRecheck ? recheck : undefined} />
+      )}
       {item.refusal && (
         <p className="text-destructive">
           Recusada (código {item.refusal.code}): {item.refusal.message}. Os números continuam sem

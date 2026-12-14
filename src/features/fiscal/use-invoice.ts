@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { INVOICE_POLL_MS } from './invoice'
 import { nfeApi, type InvoiceView } from './nfe-api'
 
@@ -33,4 +33,17 @@ export function useOrderReturn(orderId: string, enabled: boolean) {
     refetchInterval: (q) =>
       q.state.data?.invoice?.status === 'processing' ? INVOICE_POLL_MS : false,
   })
+}
+
+/** "Consultar de novo" do pedido (emissão, devolução, cancelamento, carta). */
+export function useOrderRecheck(orderId: string) {
+  const queryClient = useQueryClient()
+  return async () => {
+    try {
+      await nfeApi.recheck(orderId)
+    } finally {
+      void queryClient.invalidateQueries({ queryKey: invoiceKey(orderId) })
+      void queryClient.invalidateQueries({ queryKey: returnKey(orderId) })
+    }
+  }
 }
