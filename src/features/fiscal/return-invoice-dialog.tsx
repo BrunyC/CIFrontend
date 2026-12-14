@@ -18,6 +18,7 @@ import { ApiError } from '@/lib/api'
 import { formatMoney } from '@/lib/money'
 import { nfeApi, type ReturnableItem } from './nfe-api'
 import {
+  availableItems,
   fullSelection,
   isFullReturn,
   missingCfop,
@@ -29,23 +30,26 @@ import { returnKey } from './use-invoice'
 
 /**
  * Escolhe o que voltou e pede a nota de devolução (entrada que desfaz a
- * venda). Começa com tudo; devolução parcial ajusta as quantidades.
+ * venda). Começa com tudo o que ainda não voltou; devolução parcial ajusta as
+ * quantidades e o resto pode voltar depois em outra nota.
  */
 export function ReturnInvoiceDialog({
   orderId,
   saleTitle,
-  items,
+  items: saleItems,
   open,
   onOpenChange,
 }: {
   orderId: string
   /** "NF-e nº 12, série 1" (a nota de venda). */
   saleTitle: string
+  /** Itens da nota de venda (os que já voltaram inteiros ficam de fora). */
   items: ReturnableItem[]
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
   const queryClient = useQueryClient()
+  const items = availableItems(saleItems)
   const [selection, setSelection] = useState<ReturnSelection>(() => fullSelection(items))
   const [sending, setSending] = useState(false)
   const chosen = selectedItems(items, selection)
@@ -119,6 +123,9 @@ export function ReturnInvoiceDialog({
                     onChange={(e) => setQuantity(item, e.target.value)}
                   />
                   de {item.quantity} {item.unit}
+                  {item.returned > 0 && (
+                    <span className="text-xs">({item.returned} já voltaram)</span>
+                  )}
                 </span>
                 <span className="w-24 text-right whitespace-nowrap tabular-nums">
                   {formatMoney(item.unitPrice * quantity)}

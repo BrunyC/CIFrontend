@@ -54,6 +54,7 @@ import { cancelState, invoiceTitle, normalizeReason } from '@/features/fiscal/in
 import { CANCEL_REASON_MIN } from '@/features/fiscal/nfe-api'
 import { returnKey, useOrderInvoice, useOrderReturn } from '@/features/fiscal/use-invoice'
 import { ReturnInvoiceDialog } from '@/features/fiscal/return-invoice-dialog'
+import { canRequestReturn } from '@/features/fiscal/return-invoice'
 import { nfeApi } from '@/features/fiscal/nfe-api'
 import {
   channelItemUrl,
@@ -193,7 +194,8 @@ function OrderView({ order }: { order: OrderDetail }) {
           queryFn: ({ signal }) => nfeApi.returnOverview(order.id, signal),
           staleTime: 0,
         })
-        if (overview.check.allowed && !overview.invoice && overview.items.length) {
+        // Primeira devolução ou mais uma (com algo ainda por voltar).
+        if (canRequestReturn(overview) && overview.invoice?.status !== 'rejected') {
           setOfferReturn(true)
         }
       }
