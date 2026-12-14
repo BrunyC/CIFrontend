@@ -30,3 +30,8 @@ dist-ssr
 
 # Lista de tarefas pessoal (não versionada)
 TODO.md
+
+# Playwright: sessão da conta de testes, relatórios e evidências de falha
+e2e/.auth/
+playwright-report/
+test-results/

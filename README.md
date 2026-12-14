@@ -22,17 +22,20 @@ npm run dev        # http://localhost:5173
 
 Em desenvolvimento, o Vite repassa `/api/*` para o gateway em `http://localhost:3000`. Assim, front e API ficam na mesma origem e o cookie de sessão funciona sem configurar CORS.
 
-| Comando                | Descrição                                 |
-| ---------------------- | ----------------------------------------- |
-| `npm run dev`          | Servidor de desenvolvimento               |
-| `npm run build`        | Typecheck + build de produção em `dist/`  |
-| `npm run lint`         | ESLint                                    |
-| `npm test`             | Testes (Vitest)                           |
-| `npm run format`       | Formata tudo com Prettier (`.prettierrc`) |
-| `npm run format:check` | Confere a formatação                      |
-| `npm run check:bundle` | Confere o `dist/` antes de publicar       |
+| Comando                | Descrição                                             |
+| ---------------------- | ----------------------------------------------------- |
+| `npm run dev`          | Servidor de desenvolvimento                           |
+| `npm run build`        | Typecheck + build de produção em `dist/`              |
+| `npm run lint`         | ESLint                                                |
+| `npm test`             | Testes (Vitest), inclusive de componentes             |
+| `npm run e2e`          | Ponta a ponta (Playwright, ver [e2e/](e2e/README.md)) |
+| `npm run format`       | Formata tudo com Prettier (`.prettierrc`)             |
+| `npm run format:check` | Confere a formatação                                  |
+| `npm run check:bundle` | Confere o `dist/` antes de publicar                   |
 
 Commits passam por um hook de pre-commit (husky + lint-staged) que formata com Prettier os arquivos do commit. O hook é instalado pelo `npm install` (script `prepare`). Os componentes do shadcn em `src/components/ui` ficam fora (como o CLI gera).
+
+Testes de componente ficam junto do componente (`*.test.tsx`), começam com `// @vitest-environment jsdom` e usam a Testing Library; `renderWithAuth` ([src/test/render.tsx](src/test/render.tsx)) simula a sessão. Os de ponta a ponta precisam do app e do backend rodando, por isso ficam fora do CI.
 
 O CI (GitHub Actions, [.github/workflows/ci.yml](.github/workflows/ci.yml)) roda `format:check`, `lint`, `test`, `build` e `check:bundle` em todo pull request e push na `main`.
 
