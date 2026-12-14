@@ -17,6 +17,9 @@ describe('callbackMessage', () => {
       'missing_permissions',
       'exchange_failed',
       'unavailable',
+      'already_connected',
+      'use_reconnect',
+      'wrong_account',
     ]) {
       const result = callbackMessage('erro', reason)
       expect(result?.ok).toBe(false)
