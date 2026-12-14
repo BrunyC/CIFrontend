@@ -13,12 +13,15 @@ import { browserTabSync } from './tab-sync'
 export class ApiError extends Error {
   readonly status: number
   readonly body: unknown
+  /** Id da requisição (X-Request-Id): o mesmo que aparece nos logs do servidor. */
+  readonly requestId: string | null
 
-  constructor(status: number, message: string, body?: unknown) {
+  constructor(status: number, message: string, body?: unknown, requestId: string | null = null) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.body = body
+    this.requestId = requestId
   }
 
   /** Mensagens de validação devolvidas pela API (400). */
@@ -159,7 +162,8 @@ export async function api<T>(path: string, opts: ApiRequestOptions = {}): Promis
 
   const data: unknown = await res.json().catch(() => undefined)
   if (!res.ok) {
-    throw new ApiError(res.status, errorMessage(res.status, data), data)
+    const requestId = res.headers.get('x-request-id')
+    throw new ApiError(res.status, errorMessage(res.status, data, requestId), data, requestId)
   }
   return data as T
 }
@@ -167,7 +171,16 @@ export async function api<T>(path: string, opts: ApiRequestOptions = {}): Promis
 /** Servidor fora do ar ou sobrecarregado (proxy sem resposta, serviço interno parado). */
 const UNAVAILABLE = new Set([502, 503, 504])
 
-function errorMessage(status: number, data: unknown): string {
+/**
+ * Mensagem do erro para a tela. Nas falhas do servidor (5xx) vai junto o código
+ * da requisição: com ele dá para achar a operação inteira nos logs.
+ */
+function errorMessage(status: number, data: unknown, requestId: string | null): string {
+  const message = baseErrorMessage(status, data)
+  return status >= 500 && requestId ? `${message} (código do erro: ${requestId})` : message
+}
+
+function baseErrorMessage(status: number, data: unknown): string {
   const msg = (data as { message?: unknown } | undefined)?.message
   if (status === 429) return 'Muitas tentativas. Aguarde um minuto e tente novamente.'
   if (UNAVAILABLE.has(status)) {
