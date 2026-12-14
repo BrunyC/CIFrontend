@@ -16,7 +16,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useState } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { BrandStripe } from '@/components/brand/brand-stripe'
 import { APP_NAME, Logo } from '@/components/brand/logo'
 import { Button } from '@/components/ui/button'
@@ -730,6 +730,14 @@ function Footer() {
     <footer className="relative border-t border-white/10">
       <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-white/60 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <Logo variant="inverted" />
+        <nav className="flex gap-4">
+          <Link to="/termos" className="hover:text-white">
+            Termos de uso
+          </Link>
+          <Link to="/privacidade" className="hover:text-white">
+            Política de privacidade
+          </Link>
+        </nav>
         <p>
           © {new Date().getFullYear()} {APP_NAME}. Todos os direitos reservados.
         </p>
