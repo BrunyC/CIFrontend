@@ -183,6 +183,8 @@ export type InvoiceFileKind = 'xml' | 'danfe' | 'cancelamento'
 
 /** Nota de devolução de venda (entrada emitida pela loja quando a mercadoria volta). */
 export interface ReturnInvoiceView extends InvoiceView {
+  /** Ordem da devolução no pedido (1, 2...). */
+  sequence: number
   /** Nota de venda devolvida. */
   sale: { series: number; number: number; accessKey: string }
   items: { description: string; quantity: number; unit: string }[]
@@ -196,8 +198,12 @@ export interface ReturnableItem {
   sku: string
   description: string
   unit: string
-  /** Quantidade vendida (máximo a devolver). */
+  /** Quantidade que ainda pode voltar (vendida menos a que já voltou). */
   quantity: number
+  /** Quantidade vendida. */
+  sold: number
+  /** Quantidade que já voltou em outras notas de devolução. */
+  returned: number
   /** Centavos. */
   unitPrice: number
   saleCfop: string
@@ -206,8 +212,11 @@ export interface ReturnableItem {
 }
 
 export interface ReturnOverview {
+  /** Notas de devolução do pedido (pode haver várias), da mais recente para a mais antiga. */
+  returns: ReturnInvoiceView[]
+  /** A mais recente (a que pode estar emitindo ou rejeitada). */
   invoice: ReturnInvoiceView | null
-  /** Já dá para emitir? Com o motivo, se não. */
+  /** Dá para emitir (mais uma)? Com o motivo, se não. */
   check: { allowed: boolean; message: string | null }
   items: ReturnableItem[]
 }
@@ -300,8 +309,10 @@ export const nfeApi = {
       method: 'POST',
       body: items ? { items } : {},
     }),
-  returnFile: (orderId: string, kind: 'xml' | 'danfe') =>
-    api<InvoiceFile>(`/orders/${encodeURIComponent(orderId)}/nfe/return/${kind}`),
+  returnFile: (orderId: string, kind: 'xml' | 'danfe', sequence: number) =>
+    api<InvoiceFile>(
+      `/orders/${encodeURIComponent(orderId)}/nfe/return/${kind}?sequence=${sequence}`,
+    ),
   file: (orderId: string, kind: InvoiceFileKind) =>
     api<InvoiceFile>(`/orders/${encodeURIComponent(orderId)}/nfe/${kind}`),
   numbers: (signal?: AbortSignal) => api<NfeNumbersOverview>('/orders/nfe-numbers', { signal }),

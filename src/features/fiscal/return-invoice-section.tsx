@@ -9,16 +9,21 @@ import { ApiError } from '@/lib/api'
 import { formatMoney } from '@/lib/money'
 import { downloadBase64 } from '@/features/shipping/shipping'
 import { finishedNow, formatAccessKey, INVOICE_STATUS_LABELS, invoiceTitle } from './invoice'
-import { nfeApi } from './nfe-api'
+import { nfeApi, type ReturnInvoiceView } from './nfe-api'
+import { canRequestReturn } from './return-invoice'
 import { ReturnInvoiceDialog } from './return-invoice-dialog'
 import { useOrderReturn } from './use-invoice'
 
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
+/** Arquivo sendo baixado: de qual devolução e qual. */
+type DownloadTarget = { sequence: number; kind: 'xml' | 'danfe' }
+
 /**
- * Nota de devolução da venda (dentro do cartão da nota): aparece quando já dá
- * para emitir (mercadoria enviada ou prazo de cancelar encerrado) ou quando
- * já foi pedida.
+ * Notas de devolução da venda (dentro do cartão da nota): aparece quando já
+ * dá para emitir (mercadoria enviada ou prazo de cancelar encerrado) ou
+ * quando alguma já foi pedida. Pode haver várias (devoluções parciais): cada
+ * uma só leva o que ainda não voltou.
  */
 export function ReturnInvoiceSection({
   orderId,
@@ -32,9 +37,10 @@ export function ReturnInvoiceSection({
   const queryClient = useQueryClient()
   const query = useOrderReturn(orderId, true)
   const [open, setOpen] = useState(false)
-  const [downloading, setDownloading] = useState<'xml' | 'danfe' | null>(null)
+  const [downloading, setDownloading] = useState<DownloadTarget | null>(null)
   const overview = query.data
   const invoice = overview?.invoice ?? null
+  const returns = overview?.returns ?? []
 
   // Avisa quando a emissão termina.
   const lastStatus = useRef(invoice?.status)
@@ -50,10 +56,10 @@ export function ReturnInvoiceSection({
     }
   }, [invoice, queryClient])
 
-  async function download(kind: 'xml' | 'danfe') {
-    setDownloading(kind)
+  async function download(target: DownloadTarget) {
+    setDownloading(target)
     try {
-      const file = await nfeApi.returnFile(orderId, kind)
+      const file = await nfeApi.returnFile(orderId, target.kind, target.sequence)
       downloadBase64({
         filename: file.fileName,
         contentType: file.contentType,
@@ -66,40 +72,97 @@ export function ReturnInvoiceSection({
     }
   }
 
-  if (!overview || (!invoice && !overview.check.allowed)) return null
-  const canRequest =
-    canIssue &&
-    overview.check.allowed &&
-    overview.items.length > 0 &&
-    (invoice === null || invoice.status === 'rejected')
+  if (!overview || (returns.length === 0 && !overview.check.allowed)) return null
+  const canRequest = canIssue && canRequestReturn(overview)
+  const rejected = invoice?.status === 'rejected'
 
   return (
     <div className="space-y-3 border-t pt-4">
       <p className="flex items-center gap-2 font-medium">
         <Undo2 className="size-4" aria-hidden />
-        Nota de devolução
-        {invoice && (
-          <Badge variant={invoice.status === 'rejected' ? 'destructive' : 'secondary'}>
-            {INVOICE_STATUS_LABELS[invoice.status]}
-          </Badge>
-        )}
+        {returns.length > 1 ? 'Notas de devolução' : 'Nota de devolução'}
       </p>
 
-      {!invoice && (
+      {returns.length === 0 && (
         <p className="text-muted-foreground">
           A mercadoria voltou? A nota de devolução (entrada) desfaz a venda da {saleTitle}
           {canIssue ? '.' : ' (peça a quem pode emitir notas).'}
         </p>
       )}
 
-      {invoice?.status === 'processing' && (
+      {returns.map((r) => (
+        <ReturnEntry
+          key={r.sequence}
+          invoice={r}
+          numbered={returns.length > 1}
+          downloading={downloading}
+          onDownload={(kind) => void download({ sequence: r.sequence, kind })}
+        />
+      ))}
+
+      {returns.length > 0 && !overview.check.allowed && overview.check.message && (
+        <p className="text-sm text-muted-foreground">{overview.check.message}.</p>
+      )}
+
+      {canRequest && (
+        <>
+          {returns.length > 0 && !rejected && (
+            <p className="text-sm text-muted-foreground">
+              Voltou mais alguma coisa? Emita outra nota com o que ainda não voltou.
+            </p>
+          )}
+          <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+            <Undo2 />
+            {rejected
+              ? 'Emitir de novo'
+              : returns.length > 0
+                ? 'Nova devolução'
+                : 'Emitir nota de devolução'}
+          </Button>
+          <ReturnInvoiceDialog
+            key={open ? 'open' : 'closed'}
+            orderId={orderId}
+            saleTitle={saleTitle}
+            items={overview.items}
+            open={open}
+            onOpenChange={setOpen}
+          />
+        </>
+      )}
+    </div>
+  )
+}
+
+/** Uma nota de devolução: situação, itens, valor e arquivos. */
+function ReturnEntry({
+  invoice,
+  numbered,
+  downloading,
+  onDownload,
+}: {
+  invoice: ReturnInvoiceView
+  /** Mais de uma devolução: mostra a ordem (1ª, 2ª...). */
+  numbered: boolean
+  downloading: DownloadTarget | null
+  onDownload: (kind: 'xml' | 'danfe') => void
+}) {
+  return (
+    <div className="space-y-2 rounded-md border p-3">
+      <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+        {numbered && <span>{invoice.sequence}ª devolução</span>}
+        <Badge variant={invoice.status === 'rejected' ? 'destructive' : 'secondary'}>
+          {INVOICE_STATUS_LABELS[invoice.status]}
+        </Badge>
+      </p>
+
+      {invoice.status === 'processing' && (
         <p className="flex items-center gap-2 text-muted-foreground">
           <LoaderCircle className="size-4 animate-spin" aria-hidden />
           {invoiceTitle(invoice)}: enviando para autorização…
         </p>
       )}
 
-      {invoice?.status === 'rejected' && (
+      {invoice.status === 'rejected' && (
         <Alert variant="destructive">
           <TriangleAlert />
           <AlertDescription>
@@ -113,7 +176,7 @@ export function ReturnInvoiceSection({
         </Alert>
       )}
 
-      {invoice?.status === 'authorized' && (
+      {invoice.status === 'authorized' && (
         <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
           <div>
             <dt className="text-xs text-muted-foreground">Nota</dt>
@@ -148,39 +211,25 @@ export function ReturnInvoiceSection({
         </dl>
       )}
 
-      {(canRequest || invoice?.hasFiles) && (
+      {invoice.hasFiles && (
         <div className="flex flex-wrap gap-2">
-          {invoice?.hasFiles &&
-            (['danfe', 'xml'] as const).map((kind) => (
-              <Button
-                key={kind}
-                variant="outline"
-                size="sm"
-                disabled={downloading !== null}
-                onClick={() => void download(kind)}
-              >
-                {downloading === kind ? <LoaderCircle className="animate-spin" /> : <Download />}
-                {kind === 'danfe' ? 'DANFE da devolução' : 'XML da devolução'}
-              </Button>
-            ))}
-          {canRequest && (
-            <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-              <Undo2 />
-              {invoice?.status === 'rejected' ? 'Emitir de novo' : 'Emitir nota de devolução'}
+          {(['danfe', 'xml'] as const).map((kind) => (
+            <Button
+              key={kind}
+              variant="outline"
+              size="sm"
+              disabled={downloading !== null}
+              onClick={() => onDownload(kind)}
+            >
+              {downloading?.sequence === invoice.sequence && downloading.kind === kind ? (
+                <LoaderCircle className="animate-spin" />
+              ) : (
+                <Download />
+              )}
+              {kind === 'danfe' ? 'DANFE da devolução' : 'XML da devolução'}
             </Button>
-          )}
+          ))}
         </div>
-      )}
-
-      {canRequest && (
-        <ReturnInvoiceDialog
-          key={open ? 'open' : 'closed'}
-          orderId={orderId}
-          saleTitle={saleTitle}
-          items={overview.items}
-          open={open}
-          onOpenChange={setOpen}
-        />
       )}
     </div>
   )
