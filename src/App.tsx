@@ -57,6 +57,7 @@ const router = createBrowserRouter(
       {/* Links dos e-mails (valem logado ou não): abrem a caixa da página inicial. */}
       <Route path="/redefinir-senha" element={<LandingPage panel="reset" />} />
       <Route path="/confirmar-email" element={<LandingPage panel="confirm" />} />
+      <Route path="/recuperar-conta" element={<LandingPage panel="recover" />} />
 
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
