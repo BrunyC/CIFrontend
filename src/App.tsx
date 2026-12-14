@@ -9,7 +9,6 @@ import { AcceptInvitationPage } from '@/features/auth/accept-invitation-page'
 import { AuthLayout } from '@/features/auth/auth-layout'
 import { AuthProvider } from '@/features/auth/auth-context'
 import { LandingPage } from '@/features/auth/landing-page'
-import { RegisterPage } from '@/features/auth/register-page'
 import { GuestOnly, RequireAuth } from '@/features/auth/route-guards'
 import { RouteError } from '@/components/errors/route-error'
 import { ApiError } from '@/lib/api'
@@ -51,9 +50,7 @@ const router = createBrowserRouter(
       <Route element={<GuestOnly />}>
         <Route path="/login" element={<LandingPage />} />
         <Route path="/esqueci-senha" element={<LandingPage panel="forgot" />} />
-        <Route element={<AuthLayout />}>
-          <Route path="/cadastro" element={<RegisterPage />} />
-        </Route>
+        <Route path="/cadastro" element={<LandingPage panel="register" />} />
       </Route>
 
       {/* Fora do GuestOnly: quem está logado vê o aviso para sair antes de aceitar. */}

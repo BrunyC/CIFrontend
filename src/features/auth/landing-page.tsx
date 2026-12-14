@@ -16,7 +16,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { BrandStripe } from '@/components/brand/brand-stripe'
 import { APP_NAME, Logo } from '@/components/brand/logo'
 import { Button } from '@/components/ui/button'
@@ -25,14 +25,19 @@ import { cn } from '@/lib/utils'
 import { ConfirmEmailPage } from './confirm-email-page'
 import { ForgotPasswordPanel } from './forgot-password-page'
 import { LoginPage } from './login-page'
+import { RegisterPage } from './register-page'
 import type { LoginRequiredState } from './route-guards'
 import { ResetPasswordPage } from './reset-password-page'
 
 /** O que a caixa da página inicial mostra. */
-export type AuthPanel = 'login' | 'forgot' | 'reset' | 'confirm'
+export type AuthPanel = 'login' | 'register' | 'forgot' | 'reset' | 'confirm'
 
 const PANEL_TEXT: Record<AuthPanel, { title: string; description: string }> = {
   login: { title: 'Entrar', description: 'Acesse o painel da sua loja' },
+  register: {
+    title: 'Cadastre sua loja',
+    description: 'Comece a gerenciar todos os seus canais de venda',
+  },
   forgot: { title: 'Esqueci minha senha', description: 'Receba um link para criar uma nova senha' },
   reset: { title: 'Criar nova senha', description: 'Defina a nova senha da sua conta' },
   confirm: { title: 'Confirmação de e-mail', description: 'Confirmação do e-mail da conta' },
@@ -240,8 +245,9 @@ const FLOW_COLORS = [
 /**
  * Tela inicial pública (`/login`): apresentação da plataforma. O login abre
  * numa caixa pelo botão "Entrar", e já aberto quando a pessoa chegou aqui
- * tentando acessar uma tela que exige login. A mesma caixa mostra "Esqueci
- * minha senha" e, pelos links dos e-mails (`/redefinir-senha#…`,
+ * tentando acessar uma tela que exige login. A mesma caixa mostra o cadastro
+ * ("Criar conta", e já aberto em `/cadastro`), "Esqueci minha senha" e, pelos
+ * links dos e-mails (`/redefinir-senha#…`,
  * `/confirmar-email#…`), a nova senha e a confirmação do e-mail.
  */
 export function LandingPage({ panel: initialPanel }: { panel?: AuthPanel }) {
@@ -252,10 +258,12 @@ export function LandingPage({ panel: initialPanel }: { panel?: AuthPanel }) {
     () => !!initialPanel || !!(location.state as Partial<LoginRequiredState> | null)?.loginRequired,
   )
   const [forgotEmail, setForgotEmail] = useState('')
-  const openLogin = () => {
-    setPanel('login')
+  const openPanel = (next: AuthPanel) => {
+    setPanel(next)
     setLoginOpen(true)
   }
+  const openLogin = () => openPanel('login')
+  const openRegister = () => openPanel('register')
   const onOpenChange = (open: boolean) => {
     setLoginOpen(open)
     // Fechou a caixa aberta por um link: volta para o endereço da página inicial.
@@ -285,28 +293,28 @@ export function LandingPage({ panel: initialPanel }: { panel?: AuthPanel }) {
             >
               Entrar
             </Button>
-            <Button className="hidden sm:inline-flex" asChild>
-              <Link to="/cadastro">Criar conta</Link>
+            <Button className="hidden sm:inline-flex" onClick={openRegister}>
+              Criar conta
             </Button>
           </div>
         </div>
       </header>
 
       <main className="relative">
-        <Hero onLogin={openLogin} />
+        <Hero onLogin={openLogin} onRegister={openRegister} />
         <Pains />
         <About />
         <Features />
         <HowItWorks />
         <Channels />
         <Faq />
-        <CallToAction />
+        <CallToAction onRegister={openRegister} />
       </main>
 
       <Footer />
 
       <Dialog open={loginOpen} onOpenChange={onOpenChange}>
-        <DialogContent className="bg-navy text-foreground shadow-2xl shadow-black/40 ring-1 ring-white/15 sm:max-w-md">
+        <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto bg-navy text-foreground shadow-2xl shadow-black/40 ring-1 ring-white/15 sm:max-w-md">
           <DialogTitle className="sr-only">{PANEL_TEXT[panel].title}</DialogTitle>
           <DialogDescription className="sr-only">{PANEL_TEXT[panel].description}</DialogDescription>
           <div className="p-2 sm:p-4">
@@ -316,8 +324,10 @@ export function LandingPage({ panel: initialPanel }: { panel?: AuthPanel }) {
                   setForgotEmail(email)
                   setPanel('forgot')
                 }}
+                onRegister={() => setPanel('register')}
               />
             )}
+            {panel === 'register' && <RegisterPage onLogin={() => setPanel('login')} />}
             {panel === 'forgot' && (
               <ForgotPasswordPanel initialEmail={forgotEmail} onBack={() => setPanel('login')} />
             )}
@@ -343,7 +353,7 @@ function Glow() {
   )
 }
 
-function Hero({ onLogin }: { onLogin: () => void }) {
+function Hero({ onLogin, onRegister }: { onLogin: () => void; onRegister: () => void }) {
   return (
     <section className="border-b border-white/10">
       <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_22rem] lg:py-24">
@@ -376,11 +386,9 @@ function Hero({ onLogin }: { onLogin: () => void }) {
             ))}
           </ul>
           <div className="flex flex-wrap gap-3 pt-2">
-            <Button size="lg" className="h-11 px-5 text-base" asChild>
-              <Link to="/cadastro">
-                Criar conta
-                <ArrowRight />
-              </Link>
+            <Button size="lg" className="h-11 px-5 text-base" onClick={onRegister}>
+              Criar conta
+              <ArrowRight />
             </Button>
             <Button
               size="lg"
@@ -684,7 +692,7 @@ function Faq() {
   )
 }
 
-function CallToAction() {
+function CallToAction({ onRegister }: { onRegister: () => void }) {
   return (
     <section>
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
@@ -697,11 +705,9 @@ function CallToAction() {
               Crie a conta da sua loja e conecte o Mercado Livre hoje mesmo.
             </p>
           </div>
-          <Button size="lg" className="bg-white text-navy hover:bg-white/90" asChild>
-            <Link to="/cadastro">
-              Criar conta
-              <ArrowRight />
-            </Link>
+          <Button size="lg" className="bg-white text-navy hover:bg-white/90" onClick={onRegister}>
+            Criar conta
+            <ArrowRight />
           </Button>
         </div>
       </div>

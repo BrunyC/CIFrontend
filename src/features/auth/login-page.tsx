@@ -1,7 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { CircleAlert, LoaderCircle } from 'lucide-react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
-import { Link } from 'react-router'
 import { z } from 'zod'
 import { PasswordInput } from '@/components/password-input'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -18,8 +17,14 @@ const loginSchema = z.object({
 
 type LoginForm = z.infer<typeof loginSchema>
 
-/** Formulário de login (na caixa da página inicial). */
-export function LoginPage({ onForgotPassword }: { onForgotPassword: (email: string) => void }) {
+/** Formulário de login (na caixa da página inicial). `onRegister` troca para o cadastro. */
+export function LoginPage({
+  onForgotPassword,
+  onRegister,
+}: {
+  onForgotPassword: (email: string) => void
+  onRegister: () => void
+}) {
   const { login } = useAuth()
   const form = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
@@ -110,12 +115,13 @@ export function LoginPage({ onForgotPassword }: { onForgotPassword: (email: stri
 
       <p className="text-center text-sm text-muted-foreground">
         Ainda não tem conta?{' '}
-        <Link
-          to="/cadastro"
+        <button
+          type="button"
+          onClick={onRegister}
           className="font-medium text-primary underline-offset-4 hover:underline"
         >
           Cadastre sua loja
-        </Link>
+        </button>
       </p>
     </div>
   )
