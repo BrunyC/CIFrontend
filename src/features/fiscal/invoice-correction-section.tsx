@@ -26,7 +26,8 @@ import {
   type InvoiceCorrection,
   type InvoiceView,
 } from './nfe-api'
-import { invoiceKey } from './use-invoice'
+import { StuckNotice } from './stuck-notice'
+import { invoiceKey, useOrderRecheck } from './use-invoice'
 
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
@@ -86,7 +87,12 @@ export function InvoiceCorrectionSection({
       ) : (
         <ul className="divide-y">
           {corrections.map((c) => (
-            <CorrectionRow key={`${c.sequence}-${c.requestedAt}`} orderId={orderId} item={c} />
+            <CorrectionRow
+              key={`${c.sequence}-${c.requestedAt}`}
+              orderId={orderId}
+              item={c}
+              canRecheck={canCorrect}
+            />
           ))}
         </ul>
       )}
@@ -110,7 +116,16 @@ export function InvoiceCorrectionSection({
   )
 }
 
-function CorrectionRow({ orderId, item }: { orderId: string; item: InvoiceCorrection }) {
+function CorrectionRow({
+  orderId,
+  item,
+  canRecheck,
+}: {
+  orderId: string
+  item: InvoiceCorrection
+  canRecheck: boolean
+}) {
+  const recheck = useOrderRecheck(orderId)
   const [downloading, setDownloading] = useState(false)
 
   async function download() {
@@ -163,6 +178,9 @@ function CorrectionRow({ orderId, item }: { orderId: string; item: InvoiceCorrec
         )}
       </div>
       <p className="whitespace-pre-line text-muted-foreground">{item.text}</p>
+      {item.status === 'processing' && item.stuck && (
+        <StuckNotice what="A carta de correção" onRecheck={canRecheck ? recheck : undefined} />
+      )}
       {item.refusal && (
         <p className="text-destructive">
           Recusada (código {item.refusal.code}): {item.refusal.message}

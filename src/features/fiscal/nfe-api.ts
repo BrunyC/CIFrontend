@@ -132,6 +132,8 @@ export interface InvoiceCancellation {
   refusal: { code: string; message: string } | null
   /** XML do evento disponível para baixar. */
   hasXml: boolean
+  /** Cancelando há mais tempo que o normal (dá para consultar de novo). */
+  stuck: boolean
 }
 
 /** NF-e de venda do pedido (uma por pedido). */
@@ -154,6 +156,8 @@ export interface InvoiceView {
   hasFiles: boolean
   requestedAt: string
   finishedAt: string | null
+  /** Emitindo há mais tempo que o normal (dá para consultar de novo). */
+  stuck: boolean
   /** Até quando a nota autorizada pode ser cancelada (null: não se aplica). */
   cancelDeadline: string | null
   cancellation: InvoiceCancellation | null
@@ -172,6 +176,8 @@ export interface InvoiceCorrection {
   registeredAt: string | null
   refusal: { code: string; message: string } | null
   hasXml: boolean
+  /** Indo para a SEFAZ há mais tempo que o normal. */
+  stuck: boolean
 }
 
 /** Texto da carta de correção (exigência da SEFAZ) e quantas cabem por nota. */
@@ -247,6 +253,8 @@ export interface NfeVoidView extends NumberRange {
   voidedAt: string | null
   refusal: { code: string; message: string } | null
   hasXml: boolean
+  /** Indo para a SEFAZ há mais tempo que o normal. */
+  stuck: boolean
 }
 
 export interface NfeNumbersOverview {
@@ -290,6 +298,11 @@ export const nfeApi = {
       method: 'POST',
       body: { text },
     }),
+  /** Reenvia o que do pedido está demorando (409 se nada está). */
+  recheck: (orderId: string) =>
+    api<{ resent: number }>(`/orders/${encodeURIComponent(orderId)}/nfe/recheck`, {
+      method: 'POST',
+    }),
   correctionFile: (orderId: string, sequence: number) =>
     api<InvoiceFile>(`/orders/${encodeURIComponent(orderId)}/nfe/correction/${sequence}`),
   returnOverview: (orderId: string, signal?: AbortSignal) =>
@@ -308,6 +321,11 @@ export const nfeApi = {
   /** Pede a inutilização; volta "inutilizando" e o resultado chega depois. */
   voidNumbers: (input: { series: number; from: number; to: number; reason: string }) =>
     api<{ void: NfeVoidView }>('/orders/nfe-numbers/void', { method: 'POST', body: input }),
+  /** Reenvia a inutilização que está demorando (409 se não está). */
+  recheckVoid: (voidId: string) =>
+    api<{ resent: number }>(`/orders/nfe-numbers/voids/${encodeURIComponent(voidId)}/recheck`, {
+      method: 'POST',
+    }),
   voidFile: (voidId: string) =>
     api<InvoiceFile>(`/orders/nfe-numbers/voids/${encodeURIComponent(voidId)}/xml`),
 }

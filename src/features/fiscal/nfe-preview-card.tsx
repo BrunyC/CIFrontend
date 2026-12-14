@@ -61,7 +61,8 @@ import {
 import { NfeIssueList } from './nfe-issue-list'
 import { InvoiceCorrectionSection } from './invoice-correction-section'
 import { ReturnInvoiceSection } from './return-invoice-section'
-import { invoiceKey, useOrderInvoice } from './use-invoice'
+import { StuckNotice } from './stuck-notice'
+import { invoiceKey, useOrderInvoice, useOrderRecheck } from './use-invoice'
 
 const nfePreviewKey = (orderId: string, version: number) =>
   ['nfe-preview', orderId, version] as const
@@ -276,6 +277,7 @@ function InvoiceStatusBlock({
   const [downloading, setDownloading] = useState<InvoiceFileKind | null>(null)
   const [cancelling, setCancelling] = useState(false)
   const cancellation = invoice.cancellation
+  const recheck = useOrderRecheck(orderId)
 
   async function download(kind: InvoiceFileKind) {
     setDownloading(kind)
@@ -295,10 +297,15 @@ function InvoiceStatusBlock({
 
   if (invoice.status === 'processing') {
     return (
-      <p className="flex items-center gap-2 text-muted-foreground">
-        <LoaderCircle className="size-4 animate-spin" aria-hidden />
-        {invoiceTitle(invoice)}: enviando para autorização…
-      </p>
+      <div className="space-y-2">
+        <p className="flex items-center gap-2 text-muted-foreground">
+          <LoaderCircle className="size-4 animate-spin" aria-hidden />
+          {invoiceTitle(invoice)}: enviando para autorização…
+        </p>
+        {invoice.stuck && (
+          <StuckNotice what="A emissão" onRecheck={canCancel ? recheck : undefined} />
+        )}
+      </div>
     )
   }
   if (invoice.status === 'rejected') {
@@ -342,6 +349,9 @@ function InvoiceStatusBlock({
           <LoaderCircle className="size-4 animate-spin" aria-hidden />
           Cancelamento enviado para a SEFAZ…
         </p>
+      )}
+      {cancel.kind === 'processing' && cancellation?.stuck && (
+        <StuckNotice what="O cancelamento" onRecheck={canCancel ? recheck : undefined} />
       )}
       {invoice.status === 'authorized' && cancellation?.status === 'refused' && (
         <Alert variant="destructive">

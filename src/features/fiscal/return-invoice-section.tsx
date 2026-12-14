@@ -11,7 +11,8 @@ import { downloadBase64 } from '@/features/shipping/shipping'
 import { finishedNow, formatAccessKey, INVOICE_STATUS_LABELS, invoiceTitle } from './invoice'
 import { nfeApi } from './nfe-api'
 import { ReturnInvoiceDialog } from './return-invoice-dialog'
-import { useOrderReturn } from './use-invoice'
+import { StuckNotice } from './stuck-notice'
+import { useOrderReturn, useOrderRecheck } from './use-invoice'
 
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
@@ -31,6 +32,7 @@ export function ReturnInvoiceSection({
 }) {
   const queryClient = useQueryClient()
   const query = useOrderReturn(orderId, true)
+  const recheck = useOrderRecheck(orderId)
   const [open, setOpen] = useState(false)
   const [downloading, setDownloading] = useState<'xml' | 'danfe' | null>(null)
   const overview = query.data
@@ -97,6 +99,9 @@ export function ReturnInvoiceSection({
           <LoaderCircle className="size-4 animate-spin" aria-hidden />
           {invoiceTitle(invoice)}: enviando para autorização…
         </p>
+      )}
+      {invoice?.status === 'processing' && invoice.stuck && (
+        <StuckNotice what="A nota de devolução" onRecheck={canIssue ? recheck : undefined} />
       )}
 
       {invoice?.status === 'rejected' && (

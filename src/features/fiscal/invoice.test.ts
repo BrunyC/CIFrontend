@@ -24,6 +24,7 @@ const invoice = (patch: Partial<InvoiceView> = {}): InvoiceView => ({
   authorizedAt: '2026-12-11T18:00:00Z',
   rejection: null,
   hasFiles: true,
+  stuck: false,
   requestedAt: '2026-12-11T17:59:58Z',
   finishedAt: '2026-12-11T18:00:00Z',
   cancelDeadline: '2026-12-12T18:00:00Z',
@@ -40,6 +41,7 @@ const cancellation = (patch: Partial<InvoiceCancellation> = {}): InvoiceCancella
   cancelledAt: null,
   refusal: null,
   hasXml: false,
+  stuck: false,
   ...patch,
 })
 
