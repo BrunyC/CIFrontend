@@ -30,10 +30,13 @@ Em desenvolvimento, o Vite repassa `/api/*` para o gateway em `http://localhost:
 | `npm test`             | Testes (Vitest)                           |
 | `npm run format`       | Formata tudo com Prettier (`.prettierrc`) |
 | `npm run format:check` | Confere a formatação                      |
+| `npm run check:bundle` | Confere o `dist/` antes de publicar       |
 
 Commits passam por um hook de pre-commit (husky + lint-staged) que formata com Prettier os arquivos do commit. O hook é instalado pelo `npm install` (script `prepare`). Os componentes do shadcn em `src/components/ui` ficam fora (como o CLI gera).
 
-O CI (GitHub Actions, [.github/workflows/ci.yml](.github/workflows/ci.yml)) roda `format:check`, `lint`, `test` e `build` em todo pull request e push na `main`.
+O CI (GitHub Actions, [.github/workflows/ci.yml](.github/workflows/ci.yml)) roda `format:check`, `lint`, `test`, `build` e `check:bundle` em todo pull request e push na `main`.
+
+**Segredos:** tudo o que está em `dist/` vai para o navegador de qualquer pessoa. O front não guarda chave, senha nem token: tudo isso fica no backend. Variável `VITE_*` tem o valor embutido no build, então só pode ser pública e precisa entrar na lista `PUBLIC_ENV` de [scripts/check-bundle.mjs](scripts/check-bundle.mjs). O `check:bundle` falha com mapa de código-fonte, algo com cara de segredo (chave privada, JWT, chaves de nuvem, `secret`/`password`/`token` com valor) ou variável `VITE_*` fora da lista.
 
 ## Estrutura
 

@@ -35,3 +35,6 @@ jobs:
 
       # `tsc -b` (verificação de tipos) + build de produção do Vite.
       - run: npm run build
+
+      # Nada de segredo, mapa de código-fonte ou variável VITE_ não liberada no que vai para o navegador.
+      - run: npm run check:bundle
