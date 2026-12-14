@@ -1,6 +1,7 @@
 import { api } from '@/lib/api'
 import type { BrazilState } from '@/lib/brazil'
 import type { VariantAttribute } from '@/features/catalog/catalog-api'
+import type { PaymentMethod } from './payment'
 
 export type OrderStatus =
   'pending_payment' | 'paid' | 'ready_to_ship' | 'shipped' | 'delivered' | 'cancelled' | 'returned'
@@ -181,8 +182,18 @@ export interface OrderDetail {
   /** O que faltou quando `stockStatus` é `insufficient`. */
   stockShortages: OrderStockShortage[]
   cancelReason: 'out_of_stock' | null
-  /** Devolução do dinheiro (o meio de pagamento ainda não existe). */
-  refundStatus: 'pending' | null
+  /** Devolução do dinheiro ao cliente: a fazer (pendente) ou feita. */
+  refundStatus: 'pending' | 'refunded' | null
+  /** Reembolso registrado pelo vendedor. */
+  refund: {
+    /** Centavos. */
+    amount: number
+    method: PaymentMethod
+    refundedAt: string
+    note: string | null
+  } | null
+  /** Como o cliente pagou (pedido manual; null: não informado). */
+  paymentMethod: PaymentMethod | null
   version: number
   createdAt: string
   updatedAt: string
@@ -209,6 +220,8 @@ export interface ListOrdersParams {
   dispatch?: boolean
   /** Situação da NF-e ("none": sem nota). */
   invoice?: OrderInvoiceFilter
+  /** Só os pedidos com reembolso pendente. */
+  refund?: 'pending'
   /** AAAA-MM-DD (fuso de Brasília). */
   from?: string
   to?: string
@@ -232,6 +245,8 @@ export interface CreateOrderInput extends RecipientInput {
   notes?: string
   /** Pagamento já recebido: nasce pago e baixa o estoque. */
   paid?: boolean
+  /** Como o cliente pagou (com paid). */
+  paymentMethod?: PaymentMethod
 }
 
 /** Produto que pode entrar num pedido (busca do catálogo, com kits). */
@@ -271,8 +286,21 @@ export const ordersApi = {
   lookupPostalCode: (zipCode: string, signal?: AbortSignal) =>
     api<PostalCodeAddress>(`/orders/postal-codes/${zipCode}`, { signal }),
 
-  changeStatus: (id: string, input: { status: OrderStatus; version: number; note?: string }) =>
+  changeStatus: (
+    id: string,
+    input: { status: OrderStatus; version: number; note?: string; paymentMethod?: PaymentMethod },
+  ) =>
     api<OrderDetail>(`/orders/${encodeURIComponent(id)}/status`, {
+      method: 'POST',
+      body: input,
+    }),
+
+  /** Registra que o dinheiro voltou ao cliente (pedido com reembolso pendente). */
+  registerRefund: (
+    id: string,
+    input: { method: PaymentMethod; amount?: number; note?: string; version: number },
+  ) =>
+    api<OrderDetail>(`/orders/${encodeURIComponent(id)}/refund`, {
       method: 'POST',
       body: input,
     }),

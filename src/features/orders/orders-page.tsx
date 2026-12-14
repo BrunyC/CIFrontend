@@ -95,6 +95,8 @@ export function OrdersPage() {
     sortParam && ORDER_SORTS.includes(sortParam) ? (sortParam as OrderSort) : DEFAULT_SORT
   const invoiceParam = params.get('nota') as OrderInvoiceFilter | null
   const invoice = invoiceParam && INVOICE_FILTERS.includes(invoiceParam) ? invoiceParam : undefined
+  // Vindo do alerta do painel: só os pedidos com reembolso pendente.
+  const refund = params.get('reembolso') === 'pendente' ? ('pending' as const) : undefined
   const page = Math.max(1, Number(params.get('pagina')) || 1)
   const canIssue = useCan('invoices.issue')
   // Pedidos escolhidos para a emissão em lote: valem para os filtros e a
@@ -135,6 +137,7 @@ export function OrdersPage() {
     status,
     channel,
     invoice,
+    refund,
     sort,
     from: from || undefined,
     to: to || undefined,
@@ -143,7 +146,8 @@ export function OrdersPage() {
   })
   const data = query.data
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1
-  const filtered = !!params.get('busca') || !!status || !!channel || !!invoice || !!from || !!to
+  const filtered =
+    !!params.get('busca') || !!status || !!channel || !!invoice || !!refund || !!from || !!to
   const eligible = canIssue ? (data?.items ?? []).filter(canBatchIssue) : []
 
   function toggle(order: OrderSummary, checked: boolean) {
@@ -329,6 +333,12 @@ export function OrdersPage() {
             <Button variant="ghost" size="sm" onClick={() => updateParams({ de: null, ate: null })}>
               <X />
               Limpar datas
+            </Button>
+          )}
+          {refund && (
+            <Button variant="secondary" size="sm" onClick={() => updateParams({ reembolso: null })}>
+              <X />
+              Só reembolso pendente
             </Button>
           )}
         </div>

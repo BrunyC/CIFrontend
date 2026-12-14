@@ -71,12 +71,12 @@ export function statusActions(current: OrderStatus, next: OrderStatus[]): Status
       const action: StatusAction = { to, ...ACTIONS[to] }
       if (to === 'cancelled') {
         action.confirm = paid
-          ? 'O pedido será cancelado e os itens voltam para o estoque.'
+          ? 'O pedido será cancelado e os itens voltam para o estoque. O valor pago fica como reembolso pendente até você registrar a devolução ao cliente.'
           : 'O pedido será cancelado. Como ainda não foi pago, o estoque não muda.'
       }
       if (to === 'returned') {
         action.confirm =
-          'Os itens voltam para o estoque. Se algum voltou com defeito, registre a saída depois na tela de Estoque.'
+          'Os itens voltam para o estoque e o valor pago fica como reembolso pendente. Se algum item voltou com defeito, registre a saída depois na tela de Estoque.'
       }
       return action
     })

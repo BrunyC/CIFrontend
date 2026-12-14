@@ -59,6 +59,7 @@ describe('buildOrderInput', () => {
           shippingPrice: '15,00',
           notes: '  ',
           paid: true,
+          paymentMethod: 'cash',
         }),
       ),
     ).toEqual({
@@ -70,6 +71,7 @@ describe('buildOrderInput', () => {
         items: [{ variantId: 'v1', quantity: 2, unitPrice: 3990 }],
         shippingPrice: 1500,
         paid: true,
+        paymentMethod: 'cash',
       },
     })
   })
@@ -127,5 +129,37 @@ describe('statusActions', () => {
   it('cancelar sem pagamento avisa que o estoque não muda', () => {
     const [, cancel] = statusActions('pending_payment', ['paid', 'cancelled'])
     expect(cancel?.confirm).toMatch(/estoque não muda/)
+  })
+})
+
+describe('forma de pagamento no pedido já pago', () => {
+  const ready: OrderDraft = {
+    ...EMPTY_DRAFT,
+    customer: { ...EMPTY_DRAFT.customer, name: 'Cliente balcão' },
+    items: [
+      {
+        variantId: 'v1',
+        sku: 'SKU-1',
+        productName: 'Produto',
+        label: '',
+        kind: 'standard',
+        imageUrl: null,
+        quantity: '1',
+        unitPrice: '10,00',
+      },
+    ],
+  }
+
+  it('pago exige a forma de pagamento', () => {
+    const result = buildOrderInput({ ...ready, paid: true })
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.errors.paymentMethod).toBeDefined()
+  })
+
+  it('manda a forma só com o pagamento recebido', () => {
+    const paid = buildOrderInput({ ...ready, paid: true, paymentMethod: 'pix' })
+    expect(paid.ok && paid.input).toMatchObject({ paid: true, paymentMethod: 'pix' })
+    const unpaid = buildOrderInput({ ...ready, paymentMethod: 'pix' })
+    expect(unpaid.ok && unpaid.input.paymentMethod).toBeUndefined()
   })
 })
