@@ -126,11 +126,14 @@ function MercadoLivreCard() {
   const active = accounts.data?.filter((a) => a.status === 'active') ?? []
   const lost = accounts.data?.filter((a) => a.status === 'disconnected') ?? []
 
-  async function connect() {
+  /** Sem `mlUserId`: conta nova. Com ele: reconecta só aquela conta. */
+  async function connect(mlUserId?: string) {
     setConnecting(true)
     setConnectError(null)
     try {
-      const { authorizationUrl } = await integrationsApi.authorizeMeli()
+      const { authorizationUrl } = mlUserId
+        ? await integrationsApi.reconnectMeli(mlUserId)
+        : await integrationsApi.authorizeMeli()
       window.location.assign(authorizationUrl)
     } catch (err) {
       setConnectError(err instanceof ApiError ? err.message : 'Não foi possível iniciar a conexão.')
@@ -178,7 +181,12 @@ function MercadoLivreCard() {
         ) : (
           <ul className="divide-y rounded-lg border">
             {[...active, ...lost].map((account) => (
-              <AccountRow key={account.mlUserId} account={account} onReconnect={connect} />
+              <AccountRow
+                key={account.mlUserId}
+                account={account}
+                reconnecting={connecting}
+                onReconnect={() => connect(account.mlUserId)}
+              />
             ))}
           </ul>
         )}
@@ -189,9 +197,11 @@ function MercadoLivreCard() {
 
 function AccountRow({
   account,
+  reconnecting,
   onReconnect,
 }: {
   account: MeliAccount
+  reconnecting: boolean
   onReconnect: () => Promise<void>
 }) {
   const queryClient = useQueryClient()
@@ -305,13 +315,18 @@ function AccountRow({
             </Button>
           </Can>
         </>
-      ) : account.disconnectReason !== 'user_request' ? (
+      ) : (
         <Can permission="integrations.manage">
-          <Button variant="outline" size="sm" onClick={() => void onReconnect()}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={reconnecting}
+            onClick={() => void onReconnect()}
+          >
             Reconectar
           </Button>
         </Can>
-      ) : null}
+      )}
 
       <AlertDialog open={confirming} onOpenChange={(open) => !busy && setConfirming(open)}>
         <AlertDialogContent>
@@ -319,7 +334,7 @@ function AccountRow({
             <AlertDialogTitle>Desconectar {account.nickname}?</AlertDialogTitle>
             <AlertDialogDescription>
               Pedidos e estoque dessa conta deixam de ser sincronizados. Os anúncios continuam no
-              Mercado Livre e você pode conectar de novo quando quiser.
+              Mercado Livre e você pode reconectá-la quando quiser.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -36,9 +36,19 @@ export const integrationsApi = {
   meliAccounts: (signal?: AbortSignal) =>
     api<MeliAccount[]>('/integrations/mercadolivre/accounts', { signal }),
 
-  /** URL de autorização do ML (o gateway grava o cookie que amarra o fluxo a este navegador). */
+  /**
+   * URL de autorização do ML para conectar uma conta NOVA (o gateway grava o cookie que amarra
+   * o fluxo a este navegador). Contas que já estão na empresa são recusadas no retorno.
+   */
   authorizeMeli: () =>
     api<{ authorizationUrl: string }>('/integrations/mercadolivre/authorize', { method: 'POST' }),
+
+  /** URL de autorização do ML que só aceita de volta esta conta (botão Reconectar). */
+  reconnectMeli: (mlUserId: string) =>
+    api<{ authorizationUrl: string }>(
+      `/integrations/mercadolivre/accounts/${encodeURIComponent(mlUserId)}/reconnect`,
+      { method: 'POST' },
+    ),
 
   disconnectMeli: (mlUserId: string) =>
     api<void>(`/integrations/mercadolivre/accounts/${encodeURIComponent(mlUserId)}`, {
@@ -74,6 +84,12 @@ export function callbackMessage(
       'Faltaram permissões: no Mercado Livre, autorize todos os acessos pedidos.',
     exchange_failed: 'O Mercado Livre não confirmou a conexão. Tente de novo.',
     unavailable: 'Não foi possível falar com o Mercado Livre agora. Tente de novo em instantes.',
+    already_connected:
+      'O Mercado Livre autorizou a conta que está logada no seu navegador, e ela já está conectada aqui. Para conectar uma conta nova: saia (deslogue) da sua conta no site do Mercado Livre, entre com uma conta que ainda não foi conectada e clique em Conectar de novo.',
+    use_reconnect:
+      'O Mercado Livre autorizou a conta que está logada no seu navegador, e ela já foi conectada aqui antes. Para conectar uma conta nova: saia (deslogue) da sua conta no site do Mercado Livre, entre com uma conta que ainda não foi conectada e clique em Conectar de novo. Para ativar a conta anterior, use Reconectar no cartão dela.',
+    wrong_account:
+      'O Mercado Livre autorizou outra conta, diferente da que você quer reconectar. Saia (deslogue) da sua conta no site do Mercado Livre, entre com a conta que quer reconectar e clique em Reconectar de novo.',
   }
   return {
     ok: false,
