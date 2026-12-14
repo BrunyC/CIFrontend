@@ -125,7 +125,7 @@ export function attentionItems(s: AttentionSources): AttentionItem[] {
       id: 'refund',
       label: 'Reembolsos a devolver ao cliente',
       count: s.dashboard?.refundPending ?? 0,
-      to: '/pedidos?status=cancelled',
+      to: '/pedidos?reembolso=pendente',
       tone: 'warning',
     },
     {

@@ -71,6 +71,9 @@ import { CHANNEL_LABELS, STATUS_LABELS, statusActions, type StatusAction } from 
 import { ProductPicker } from './product-picker'
 import { addressLines } from './recipient'
 import { orderKeys, useOrder } from './use-orders'
+import { PAYMENT_METHOD_LABELS, type PaymentMethod } from './payment'
+import { PaymentMethodSelect } from './payment-method-select'
+import { RefundDialog } from './refund-dialog'
 
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
@@ -167,13 +170,14 @@ function OrderView({ order }: { order: OrderDetail }) {
     }
   }
 
-  async function changeStatus(to: OrderStatus, note?: string) {
+  async function changeStatus(to: OrderStatus, note?: string, paymentMethod?: PaymentMethod) {
     setPending(to)
     try {
       const updated = await ordersApi.changeStatus(order.id, {
         status: to,
         version: order.version,
         ...(note?.trim() && { note: note.trim() }),
+        ...(paymentMethod && { paymentMethod }),
       })
       queryClient.setQueryData(orderKeys.detail(order.id), updated)
       await Promise.all([
@@ -211,7 +215,7 @@ function OrderView({ order }: { order: OrderDetail }) {
   }
 
   function run(action: StatusAction) {
-    if (NOTE_PROMPT[action.to] || action.confirm) setPrompt(action)
+    if (NOTE_PROMPT[action.to] || action.confirm || action.to === 'paid') setPrompt(action)
     else void changeStatus(action.to)
   }
 
@@ -262,6 +266,7 @@ function OrderView({ order }: { order: OrderDetail }) {
       />
 
       <StockNotice order={order} />
+      <RefundNotice order={order} canRefund={canCancel} />
       <ChannelNotice order={order} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
@@ -426,7 +431,9 @@ function OrderView({ order }: { order: OrderDetail }) {
         action={prompt}
         pending={!!pending}
         onCancel={() => setPrompt(null)}
-        onConfirm={(note) => prompt && void changeStatus(prompt.to, note)}
+        onConfirm={(note, paymentMethod) =>
+          prompt && void changeStatus(prompt.to, note, paymentMethod)
+        }
         warning={
           prompt?.to === 'cancelled' && activeInvoice
             ? `Este pedido tem a ${invoiceTitle(activeInvoice)} autorizada. Cancelar o pedido não cancela a nota${
@@ -542,8 +549,6 @@ function StockNotice({ order }: { order: OrderDetail }) {
             {channel &&
               order.status !== 'cancelled' &&
               ` A venda já aconteceu no ${CHANNEL_LABELS[order.channel]}: reponha o estoque e envie, ou cancele a venda por lá.`}
-            {order.refundStatus === 'pending' &&
-              ' Reembolso pendente: devolva o valor pago ao cliente.'}
           </p>
         </AlertDescription>
       </Alert>
@@ -566,8 +571,62 @@ function StockNotice({ order }: { order: OrderDetail }) {
     <Alert variant="success">
       <PackageCheck />
       <AlertDescription>
-        Pago em {dateTime.format(new Date(order.paidAt))}: os itens já saíram do estoque.
+        Pago em {dateTime.format(new Date(order.paidAt))}
+        {order.paymentMethod && <> ({PAYMENT_METHOD_LABELS[order.paymentMethod].toLowerCase()})</>}:
+        os itens já saíram do estoque.
       </AlertDescription>
+    </Alert>
+  )
+}
+
+/** Dinheiro a devolver ao cliente (pedido pago e cancelado/devolvido) ou já devolvido. */
+function RefundNotice({ order, canRefund }: { order: OrderDetail; canRefund: boolean }) {
+  const [open, setOpen] = useState(false)
+  if (order.refundStatus === 'refunded' && order.refund) {
+    const r = order.refund
+    return (
+      <Alert variant="info">
+        <Undo2 />
+        <AlertDescription>
+          <p>
+            Reembolso de {formatMoney(r.amount)} registrado em{' '}
+            {dateTime.format(new Date(r.refundedAt))} (
+            {PAYMENT_METHOD_LABELS[r.method].toLowerCase()}
+            ).
+          </p>
+          {r.note && <p>Observação: {r.note}</p>}
+        </AlertDescription>
+      </Alert>
+    )
+  }
+  if (order.refundStatus !== 'pending') return null
+  return (
+    <Alert variant="warning">
+      <TriangleAlert />
+      <AlertTitle>Reembolso pendente</AlertTitle>
+      <AlertDescription>
+        <p>
+          O cliente pagou {formatMoney(order.total)}
+          {order.paymentMethod && (
+            <> com {PAYMENT_METHOD_LABELS[order.paymentMethod].toLowerCase()}</>
+          )}
+          . Devolva o valor por fora e registre aqui
+          {canRefund ? '.' : ' (peça a quem pode cancelar pedidos).'}
+        </p>
+        {canRefund && (
+          <Button size="sm" variant="outline" className="mt-2" onClick={() => setOpen(true)}>
+            Registrar reembolso
+          </Button>
+        )}
+      </AlertDescription>
+      {canRefund && (
+        <RefundDialog
+          key={open ? 'open' : 'closed'}
+          order={order}
+          open={open}
+          onOpenChange={setOpen}
+        />
+      )}
     </Alert>
   )
 }
@@ -775,12 +834,14 @@ function StatusDialog({
   action: StatusAction | null
   pending: boolean
   onCancel: () => void
-  onConfirm: (note: string) => void
+  onConfirm: (note: string, paymentMethod?: PaymentMethod) => void
   /** Aviso extra (ex.: o pedido tem NF-e autorizada). */
   warning?: string
 }) {
   const [note, setNote] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(null)
   const prompt = action ? NOTE_PROMPT[action.to] : undefined
+  const askPayment = action?.to === 'paid'
   return (
     <Dialog open={!!action} onOpenChange={(open) => !open && !pending && onCancel()}>
       <DialogContent className="sm:max-w-md">
@@ -795,6 +856,16 @@ function StatusDialog({
             <TriangleAlert />
             <AlertDescription>{warning}</AlertDescription>
           </Alert>
+        )}
+        {askPayment && (
+          <Field>
+            <FieldLabel htmlFor="status-payment">Forma de pagamento</FieldLabel>
+            <PaymentMethodSelect
+              id="status-payment"
+              value={paymentMethod}
+              onChange={setPaymentMethod}
+            />
+          </Field>
         )}
         {prompt && (
           <Field>
@@ -815,8 +886,8 @@ function StatusDialog({
           </Button>
           <Button
             variant={action?.destructive ? 'destructive' : 'default'}
-            disabled={pending}
-            onClick={() => onConfirm(note)}
+            disabled={pending || (askPayment && !paymentMethod)}
+            onClick={() => onConfirm(note, paymentMethod ?? undefined)}
           >
             {pending && <LoaderCircle className="animate-spin" />}
             {action?.label}

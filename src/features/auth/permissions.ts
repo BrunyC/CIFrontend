@@ -28,7 +28,7 @@ export const PERMISSION_LABELS: Record<OperatorPermission, { label: string; desc
     },
     'orders.cancel': {
       label: 'Cancelar pedidos',
-      description: 'Devolve os itens ao estoque.',
+      description: 'Devolve os itens ao estoque. Inclui registrar o reembolso ao cliente.',
     },
     'invoices.issue': {
       label: 'Emitir notas fiscais',

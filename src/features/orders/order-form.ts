@@ -1,6 +1,7 @@
 import { parseMoneyInput } from '@/lib/money'
 import type { CreateOrderInput } from './orders-api'
 import { buildRecipient, EMPTY_RECIPIENT, type RecipientDraft } from './recipient'
+import type { PaymentMethod } from './payment'
 
 /** Limites do pedido manual (iguais aos do backend). */
 export const MAX_ORDER_ITEMS = 100
@@ -24,6 +25,8 @@ export interface OrderDraft extends RecipientDraft {
   discount: string
   notes: string
   paid: boolean
+  /** Como o cliente pagou (obrigatório com paid). */
+  paymentMethod: PaymentMethod | null
 }
 
 export const EMPTY_DRAFT: OrderDraft = {
@@ -33,6 +36,7 @@ export const EMPTY_DRAFT: OrderDraft = {
   discount: '',
   notes: '',
   paid: false,
+  paymentMethod: null,
 }
 
 /** Erros por campo: `customer.name`, `shipping.number`, `items.0.quantity`, `discount`... */
@@ -97,6 +101,8 @@ export function buildOrderInput(
     errors.discount = 'O desconto não pode ser maior que o total'
   }
 
+  if (draft.paid && !draft.paymentMethod) errors.paymentMethod = 'Escolha como o cliente pagou'
+
   if (Object.keys(errors).length > 0) return { ok: false, errors }
   const notes = draft.notes.trim()
   return {
@@ -108,6 +114,7 @@ export function buildOrderInput(
       ...(discount ? { discount } : {}),
       ...(notes && { notes }),
       paid: draft.paid,
+      ...(draft.paid && draft.paymentMethod && { paymentMethod: draft.paymentMethod }),
     },
   }
 }

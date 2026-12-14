@@ -34,6 +34,7 @@ import {
 import { RecipientFields } from './recipient-fields'
 import { ProductPicker } from './product-picker'
 import { orderKeys } from './use-orders'
+import { PaymentMethodSelect } from './payment-method-select'
 
 const backLink = (
   <Link
@@ -262,6 +263,19 @@ export function OrderFormPage() {
                 </span>
               </span>
             </label>
+
+            {draft.paid && (
+              <Field data-invalid={!!errors.paymentMethod || undefined}>
+                <FieldLabel htmlFor="order-payment-method">Forma de pagamento</FieldLabel>
+                <PaymentMethodSelect
+                  id="order-payment-method"
+                  value={draft.paymentMethod}
+                  onChange={(paymentMethod) => update({ paymentMethod })}
+                  invalid={!!errors.paymentMethod}
+                />
+                <FieldError>{errors.paymentMethod}</FieldError>
+              </Field>
+            )}
 
             {draft.paid && shortItems.length > 0 && (
               <Alert variant="warning">
