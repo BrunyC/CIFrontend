@@ -103,6 +103,10 @@ const router = createBrowserRouter(
               lazy={page(() => import('@/features/orders/order-detail-page'), 'OrderDetailPage')}
             />
             <Route
+              path="/mensagens"
+              lazy={page(() => import('@/features/messages/messages-page'), 'MessagesPage')}
+            />
+            <Route
               path="/expedicao"
               lazy={page(() => import('@/features/shipping/shipping-page'), 'ShippingPage')}
             />

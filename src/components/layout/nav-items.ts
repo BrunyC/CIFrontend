@@ -3,6 +3,7 @@ import {
   FileText,
   LayoutDashboard,
   Megaphone,
+  MessagesSquare,
   Package,
   Plug,
   ShoppingCart,
@@ -37,6 +38,7 @@ export const NAV_GROUPS: NavGroup[] = [
     title: 'Vendas',
     items: [
       { label: 'Pedidos', to: '/pedidos', icon: ShoppingCart },
+      { label: 'Mensagens', to: '/mensagens', icon: MessagesSquare },
       { label: 'Expedição', to: '/expedicao', icon: Truck },
       { label: 'Anúncios', to: '/anuncios', icon: Megaphone },
     ],
