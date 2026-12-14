@@ -27,6 +27,7 @@ import { ConfirmEmailPage } from './confirm-email-page'
 import { ForgotPasswordPanel } from './forgot-password-page'
 import { LoginPage } from './login-page'
 import { RegisterPage } from './register-page'
+import { REGISTRATION_ENABLED } from './registration'
 import type { LoginRequiredState } from './route-guards'
 import { RecoverAccountPage } from './recover-account-page'
 import { ResetPasswordPage } from './reset-password-page'
@@ -301,7 +302,11 @@ export function LandingPage({ panel: initialPanel }: { panel?: AuthPanel }) {
             >
               Entrar
             </Button>
-            <Button className="hidden sm:inline-flex" onClick={openRegister}>
+            <Button
+              className="hidden sm:inline-flex"
+              onClick={openRegister}
+              disabled={!REGISTRATION_ENABLED}
+            >
               Criar conta
             </Button>
           </div>
@@ -396,7 +401,12 @@ function Hero({ onLogin, onRegister }: { onLogin: () => void; onRegister: () => 
             ))}
           </ul>
           <div className="flex flex-wrap gap-3 pt-2">
-            <Button size="lg" className="h-11 px-5 text-base" onClick={onRegister}>
+            <Button
+              size="lg"
+              className="h-11 px-5 text-base"
+              onClick={onRegister}
+              disabled={!REGISTRATION_ENABLED}
+            >
               Criar conta
               <ArrowRight />
             </Button>
@@ -715,7 +725,12 @@ function CallToAction({ onRegister }: { onRegister: () => void }) {
               Crie a conta da sua loja e conecte o Mercado Livre hoje mesmo.
             </p>
           </div>
-          <Button size="lg" className="bg-white text-navy hover:bg-white/90" onClick={onRegister}>
+          <Button
+            size="lg"
+            className="bg-white text-navy hover:bg-white/90"
+            onClick={onRegister}
+            disabled={!REGISTRATION_ENABLED}
+          >
             Criar conta
             <ArrowRight />
           </Button>

@@ -53,4 +53,13 @@ describe('LoginPage', () => {
 
     expect(onForgotPassword).toHaveBeenCalledWith('maria@loja.com')
   })
+
+  it('cadastro desativado enquanto a plataforma está em construção', async () => {
+    const { user, onRegister } = renderLogin()
+    const register = screen.getByRole('button', { name: 'Cadastre sua loja' })
+    expect(register).toBeDisabled()
+
+    await user.click(register)
+    expect(onRegister).not.toHaveBeenCalled()
+  })
 })
