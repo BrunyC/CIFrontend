@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { ApiError } from '@/lib/api'
+import { REGISTRATION_ENABLED } from './registration'
 import { useAuth } from './use-auth'
 
 const loginSchema = z.object({
@@ -118,7 +119,8 @@ export function LoginPage({
         <button
           type="button"
           onClick={onRegister}
-          className="font-medium text-primary underline-offset-4 hover:underline"
+          disabled={!REGISTRATION_ENABLED}
+          className="font-medium text-primary underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:no-underline disabled:opacity-50"
         >
           Cadastre sua loja
         </button>
