@@ -63,4 +63,21 @@ export const companyApi = {
     api<NfeCertificateSummary>('/company/certificate', { method: 'POST', body: input }),
 
   removeCertificate: () => api<void>('/company/certificate', { method: 'DELETE' }),
+
+  /** ZIP com todos os dados da conta (planilhas + dados.json). Dono e administradores. */
+  exportData: () => api<CompanyDataFile>('/company/data-export'),
+
+  /**
+   * Encerra a conta (só o dono): o acesso de todos cai na hora e os dados são
+   * apagados em 30 dias, menos os documentos fiscais.
+   */
+  close: (input: { password: string; companyName: string }) =>
+    api<{ deletionScheduledAt: string }>('/company/close', { method: 'POST', body: input }),
+}
+
+/** Arquivo devolvido em base64 (a API só fala JSON). */
+export interface CompanyDataFile {
+  fileName: string
+  contentType: string
+  base64: string
 }
