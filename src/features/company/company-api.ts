@@ -1,4 +1,4 @@
-import { api } from '@/lib/api'
+import { api, apiDownload } from '@/lib/api'
 import type { PostalAddress } from '@/features/orders/orders-api'
 import type { FiscalSettings } from '@/features/fiscal/nfe-settings'
 
@@ -64,8 +64,18 @@ export const companyApi = {
 
   removeCertificate: () => api<void>('/company/certificate', { method: 'DELETE' }),
 
-  /** ZIP com todos os dados da conta (planilhas + dados.json). Dono e administradores. */
-  exportData: () => api<CompanyDataFile>('/company/data-export'),
+  /**
+   * Pede a exportação dos dados da conta (dono e administradores). O ZIP é
+   * gerado em segundo plano; com um já na fila, devolve o mesmo.
+   */
+  requestDataExport: () => api<DataExport>('/company/data-exports', { method: 'POST' }),
+
+  /** Últimos pedidos de exportação, do mais novo para o mais antigo. */
+  dataExports: () => api<DataExport[]>('/company/data-exports'),
+
+  /** O ZIP pronto. */
+  downloadDataExport: (id: string) =>
+    apiDownload(`/company/data-exports/${encodeURIComponent(id)}/download`),
 
   /**
    * Encerra a conta (só o dono): o acesso de todos cai na hora e os dados são
@@ -75,9 +85,18 @@ export const companyApi = {
     api<{ deletionScheduledAt: string }>('/company/close', { method: 'POST', body: input }),
 }
 
-/** Arquivo devolvido em base64 (a API só fala JSON). */
-export interface CompanyDataFile {
-  fileName: string
-  contentType: string
-  base64: string
+export type DataExportStatus = 'queued' | 'running' | 'ready' | 'failed' | 'expired'
+
+/** Pedido de exportação dos dados da conta. */
+export interface DataExport {
+  id: string
+  status: DataExportStatus
+  requestedAt: string
+  finishedAt: string | null
+  fileName: string | null
+  size: number | null
+  /** Até quando dá para baixar (só pronto). */
+  expiresAt: string | null
+  /** Mensagem para a tela (só falha). */
+  error: string | null
 }

@@ -6,7 +6,7 @@ import {
   type AddressDraft,
   type RecipientErrors,
 } from '@/features/orders/recipient'
-import type { CompanyInput, CompanyProfile, TaxRegime } from './company-api'
+import type { CompanyInput, CompanyProfile, DataExport, TaxRegime } from './company-api'
 
 /** Limite da razão social na NF-e (igual ao backend). */
 export const MAX_LEGAL_NAME = 60
@@ -112,4 +112,28 @@ export function confirmsCompanyName(typed: string, companyName: string): boolean
 /** Data da exclusão como a tela mostra (dd/mm/aaaa, horário de Brasília). */
 export function deletionDateLabel(iso: string): string {
   return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' }).format(new Date(iso))
+}
+
+/** Na fila ou sendo gerada: a tela acompanha até terminar. */
+export function isExportActive(job: Pick<DataExport, 'status'> | undefined): boolean {
+  return job?.status === 'queued' || job?.status === 'running'
+}
+
+const WHEN_DATE = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' })
+const WHEN_TIME = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Sao_Paulo',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+/** `15/12/2026 às 14:30` (horário de Brasília). */
+export function whenLabel(iso: string): string {
+  const date = new Date(iso)
+  return `${WHEN_DATE.format(date)} às ${WHEN_TIME.format(date)}`
+}
+
+/** Tamanho do arquivo ("850 KB", "12,4 MB"). */
+export function exportSizeLabel(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  return `${(bytes / (1024 * 1024)).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`
 }
