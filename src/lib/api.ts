@@ -203,7 +203,14 @@ function errorMessage(status: number, data: unknown, requestId: string | null): 
 
 function baseErrorMessage(status: number, data: unknown): string {
   const msg = (data as { message?: unknown } | undefined)?.message
-  if (status === 429) return 'Muitas tentativas. Aguarde um minuto e tente novamente.'
+  if (status === 429) {
+    // Com `code` é limite do próprio serviço (ex.: login da conta em espera),
+    // com mensagem para a tela; sem, é o limite por IP do gateway.
+    const code = (data as { code?: unknown } | undefined)?.code
+    return typeof code === 'string' && typeof msg === 'string'
+      ? msg
+      : 'Muitas tentativas. Aguarde um minuto e tente novamente.'
+  }
   if (UNAVAILABLE.has(status)) {
     // O gateway diz qual serviço caiu (ex.: "Serviço de catálogo indisponível");
     // o proxy (Vite, nginx) responde sem JSON.
