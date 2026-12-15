@@ -1,4 +1,5 @@
-import { CircleAlert, Download, LoaderCircle, TriangleAlert } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { CircleAlert, Download, FileArchive, LoaderCircle, TriangleAlert } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -19,9 +20,14 @@ import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/password-input'
 import { ApiError } from '@/lib/api'
 import { useAuth } from '@/features/auth/use-auth'
-import { downloadBase64 } from '@/features/shipping/shipping'
-import { confirmsCompanyName, deletionDateLabel } from './company'
-import { companyApi } from './company-api'
+import {
+  confirmsCompanyName,
+  deletionDateLabel,
+  exportSizeLabel,
+  isExportActive,
+  whenLabel,
+} from './company'
+import { companyApi, type DataExport } from './company-api'
 
 /**
  * Direitos do titular (LGPD): baixar todos os dados da conta e encerrá-la.
@@ -40,24 +46,72 @@ export function AccountDataSection({ companyName }: { companyName: string }) {
   )
 }
 
-function ExportCard() {
-  const [downloading, setDownloading] = useState(false)
+const EXPORTS_KEY = ['company', 'data-exports'] as const
+/** Enquanto gera, confere a cada poucos segundos. */
+const EXPORT_POLL_MS = 3000
 
-  async function download() {
+/** Salva o arquivo baixado com o nome dado. */
+function saveFile(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+/**
+ * Exportação em segundo plano: o pedido entra na fila, a tela acompanha e,
+ * pronto, o arquivo fica 7 dias para baixar (quem pediu também recebe um
+ * e-mail). Contas grandes levam alguns minutos.
+ */
+function ExportCard() {
+  const queryClient = useQueryClient()
+  const query = useQuery({
+    queryKey: EXPORTS_KEY,
+    queryFn: companyApi.dataExports,
+    refetchInterval: (q) => (isExportActive(q.state.data?.[0]) ? EXPORT_POLL_MS : false),
+  })
+  const latest = query.data?.[0]
+  const active = isExportActive(latest)
+
+  const request = useMutation({
+    mutationFn: companyApi.requestDataExport,
+    onSuccess: (job) =>
+      queryClient.setQueryData<DataExport[]>(EXPORTS_KEY, (old) => [
+        job,
+        ...(old ?? []).filter((e) => e.id !== job.id),
+      ]),
+    onError: (err) =>
+      toast.error(err instanceof ApiError ? err.message : 'Não foi possível pedir a exportação.'),
+  })
+
+  const [downloading, setDownloading] = useState(false)
+  async function download(job: DataExport) {
     setDownloading(true)
     try {
-      const file = await companyApi.exportData()
-      downloadBase64({
-        filename: file.fileName,
-        contentType: file.contentType,
-        base64: file.base64,
-      })
+      const file = await companyApi.downloadDataExport(job.id)
+      saveFile(file.blob, file.fileName ?? job.fileName ?? 'dados-da-conta.zip')
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : 'Não foi possível exportar os dados.')
+      toast.error(err instanceof ApiError ? err.message : 'Não foi possível baixar o arquivo.')
+      // Venceu enquanto a tela estava aberta: atualiza a situação.
+      void queryClient.invalidateQueries({ queryKey: EXPORTS_KEY })
     } finally {
       setDownloading(false)
     }
   }
+
+  const requestButton = (label: string) => (
+    <Button
+      type="button"
+      variant="outline"
+      onClick={() => request.mutate()}
+      disabled={request.isPending || active}
+    >
+      {request.isPending ? <LoaderCircle className="animate-spin" /> : <FileArchive />}
+      {label}
+    </Button>
+  )
 
   return (
     <Card>
@@ -65,15 +119,59 @@ function ExportCard() {
         <CardTitle>Exportar dados da conta</CardTitle>
         <CardDescription>
           Um arquivo ZIP com planilhas (produtos, estoque, pedidos, clientes, anúncios e equipe) e
-          um arquivo com todos os dados. Os XML das notas fiscais ficam em Nota fiscal › Exportar
-          XML.
+          todos os dados no formato completo. Os XML das notas fiscais ficam em Nota fiscal ›
+          Exportar XML.
         </CardDescription>
       </CardHeader>
-      <CardContent>
-        <Button type="button" variant="outline" onClick={download} disabled={downloading}>
-          {downloading ? <LoaderCircle className="animate-spin" /> : <Download />}
-          {downloading ? 'Preparando o arquivo…' : 'Baixar meus dados'}
-        </Button>
+      <CardContent className="space-y-3">
+        {active && (
+          <p className="flex items-center gap-2 text-sm" role="status">
+            <LoaderCircle className="size-4 animate-spin" />
+            Preparando o arquivo. Pode sair desta tela: você recebe um e-mail quando ficar pronto.
+          </p>
+        )}
+
+        {latest?.status === 'ready' && (
+          <div className="space-y-3">
+            <p className="text-sm">
+              Arquivo de {whenLabel(latest.requestedAt)}
+              {latest.size !== null && <> ({exportSizeLabel(latest.size)})</>} pronto.
+              {latest.expiresAt && (
+                <span className="text-muted-foreground">
+                  {' '}
+                  Disponível até {whenLabel(latest.expiresAt)}.
+                </span>
+              )}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" onClick={() => download(latest)} disabled={downloading}>
+                {downloading ? <LoaderCircle className="animate-spin" /> : <Download />}
+                {downloading ? 'Baixando…' : 'Baixar arquivo'}
+              </Button>
+              {requestButton('Gerar um novo')}
+            </div>
+          </div>
+        )}
+
+        {latest?.status === 'failed' && (
+          <>
+            <Alert variant="destructive">
+              <CircleAlert />
+              <AlertDescription>
+                {latest.error ?? 'Não foi possível gerar o arquivo.'}
+              </AlertDescription>
+            </Alert>
+            {requestButton('Pedir de novo')}
+          </>
+        )}
+
+        {latest?.status === 'expired' && (
+          <p className="text-sm text-muted-foreground">
+            O arquivo de {whenLabel(latest.requestedAt)} venceu e foi apagado.
+          </p>
+        )}
+
+        {(!latest || latest.status === 'expired') && requestButton('Preparar meus dados')}
       </CardContent>
     </Card>
   )

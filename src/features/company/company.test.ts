@@ -4,6 +4,9 @@ import {
   confirmsCompanyName,
   deletionDateLabel,
   EMPTY_COMPANY,
+  exportSizeLabel,
+  isExportActive,
+  whenLabel,
   formatPhone,
   toCompanyDraft,
 } from './company'
@@ -114,5 +117,22 @@ describe('confirmsCompanyName', () => {
 describe('deletionDateLabel', () => {
   it('mostra a data em Brasília', () => {
     expect(deletionDateLabel('2027-01-14T02:00:00.000Z')).toBe('13/01/2027')
+  })
+})
+
+describe('exportação dos dados', () => {
+  it('acompanha só enquanto está na fila ou sendo gerada', () => {
+    expect(isExportActive({ status: 'queued' })).toBe(true)
+    expect(isExportActive({ status: 'running' })).toBe(true)
+    expect(isExportActive({ status: 'ready' })).toBe(false)
+    expect(isExportActive({ status: 'failed' })).toBe(false)
+    expect(isExportActive(undefined)).toBe(false)
+  })
+
+  it('data e hora em Brasília e tamanho legível', () => {
+    expect(whenLabel('2026-12-15T17:30:00.000Z')).toBe('15/12/2026 às 14:30')
+    expect(exportSizeLabel(300)).toBe('1 KB')
+    expect(exportSizeLabel(850 * 1024)).toBe('850 KB')
+    expect(exportSizeLabel(13_002_342)).toBe('12,4 MB')
   })
 })

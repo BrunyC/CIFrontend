@@ -127,6 +127,31 @@ export interface ApiRequestOptions {
 }
 
 export async function api<T>(path: string, opts: ApiRequestOptions = {}): Promise<T> {
+  const res = await authedFetch(path, opts)
+  if (res.status === 204) return undefined as T
+
+  const data: unknown = await res.json().catch(() => undefined)
+  if (!res.ok) throw toApiError(res, data)
+  return data as T
+}
+
+/**
+ * Arquivo binário (ex.: a exportação dos dados da conta), com a mesma sessão
+ * e renovação do `api`. O nome vem do Content-Disposition.
+ */
+export async function apiDownload(path: string): Promise<{ blob: Blob; fileName: string | null }> {
+  const res = await authedFetch(path, {})
+  if (!res.ok) {
+    const data: unknown = await res.json().catch(() => undefined)
+    throw toApiError(res, data)
+  }
+  const disposition = res.headers.get('content-disposition') ?? ''
+  const fileName = /filename="([^"]+)"/.exec(disposition)?.[1] ?? null
+  return { blob: await res.blob(), fileName }
+}
+
+/** Faz a chamada com o access token; no 401, renova a sessão e tenta de novo. */
+async function authedFetch(path: string, opts: ApiRequestOptions): Promise<Response> {
   const { method = 'GET', body, auth = true, signal } = opts
 
   const send = (token: string | null) =>
@@ -141,9 +166,8 @@ export async function api<T>(path: string, opts: ApiRequestOptions = {}): Promis
       body: body === undefined ? undefined : JSON.stringify(body),
     })
 
-  let res: Response
   try {
-    res = await send(accessToken)
+    let res = await send(accessToken)
     if (res.status === 401 && auth) {
       const renewed = await refreshAccessToken()
       if (renewed) {
@@ -153,19 +177,16 @@ export async function api<T>(path: string, opts: ApiRequestOptions = {}): Promis
         sessionExpiredListeners.forEach((listener) => listener())
       }
     }
+    return res
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err
     throw new ApiError(0, 'Não foi possível conectar ao servidor. Verifique sua conexão.')
   }
+}
 
-  if (res.status === 204) return undefined as T
-
-  const data: unknown = await res.json().catch(() => undefined)
-  if (!res.ok) {
-    const requestId = res.headers.get('x-request-id')
-    throw new ApiError(res.status, errorMessage(res.status, data, requestId), data, requestId)
-  }
-  return data as T
+function toApiError(res: Response, data: unknown): ApiError {
+  const requestId = res.headers.get('x-request-id')
+  return new ApiError(res.status, errorMessage(res.status, data, requestId), data, requestId)
 }
 
 /** Servidor fora do ar ou sobrecarregado (proxy sem resposta, serviço interno parado). */
