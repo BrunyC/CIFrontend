@@ -28,9 +28,15 @@ describe('busca de telas e atalhos', () => {
     expect(find('financeiro')).toContain('Financeiro')
   })
 
+  it('acha contas a pagar por "boleto" ou "despesa"', () => {
+    expect(find('boleto')).toContain('Contas a pagar')
+    expect(find('despesas')).toContain('Contas a pagar')
+  })
+
   it('esconde telas sem permissão (operador sem o financeiro)', () => {
     const labels = menuShortcuts((p) => p !== 'finance.view').map((s) => s.label)
     expect(labels).not.toContain('Financeiro')
+    expect(labels).not.toContain('Contas a pagar')
     expect(labels).toContain('Pedidos')
   })
 

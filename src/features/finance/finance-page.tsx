@@ -48,6 +48,7 @@ import { useCan } from '@/features/auth/permissions'
 import { CHANNEL_LABELS } from '@/features/orders/order-status'
 import type { OrderChannel } from '@/features/orders/orders-api'
 import { PAYMENT_METHOD_LABELS } from '@/features/orders/payment'
+import { FinanceNav } from './finance-nav'
 import { financeApi, financeKeys, type FinanceEntry, type FinanceReport } from './finance-api'
 import {
   DEFAULT_PERIOD,
@@ -158,6 +159,7 @@ function Finance() {
           </Button>
         }
       />
+      <FinanceNav />
 
       <div className="flex flex-wrap items-end gap-2">
         <div className="grid gap-1">
