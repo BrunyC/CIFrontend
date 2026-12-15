@@ -157,9 +157,14 @@ function CloseAccountCard({ companyName }: { companyName: string }) {
                 <FieldLabel htmlFor="close-company-name">Nome da loja</FieldLabel>
                 <Input
                   id="close-company-name"
+                  name="confirm-company-name"
                   value={typedName}
                   onChange={(e) => setTypedName(e.target.value)}
                   autoComplete="off"
+                  // Gerenciadores de senha (1Password, LastPass, Bitwarden) não preenchem.
+                  data-1p-ignore
+                  data-lpignore="true"
+                  data-bwignore
                   maxLength={200}
                 />
                 <FieldDescription>
@@ -170,9 +175,12 @@ function CloseAccountCard({ companyName }: { companyName: string }) {
                 <FieldLabel htmlFor="close-password">Sua senha</FieldLabel>
                 <PasswordInput
                   id="close-password"
+                  name="confirm-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="current-password"
+                  // Não é um login: com "new-password" o navegador não preenche a senha
+                  // salva (nem o e-mail no campo de cima).
+                  autoComplete="new-password"
                   maxLength={200}
                 />
               </Field>
