@@ -62,6 +62,7 @@ import {
   DEFAULT_PERIOD,
   downloadText,
   feesOf,
+  marginShare,
   refundedNote,
   netShare,
   PERIODS,
@@ -270,6 +271,22 @@ function Finance() {
               </AlertDescription>
             </Alert>
           )}
+          {!!data?.totals.costMissing && (
+            <Alert>
+              <Info />
+              <AlertDescription>
+                <span>
+                  {data.totals.costMissing === 1
+                    ? '1 venda tem produto sem custo no cadastro'
+                    : `${data.totals.costMissing} vendas têm produto sem custo no cadastro`}
+                  : a margem aparece maior que a real.{' '}
+                  <Link to="/produtos" className="underline underline-offset-4">
+                    Cadastrar o custo em Produtos
+                  </Link>
+                </span>
+              </AlertDescription>
+            </Alert>
+          )}
           <div className="grid gap-6 xl:grid-cols-3">
             <ChannelsCard data={data} className="xl:col-span-2" />
             <ReceivablesCard data={data} />
@@ -412,7 +429,8 @@ function ChannelsCard({ data, className }: { data?: FinanceReport; className?: s
                 <TableHead className="text-right">Vendido</TableHead>
                 <TableHead className="hidden text-right sm:table-cell">Tarifas</TableHead>
                 <TableHead className="hidden text-right sm:table-cell">Frete</TableHead>
-                <TableHead className="pr-6 text-right">Líquido</TableHead>
+                <TableHead className="text-right">Líquido</TableHead>
+                <TableHead className="hidden pr-6 text-right md:table-cell">Margem</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -429,9 +447,12 @@ function ChannelsCard({ data, className }: { data?: FinanceReport; className?: s
                   <TableCell className="hidden text-right text-muted-foreground tabular-nums sm:table-cell">
                     {formatMoney(-c.shipping)}
                   </TableCell>
-                  <TableCell className="pr-6 text-right font-medium tabular-nums">
+                  <TableCell className="text-right font-medium tabular-nums">
                     {formatMoney(c.net)}
                     {c.refunded > 0 && <RefundedLine amount={c.refunded} />}
+                  </TableCell>
+                  <TableCell className="hidden pr-6 text-right font-medium tabular-nums md:table-cell">
+                    <Margin net={c.net} cost={c.cost} missing={c.costMissing > 0} />
                   </TableCell>
                 </TableRow>
               ))}
@@ -493,7 +514,8 @@ function ResultCard({ data, expenses }: { data: FinanceReport; expenses: Expense
       <CardHeader>
         <CardTitle>Resultado do período</CardTitle>
         <CardDescription>
-          O líquido das vendas menos as contas pagas no período (pela data da baixa).
+          O líquido das vendas menos o custo dos produtos vendidos e as contas pagas no período
+          (pela data da baixa).
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-6 lg:grid-cols-2">
@@ -501,6 +523,13 @@ function ResultCard({ data, expenses }: { data: FinanceReport; expenses: Expense
           <li className="flex items-center gap-3 py-2.5 text-sm">
             <span className="flex-1">Líquido das vendas</span>
             <span className="font-medium tabular-nums">{formatMoney(data.totals.net)}</span>
+          </li>
+          <li className="flex items-center gap-3 py-2.5 text-sm">
+            <span className="min-w-0 flex-1">
+              <span className="block">Custo dos produtos</span>
+              <span className="block text-xs text-muted-foreground">{costHint(data)}</span>
+            </span>
+            <span className="font-medium tabular-nums">{formatMoney(-data.totals.cost)}</span>
           </li>
           <li className="flex items-center gap-3 py-2.5 text-sm">
             <span className="min-w-0 flex-1">
@@ -553,6 +582,30 @@ function ResultCard({ data, expenses }: { data: FinanceReport; expenses: Expense
         </div>
       </CardContent>
     </Card>
+  )
+}
+
+/** Margem bruta (líquido menos custo dos produtos) e a parte do vendido. */
+function costHint(data: FinanceReport): string {
+  const t = data.totals
+  const share = marginShare(t)
+  const margin = `Margem ${formatMoney(t.net - t.cost)}${share === null ? '' : ` (${share}% do vendido)`}`
+  return t.costMissing > 0 ? `${margin} · ${t.costMissing} sem custo` : margin
+}
+
+/** Líquido menos o custo dos produtos; sem custo nenhum, não inventa margem. */
+function Margin({ net, cost, missing }: { net: number; cost: number; missing: boolean }) {
+  if (missing && cost === 0) {
+    return <span className="text-xs font-normal text-muted-foreground">sem custo</span>
+  }
+  const margin = net - cost
+  return (
+    <>
+      <span className={cn(margin < 0 && 'text-destructive')}>{formatMoney(margin)}</span>
+      {missing && (
+        <span className="block text-xs font-normal text-muted-foreground">custo incompleto</span>
+      )}
+    </>
   )
 }
 
@@ -736,6 +789,7 @@ function Statement({
                 <TableHead className="hidden text-right sm:table-cell">Tarifas</TableHead>
                 <TableHead className="hidden text-right sm:table-cell">Frete</TableHead>
                 <TableHead className="text-right">Líquido</TableHead>
+                <TableHead className="hidden text-right xl:table-cell">Margem</TableHead>
                 <TableHead className="pr-6">Liberação</TableHead>
               </TableRow>
             </TableHeader>
@@ -784,6 +838,9 @@ function Statement({
                         estimado
                       </span>
                     )}
+                  </TableCell>
+                  <TableCell className="hidden text-right font-medium tabular-nums xl:table-cell">
+                    <Margin net={e.net} cost={e.cost} missing={e.costMissing} />
                   </TableCell>
                   <TableCell className="pr-6">
                     <Release entry={e} />
