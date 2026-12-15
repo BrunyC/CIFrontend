@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest'
 import {
   claimActionLabel,
   claimMeliUrl,
+  claimMessageProblem,
   claimOutcome,
   claimStageLabel,
   claimTypeLabel,
   closeReasonLabel,
   dueTone,
   expectedResolutionLabel,
+  messageReceiver,
+  proposalLabel,
+  isSellerTurn,
   responsibleLabel,
   senderRoleLabel,
 } from './claims'
@@ -69,5 +73,64 @@ describe('encerramento e vez', () => {
     expect(closeReasonLabel('motivo_novo')).toBe('motivo_novo')
     expect(responsibleLabel('seller')).toBe('Sua vez de agir')
     expect(responsibleLabel('mediator')).toBe('Aguardando o Mercado Livre')
+    expect(responsibleLabel('respondent')).toBe('Sua vez de agir')
+    expect(responsibleLabel('complainant')).toBe('Aguardando o comprador')
+    expect(isSellerTurn('respondent')).toBe(true)
+    expect(isSellerTurn('complainant')).toBe(false)
+  })
+})
+
+describe('ações', () => {
+  const act = (action: string) => ({ action, dueDate: null, mandatory: false })
+
+  it('mensagem vai ao comprador antes da mediação e ao mediador nela', () => {
+    expect(
+      messageReceiver({
+        status: 'opened',
+        stage: 'claim',
+        sellerActions: [act('send_message_to_complainant')],
+      }),
+    ).toBe('complainant')
+    expect(
+      messageReceiver({
+        status: 'opened',
+        stage: 'dispute',
+        sellerActions: [act('send_message_to_complainant')],
+      }),
+    ).toBeNull()
+    expect(
+      messageReceiver({
+        status: 'closed',
+        stage: 'claim',
+        sellerActions: [act('send_message_to_complainant')],
+      }),
+    ).toBeNull()
+  })
+
+  it('valida a mensagem', () => {
+    expect(claimMessageProblem('  ')).toBe('Escreva a mensagem')
+    expect(claimMessageProblem('a'.repeat(2001))).toBe('Use no máximo 2000 caracteres')
+    expect(claimMessageProblem('Já enviei')).toBeNull()
+  })
+
+  it('descreve as propostas', () => {
+    expect(
+      proposalLabel({
+        role: 'respondent',
+        resolution: 'partial_refund',
+        status: 'pending',
+        percentage: 50,
+        date: null,
+      }),
+    ).toBe('Você propôs reembolso parcial de 50% (aguardando resposta)')
+    expect(
+      proposalLabel({
+        role: 'complainant',
+        resolution: 'refund',
+        status: 'rejected',
+        percentage: null,
+        date: null,
+      }),
+    ).toBe('O comprador pediu reembolso (recusada)')
   })
 })
