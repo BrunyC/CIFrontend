@@ -237,8 +237,6 @@ export function claimMessageProblem(text: string): string | null {
 export const CLAIM_FILE_MAX_BYTES = 1_400_000
 export const CLAIM_FILE_ACCEPT = 'image/jpeg,image/png,image/webp,application/pdf'
 
-export type ProposalTone = 'pending' | 'accepted' | 'rejected'
-
 const PROPOSAL_STATUS: Record<string, string> = {
   pending: 'aguardando resposta',
   accepted: 'aceita',
