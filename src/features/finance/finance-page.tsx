@@ -53,6 +53,7 @@ import {
   DEFAULT_PERIOD,
   downloadText,
   feesOf,
+  refundedNote,
   netShare,
   PERIODS,
   periodRange,
@@ -318,7 +319,11 @@ function Tiles({ data }: { data?: FinanceReport }) {
       icon: Wallet,
       accent: 'bg-mark/15 text-mark',
       value: t && formatMoney(t.net),
-      hint: t && (share === null ? 'Sem vendas no período' : `${share}% do vendido fica com você`),
+      hint:
+        t &&
+        (share === null
+          ? 'Sem vendas no período'
+          : `${share}% do vendido fica com você${refundedNote(t.refunded)}`),
     },
   ]
 
@@ -348,6 +353,15 @@ function Tiles({ data }: { data?: FinanceReport }) {
         </Card>
       ))}
     </div>
+  )
+}
+
+/** Estorno do canal, abaixo do líquido. */
+function RefundedLine({ amount }: { amount: number }) {
+  return (
+    <span className="block text-xs font-normal text-muted-foreground">
+      {formatMoney(-amount)} estornado
+    </span>
   )
 }
 
@@ -406,6 +420,7 @@ function ChannelsCard({ data, className }: { data?: FinanceReport; className?: s
                   </TableCell>
                   <TableCell className="pr-6 text-right font-medium tabular-nums">
                     {formatMoney(c.net)}
+                    {c.refunded > 0 && <RefundedLine amount={c.refunded} />}
                   </TableCell>
                 </TableRow>
               ))}
@@ -677,6 +692,7 @@ function Statement({
                   </TableCell>
                   <TableCell className="text-right font-medium tabular-nums">
                     {formatMoney(e.net)}
+                    {e.refunded > 0 && <RefundedLine amount={e.refunded} />}
                     {e.estimated && (
                       <span className="block text-xs font-normal text-muted-foreground">
                         estimado

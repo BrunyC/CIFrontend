@@ -752,6 +752,12 @@ function ChannelCard({ order, url }: { order: OrderDetail; url: string | null })
           )}
           {order.payout && (
             <>
+              {order.payout.refunded > 0 && (
+                <>
+                  <dt className="text-muted-foreground">Estornado ao comprador</dt>
+                  <dd className="text-right tabular-nums">{formatMoney(-order.payout.refunded)}</dd>
+                </>
+              )}
               <dt className="font-medium">Você recebe</dt>
               <dd className="text-right font-medium tabular-nums">
                 {formatMoney(order.payout.net)}
