@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { buildCompanyInput, EMPTY_COMPANY, formatPhone, toCompanyDraft } from './company'
+import {
+  buildCompanyInput,
+  confirmsCompanyName,
+  deletionDateLabel,
+  EMPTY_COMPANY,
+  formatPhone,
+  toCompanyDraft,
+} from './company'
 import type { CompanyProfile } from './company-api'
 
 const saved: CompanyProfile = {
@@ -90,5 +97,22 @@ describe('company', () => {
       'phone',
       'stateRegistration',
     ])
+  })
+})
+
+describe('confirmsCompanyName', () => {
+  it('aceita o nome sem diferença de maiúsculas e espaços', () => {
+    expect(confirmsCompanyName('  loja   TESTES ', 'Loja Testes')).toBe(true)
+  })
+
+  it('recusa outro nome ou vazio', () => {
+    expect(confirmsCompanyName('Loja Teste', 'Loja Testes')).toBe(false)
+    expect(confirmsCompanyName('', '')).toBe(false)
+  })
+})
+
+describe('deletionDateLabel', () => {
+  it('mostra a data em Brasília', () => {
+    expect(deletionDateLabel('2027-01-14T02:00:00.000Z')).toBe('13/01/2027')
   })
 })

@@ -368,6 +368,8 @@ function disconnectedText(account: MeliAccount): string {
   switch (account.disconnectReason) {
     case 'user_request':
       return `Desconectada por você${when}.`
+    case 'account_closed':
+      return `Desconectada no encerramento da conta${when}. Reconecte para voltar a sincronizar.`
     case 'revoked':
       return `O acesso foi removido no Mercado Livre${when}. Reconecte para voltar a sincronizar.`
     default:

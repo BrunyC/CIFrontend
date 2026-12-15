@@ -106,10 +106,12 @@ export function TermsPage() {
 
       <LegalSection title="11. Encerramento">
         <p>
-          Você pode encerrar a conta quando quiser, pedindo pelo e-mail{' '}
-          <LegalValue field="supportEmail" />. Antes, exporte o que precisar (por exemplo, os XML
-          das notas fiscais). Após o encerramento, os dados são apagados ou anonimizados, exceto os
-          que a lei manda guardar, como descrito na Política de privacidade.
+          O proprietário pode encerrar a conta quando quiser, em Dados da empresa. Antes, baixe o
+          que precisar (os dados da conta na mesma tela e os XML das notas fiscais em Nota fiscal).
+          O acesso de toda a equipe é cortado na hora e os canais são desconectados; nos 30 dias
+          seguintes a conta ainda pode ser reaberta pelo e-mail <LegalValue field="supportEmail" />.
+          Depois disso, os dados são apagados ou anonimizados, exceto os que a lei manda guardar,
+          como descrito na Política de privacidade. Os anúncios continuam no canal de venda.
         </p>
       </LegalSection>
 

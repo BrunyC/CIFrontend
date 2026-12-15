@@ -37,6 +37,7 @@ import {
   toCompanyDraft,
   type CompanyDraft,
 } from './company'
+import { AccountDataSection } from './account-data-section'
 import { companyApi, TAX_REGIME_LABELS, type CompanyProfile, type TaxRegime } from './company-api'
 
 const companyKey = ['company'] as const
@@ -71,8 +72,11 @@ export function CompanyPage() {
           ))}
         </div>
       ) : (
-        // key: recomeça o formulário com os dados salvos.
-        <CompanyForm key={JSON.stringify(query.data)} company={query.data} />
+        <>
+          {/* key: recomeça o formulário com os dados salvos. */}
+          <CompanyForm key={JSON.stringify(query.data)} company={query.data} />
+          <AccountDataSection companyName={query.data.name} />
+        </>
       )}
     </div>
   )

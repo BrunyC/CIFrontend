@@ -96,3 +96,20 @@ export function buildCompanyInput(draft: CompanyDraft, errors: RecipientErrors):
     address,
   }
 }
+
+const normalizeName = (value: string) =>
+  value.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR')
+
+/**
+ * Confirmação do encerramento: o nome da loja digitado, sem diferença de
+ * maiúsculas e de espaços repetidos (a mesma regra do servidor).
+ */
+export function confirmsCompanyName(typed: string, companyName: string): boolean {
+  const expected = normalizeName(companyName)
+  return expected.length > 0 && normalizeName(typed) === expected
+}
+
+/** Data da exclusão como a tela mostra (dd/mm/aaaa, horário de Brasília). */
+export function deletionDateLabel(iso: string): string {
+  return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' }).format(new Date(iso))
+}

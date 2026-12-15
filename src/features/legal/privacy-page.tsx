@@ -151,8 +151,8 @@ export function PrivacyPage() {
           <li>Fotos enviadas e não usadas em nenhum produto: apagadas em até 24 horas.</li>
         </ul>
         <p>
-          Quando a conta é encerrada, apagamos ou anonimizamos os dados, exceto os que a lei manda
-          guardar.
+          Quando a conta é encerrada, o acesso é cortado na hora e, depois de 30 dias, apagamos ou
+          anonimizamos os dados, exceto os que a lei manda guardar.
         </p>
       </LegalSection>
 
@@ -180,8 +180,9 @@ export function PrivacyPage() {
           <li>eliminação dos dados e encerramento da conta, salvo os que a lei manda guardar.</li>
         </ul>
         <p>
-          Boa parte disso você faz direto no painel (Minha conta, Empresa, exportação das notas
-          fiscais). Para o resto, escreva para <LegalValue field="privacyEmail" />. Respondemos em
+          Boa parte disso você faz direto no painel: corrigir dados (Minha conta, Dados da empresa),
+          baixar todos os dados da conta e encerrá-la (Dados da empresa) e exportar os XML das notas
+          fiscais. Para o resto, escreva para <LegalValue field="privacyEmail" />. Respondemos em
           até 15 dias. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).
         </p>
       </LegalSection>
