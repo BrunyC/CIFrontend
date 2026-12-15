@@ -116,6 +116,18 @@ describe('api', () => {
     fetchMock.mockResolvedValueOnce(json(429))
     await expect(api('/x', { auth: false })).rejects.toThrow('Muitas tentativas')
 
+    // Limite do gateway (sem code): texto genérico, não o inglês do throttler.
+    fetchMock.mockResolvedValueOnce(
+      json(429, { message: 'ThrottlerException: Too Many Requests', statusCode: 429 }),
+    )
+    await expect(api('/x', { auth: false })).rejects.toThrow('Aguarde um minuto')
+
+    // Limite do serviço (com code): a mensagem dele.
+    fetchMock.mockResolvedValueOnce(
+      json(429, { message: 'Aguarde 15 minutos ou redefina a senha.', code: 'login_locked' }),
+    )
+    await expect(api('/x', { auth: false })).rejects.toThrow('Aguarde 15 minutos')
+
     fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
     await expect(api('/x', { auth: false })).rejects.toThrow('Não foi possível conectar')
   })
