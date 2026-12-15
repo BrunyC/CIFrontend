@@ -22,6 +22,10 @@ export interface FinanceTotals extends FinanceAmounts {
   orders: number
   /** Pedidos com líquido ainda estimado. */
   estimated: number
+  /** Custo dos produtos vendidos (dos itens com custo). Margem = net − cost. */
+  cost: number
+  /** Vendas com algum produto sem custo (a margem sai maior que a real). */
+  costMissing: number
 }
 
 export interface FinanceEntry extends FinanceAmounts {
@@ -37,6 +41,10 @@ export interface FinanceEntry extends FinanceAmounts {
   estimated: boolean
   releaseDate: string | null
   released: boolean
+  /** Custo dos produtos (dos itens com custo). */
+  cost: number
+  /** Algum produto da venda sem custo. */
+  costMissing: boolean
 }
 
 export interface ReceivableDay {

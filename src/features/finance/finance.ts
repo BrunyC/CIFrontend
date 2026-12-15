@@ -72,6 +72,11 @@ export function netShare(a: Pick<FinanceAmounts, 'gross' | 'net'>): number | nul
   return a.gross > 0 ? Math.round((a.net / a.gross) * 100) : null
 }
 
+/** Quanto do vendido sobra depois do custo dos produtos (inteiro); null sem vendas. */
+export function marginShare(a: { gross: number; net: number; cost: number }): number | null {
+  return a.gross > 0 ? Math.round(((a.net - a.cost) / a.gross) * 100) : null
+}
+
 /**
  * "Hoje", "Amanhã", "em 5 dias" até a liberação (dias de Brasília);
  * "Atrasado" quando a data passou e o dinheiro não liberou.
