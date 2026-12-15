@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import {
+  AlertTriangle,
   CalendarClock,
   Download,
   HandCoins,
@@ -49,7 +50,14 @@ import { CHANNEL_LABELS } from '@/features/orders/order-status'
 import type { OrderChannel } from '@/features/orders/orders-api'
 import { PAYMENT_METHOD_LABELS } from '@/features/orders/payment'
 import { FinanceNav } from './finance-nav'
-import { financeApi, financeKeys, type FinanceEntry, type FinanceReport } from './finance-api'
+import {
+  financeApi,
+  financeKeys,
+  type ExpensesPaid,
+  type FinanceEntry,
+  type FinanceReport,
+} from './finance-api'
+import { CATEGORY_LABELS } from './expenses'
 import {
   DEFAULT_PERIOD,
   downloadText,
@@ -266,6 +274,7 @@ function Finance() {
             <ChannelsCard data={data} className="xl:col-span-2" />
             <ReceivablesCard data={data} />
           </div>
+          {data?.expenses && <ResultCard data={data} expenses={data.expenses} />}
           {data && (data.byPaymentMethod.length > 0 || hasRefunds(data)) && (
             <div className="grid gap-6 lg:grid-cols-2">
               {data.byPaymentMethod.length > 0 && <PaymentMethodsCard data={data} />}
@@ -472,6 +481,81 @@ function PaymentMethodsCard({ data }: { data: FinanceReport }) {
 }
 
 /** Dinheiro devolvido a clientes no período e o que ainda falta devolver. */
+/**
+ * Resultado do período: líquido das vendas menos as contas pagas, e para
+ * onde foi o dinheiro (por categoria, barras de uma cor com o valor ao lado).
+ */
+function ResultCard({ data, expenses }: { data: FinanceReport; expenses: ExpensesPaid }) {
+  const result = data.result ?? 0
+  const top = expenses.byCategory[0]?.amount ?? 0
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Resultado do período</CardTitle>
+        <CardDescription>
+          O líquido das vendas menos as contas pagas no período (pela data da baixa).
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-6 lg:grid-cols-2">
+        <ul className="divide-y divide-border/60">
+          <li className="flex items-center gap-3 py-2.5 text-sm">
+            <span className="flex-1">Líquido das vendas</span>
+            <span className="font-medium tabular-nums">{formatMoney(data.totals.net)}</span>
+          </li>
+          <li className="flex items-center gap-3 py-2.5 text-sm">
+            <span className="min-w-0 flex-1">
+              <span className="block">Contas pagas</span>
+              <span className="block text-xs text-muted-foreground">
+                {expenses.count} {expenses.count === 1 ? 'conta' : 'contas'}
+              </span>
+            </span>
+            <span className="font-medium tabular-nums">{formatMoney(-expenses.amount)}</span>
+          </li>
+          <li className="flex items-center gap-3 py-2.5">
+            <span className="flex flex-1 items-center gap-1.5 font-medium">
+              {result < 0 && <AlertTriangle className="size-4 text-destructive" aria-hidden />}
+              {result < 0 ? 'Faltou no período' : 'Sobrou no período'}
+            </span>
+            <span
+              className={cn('text-lg font-semibold tabular-nums', result < 0 && 'text-destructive')}
+            >
+              {formatMoney(result)}
+            </span>
+          </li>
+        </ul>
+        <div>
+          <p className="mb-2 text-sm font-medium">Contas pagas por categoria</p>
+          {expenses.byCategory.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              Nenhuma conta paga no período.{' '}
+              <Link to="/financeiro/contas-a-pagar" className="underline underline-offset-4">
+                Ver contas a pagar
+              </Link>
+            </p>
+          ) : (
+            <ul className="space-y-2.5">
+              {expenses.byCategory.map((c) => (
+                <li key={c.category} className="text-sm">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="truncate">{CATEGORY_LABELS[c.category]}</span>
+                    <span className="font-medium tabular-nums">{formatMoney(c.amount)}</span>
+                  </div>
+                  <div className="mt-1 h-1.5 rounded-full bg-muted" aria-hidden>
+                    <div
+                      className="h-full rounded-full bg-primary"
+                      style={{ width: `${top > 0 ? Math.max(2, (c.amount / top) * 100) : 0}%` }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
 function RefundsCard({ data }: { data: FinanceReport }) {
   const { refunded, pending } = data.refunds
   return (
