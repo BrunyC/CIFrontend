@@ -132,6 +132,27 @@ export function senderRoleLabel(role: string): string {
   return ROLE_LABELS[role] ?? role
 }
 
+/** Para quem foi a mensagem ("Você → comprador", "Comprador → Mercado Livre"). */
+const RECEIVER_LABELS: Record<string, string> = {
+  complainant: 'comprador',
+  respondent: 'você',
+  mediator: 'Mercado Livre',
+}
+
+export function receiverRoleLabel(role: string): string {
+  return RECEIVER_LABELS[role] ?? role
+}
+
+/**
+ * Título da lista de ações do vendedor: com ação obrigatória o ML espera
+ * resposta; sem, são só opções (ex.: na mediação, a vez é do ML).
+ */
+export function sellerActionsTitle(actions: { mandatory: boolean }[]): string {
+  return actions.some((a) => a.mandatory)
+    ? 'O Mercado Livre espera de você'
+    : 'Se quiser, você ainda pode'
+}
+
 /** Como terminou: a favor de quem (vazio enquanto aberta). */
 export function claimOutcome(claim: Pick<ClaimView, 'status' | 'resolution'>): string | null {
   if (claim.status !== 'closed') return null

@@ -40,7 +40,9 @@ import {
   messageReceiver,
   proposalLabel,
   isSellerTurn,
+  receiverRoleLabel,
   responsibleLabel,
+  sellerActionsTitle,
   senderRoleLabel,
   type DueTone,
 } from './claims'
@@ -273,7 +275,7 @@ function ClaimCard({ claim: c, accountName }: { claim: ClaimView; accountName: s
 
         {opened && c.sellerActions.length > 0 && (
           <div className="space-y-1 rounded-md bg-muted/50 px-3 py-2 text-sm">
-            <div className="font-medium">O Mercado Livre espera de você</div>
+            <div className="font-medium">{sellerActionsTitle(c.sellerActions)}</div>
             <ul className="space-y-0.5">
               {c.sellerActions.map((a) => (
                 <li key={a.action} className="flex flex-wrap items-center gap-x-2">
@@ -413,7 +415,7 @@ function ClaimConversation({ claim }: { claim: ClaimView }) {
             >
               <div className="text-xs text-muted-foreground">
                 {senderRoleLabel(m.senderRole)}
-                {m.receiverRole && ` → ${senderRoleLabel(m.receiverRole).toLowerCase()}`} ·{' '}
+                {m.receiverRole && ` → ${receiverRoleLabel(m.receiverRole)}`} ·{' '}
                 {new Date(m.date).toLocaleString('pt-BR')}
               </div>
               {m.text && <p className="whitespace-pre-wrap break-words">{m.text}</p>}

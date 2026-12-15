@@ -12,7 +12,9 @@ import {
   messageReceiver,
   proposalLabel,
   isSellerTurn,
+  receiverRoleLabel,
   responsibleLabel,
+  sellerActionsTitle,
   senderRoleLabel,
 } from './claims'
 
@@ -132,5 +134,20 @@ describe('ações', () => {
         date: null,
       }),
     ).toBe('O comprador pediu reembolso (recusada)')
+  })
+})
+
+describe('mediação', () => {
+  it('destinatário com Mercado Livre em maiúscula', () => {
+    expect(receiverRoleLabel('mediator')).toBe('Mercado Livre')
+    expect(receiverRoleLabel('complainant')).toBe('comprador')
+    expect(receiverRoleLabel('respondent')).toBe('você')
+  })
+
+  it('só diz que o ML espera quando há ação obrigatória', () => {
+    expect(sellerActionsTitle([{ mandatory: true }, { mandatory: false }])).toBe(
+      'O Mercado Livre espera de você',
+    )
+    expect(sellerActionsTitle([{ mandatory: false }])).toBe('Se quiser, você ainda pode')
   })
 })
