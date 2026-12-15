@@ -178,6 +178,16 @@ export interface ClaimAction {
   mandatory: boolean
 }
 
+/** Situação contada pelo ML: título, o que acontece agora e de quem é a vez. */
+export interface ClaimSituation {
+  title: string | null
+  description: string | null
+  problem: string | null
+  /** seller, buyer ou mediator. */
+  actionResponsible: string | null
+  dueDate: string | null
+}
+
 export interface ClaimResolution {
   reason: string | null
   closedBy: string | null
@@ -195,6 +205,9 @@ export interface ClaimView {
   stage: string
   status: 'opened' | 'closed'
   reasonText: string | null
+  situation: ClaimSituation | null
+  /** Tem devolução ligada. */
+  hasReturn: boolean
   expectedResolution: string | null
   sellerActions: ClaimAction[]
   awaitingSeller: boolean
