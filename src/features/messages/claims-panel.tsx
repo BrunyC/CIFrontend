@@ -12,7 +12,7 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { EmptyState } from '@/components/empty-state'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -50,6 +50,7 @@ import { messagesApi, type ClaimFilter, type ClaimSituation, type ClaimView } fr
 import { ClaimActions, ClaimReplyForm } from './claim-actions'
 import { fileSize } from './conversations'
 import { downloadBase64 } from '@/features/shipping/shipping'
+import { useUrlFilters } from '@/hooks/use-url-filters'
 import { useClaim, useClaims, useClaimsSummary } from './use-messages'
 
 const FILTERS: Array<{ param: string; value: ClaimFilter; label: string }> = [
@@ -71,28 +72,13 @@ const DUE_TONES: Record<DueTone, string> = {
  * acompanha; responder, reembolsar e enviar provas é no próprio ML.
  */
 export function ClaimsPanel() {
-  const [params, setParams] = useSearchParams()
+  const [params, updateParams] = useUrlFilters()
   const filter = FILTERS.find((f) => f.param === params.get('filtro')) ?? FILTERS[0]
   const account = params.get('conta') ?? undefined
   const page = Math.max(1, Number(params.get('pagina')) || 1)
   const accounts = useChannelAccounts()
   const query = useClaims({ filter: filter.value, mlUserId: account, page, pageSize: PAGE_SIZE })
   const summary = useClaimsSummary()
-
-  function updateParams(changes: Record<string, string | null>) {
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        for (const [key, value] of Object.entries(changes)) {
-          if (value === null) next.delete(key)
-          else next.set(key, value)
-        }
-        if (!('pagina' in changes)) next.delete('pagina')
-        return next
-      },
-      { replace: true },
-    )
-  }
 
   const items = query.data?.items ?? []
   const totalPages = query.data ? Math.max(1, Math.ceil(query.data.total / PAGE_SIZE)) : 1

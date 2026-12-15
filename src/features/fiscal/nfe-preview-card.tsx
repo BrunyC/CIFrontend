@@ -40,6 +40,7 @@ import { addressLines } from '@/features/orders/recipient'
 import type { OrderDetail, PostalAddress } from '@/features/orders/orders-api'
 import { useCan } from '@/features/auth/permissions'
 import { downloadBase64 } from '@/features/shipping/shipping'
+import { dateTime } from '@/lib/dates'
 import { CancelInvoiceDialog } from './cancel-invoice-dialog'
 import {
   cancelFinishedNow,
@@ -66,8 +67,6 @@ import { invoiceKey, useOrderInvoice, useOrderRecheck } from './use-invoice'
 
 const nfePreviewKey = (orderId: string, version: number) =>
   ['nfe-preview', orderId, version] as const
-
-const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
 /** Pedido cancelado ou devolvido: não leva nota nova (só mostra a que já tem). */
 const CLOSED = new Set<OrderDetail['status']>(['cancelled', 'returned'])

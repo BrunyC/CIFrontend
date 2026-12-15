@@ -11,7 +11,7 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { EmptyState } from '@/components/empty-state'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -28,6 +28,7 @@ import { timeAgo } from '@/features/integrations/integrations-api'
 import { ordersApi } from '@/features/orders/orders-api'
 import { useChannelAccounts } from '@/features/orders/use-channel-accounts'
 import { downloadBase64 } from '@/features/shipping/shipping'
+import { useUrlFilters } from '@/hooks/use-url-filters'
 import { AccountSelect } from './account-select'
 import { dayLabel, fileSize, messageProblem, messageStatusLabel } from './conversations'
 import {
@@ -48,7 +49,7 @@ const PAGE_SIZE = 20
 
 /** Aba Pós-venda: conversas com quem comprou, uma por venda. */
 export function ConversationsPanel() {
-  const [params, setParams] = useSearchParams()
+  const [params, updateParams] = useUrlFilters(['conversa'])
   const filter = FILTERS.find((f) => f.param === params.get('filtro')) ?? FILTERS[0]
   const account = params.get('conta') ?? undefined
   const page = Math.max(1, Number(params.get('pagina')) || 1)
@@ -60,21 +61,6 @@ export function ConversationsPanel() {
     page,
     pageSize: PAGE_SIZE,
   })
-
-  function updateParams(changes: Record<string, string | null>) {
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        for (const [key, value] of Object.entries(changes)) {
-          if (value === null) next.delete(key)
-          else next.set(key, value)
-        }
-        if (!('pagina' in changes) && !('conversa' in changes)) next.delete('pagina')
-        return next
-      },
-      { replace: true },
-    )
-  }
 
   const items = query.data?.items ?? []
   const totalPages = query.data ? Math.max(1, Math.ceil(query.data.total / PAGE_SIZE)) : 1

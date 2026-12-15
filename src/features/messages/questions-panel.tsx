@@ -9,7 +9,6 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { EmptyState } from '@/components/empty-state'
 import { ProductThumbnail } from '@/components/product-thumbnail'
@@ -25,6 +24,7 @@ import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { timeAgo } from '@/features/integrations/integrations-api'
 import { useChannelAccounts } from '@/features/orders/use-channel-accounts'
+import { useUrlFilters } from '@/hooks/use-url-filters'
 import { messagesApi, type Question, type QuestionFilter } from './messages-api'
 import {
   ANSWER_MAX_LENGTH,
@@ -52,7 +52,7 @@ const WAIT_TONES: Record<WaitTone, string> = {
 
 /** Aba Perguntas: perguntas dos compradores nos anúncios, para responder. */
 export function QuestionsPanel() {
-  const [params, setParams] = useSearchParams()
+  const [params, updateParams] = useUrlFilters()
   const filter = FILTERS.find((f) => f.param === params.get('filtro')) ?? FILTERS[0]
   const account = params.get('conta') ?? undefined
   const page = Math.max(1, Number(params.get('pagina')) || 1)
@@ -64,20 +64,6 @@ export function QuestionsPanel() {
     pageSize: PAGE_SIZE,
   })
   const summary = useQuestionsSummary()
-  function updateParams(changes: Record<string, string | null>) {
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        for (const [key, value] of Object.entries(changes)) {
-          if (value === null) next.delete(key)
-          else next.set(key, value)
-        }
-        if (!('pagina' in changes)) next.delete('pagina')
-        return next
-      },
-      { replace: true },
-    )
-  }
 
   const items = query.data?.items ?? []
   const totalPages = query.data ? Math.max(1, Math.ceil(query.data.total / PAGE_SIZE)) : 1

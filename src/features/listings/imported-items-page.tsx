@@ -12,8 +12,8 @@ import {
   RefreshCw,
   Search,
 } from 'lucide-react'
-import { Fragment, useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Fragment, useState } from 'react'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { EmptyFilterResult } from '@/components/empty-filter-result'
 import { EmptyState } from '@/components/empty-state'
@@ -49,7 +49,6 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useCan } from '@/features/auth/permissions'
 import { useMeliAccounts } from '@/features/integrations/use-integrations'
-import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { ApiError } from '@/lib/api'
 import { formatMoney } from '@/lib/money'
 import { cn } from '@/lib/utils'
@@ -76,21 +75,21 @@ import {
   variationProducts,
   variationsSummary,
 } from './imported-items'
+import { dateTime } from '@/lib/dates'
+import { useUrlFilters, useUrlSearch, type FilterChanges } from '@/hooks/use-url-filters'
 
 const PAGE_SIZE = 20
-const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
 const errorMessage = (err: unknown, fallback: string) =>
   err instanceof ApiError ? err.message : fallback
 
 /** /anuncios/importados: anúncios que o vendedor já tinha no Mercado Livre. */
 export function ImportedItemsPage() {
-  const [params, setParams] = useSearchParams()
+  const [params, updateFilters] = useUrlFilters()
   const tabParam = params.get('situacao')
   const tab = LINK_TABS.find((t) => t.value === tabParam)?.value ?? 'all'
   const page = Math.max(1, Number(params.get('pagina')) || 1)
-  const [search, setSearch] = useState(params.get('busca') ?? '')
-  const debounced = useDebouncedValue(search.trim(), 300)
+  const { search, setSearch, debounced } = useUrlSearch(params, update, 300)
   const queryClient = useQueryClient()
   const accounts = useMeliAccounts()
   const account = accounts.data?.find((a) => a.status === 'active')
@@ -118,25 +117,10 @@ export function ImportedItemsPage() {
   const data = query.data
   const running = data?.imports.find((i) => i.mlUserId === account?.mlUserId)
 
-  useEffect(() => {
-    if (debounced !== (params.get('busca') ?? '')) update({ busca: debounced || null })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- só quando a busca muda
-  }, [debounced])
-
-  function update(next: Record<string, string | null>) {
+  /** Filtrar limpa a seleção (os itens marcados podem sair da lista). */
+  function update(next: FilterChanges) {
     setSelected(new Set())
-    setParams(
-      (prev) => {
-        const p = new URLSearchParams(prev)
-        for (const [k, v] of Object.entries(next)) {
-          if (v) p.set(k, v)
-          else p.delete(k)
-        }
-        if (!('pagina' in next)) p.delete('pagina')
-        return p
-      },
-      { replace: true },
-    )
+    updateFilters(next)
   }
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: importedKeys.all })

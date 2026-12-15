@@ -8,8 +8,8 @@ import {
   TriangleAlert,
   Warehouse,
 } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { ColumnHeader } from '@/components/column-header'
 import { EmptyFilterResult } from '@/components/empty-filter-result'
 import { EmptyState } from '@/components/empty-state'
@@ -32,9 +32,9 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { useUrlFilters, useUrlSearch } from '@/hooks/use-url-filters'
 import type { StockKind, StockRow, StockSituation, StockSort } from './inventory-api'
 import { StockCheckSheet } from './stock-check-sheet'
 import { StockHistorySheet } from './stock-history-sheet'
@@ -71,7 +71,8 @@ const STOCK_SORTS: readonly string[] = [
 ]
 
 export function StockPage() {
-  const [params, setParams] = useSearchParams()
+  const [params, updateParams] = useUrlFilters()
+  const { search, setSearch } = useUrlSearch(params, updateParams)
   const situation = (params.get('situacao') as SituationFilter | null) ?? 'todos'
   const kindFilter = (params.get('tipo') as KindFilter | null) ?? 'todos'
   const sortParam = params.get('ordem')
@@ -79,35 +80,9 @@ export function StockPage() {
   const sort: StockSort =
     sortParam && STOCK_SORTS.includes(sortParam) ? (sortParam as StockSort) : DEFAULT_SORT
   const page = Math.max(1, Number(params.get('pagina')) || 1)
-  const [search, setSearch] = useState(params.get('busca') ?? '')
-  const debouncedSearch = useDebouncedValue(search.trim())
   const [moving, setMoving] = useState<StockRow | null>(null)
   const [historyOf, setHistoryOf] = useState<StockRow | null>(null)
   const [checking, setChecking] = useState(false)
-
-  /** Atualiza os filtros na URL. Mudar filtro volta para a página 1. */
-  function updateParams(changes: Record<string, string | null>) {
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        for (const [key, value] of Object.entries(changes)) {
-          if (value) next.set(key, value)
-          else next.delete(key)
-        }
-        if (!('pagina' in changes)) next.delete('pagina')
-        return next
-      },
-      { replace: true },
-    )
-  }
-
-  // A busca digitada vai para a URL depois do debounce.
-  useEffect(() => {
-    if (debouncedSearch !== (params.get('busca') ?? '')) {
-      updateParams({ busca: debouncedSearch || null })
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- só reage à busca
-  }, [debouncedSearch])
 
   const query = useStock({
     search: params.get('busca') ?? undefined,

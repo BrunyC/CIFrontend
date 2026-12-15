@@ -21,6 +21,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { ApiError } from '@/lib/api'
 import { useCan } from '@/features/auth/permissions'
 import { downloadBase64 } from '@/features/shipping/shipping'
+import { dateTime } from '@/lib/dates'
 import { normalizeReason } from './invoice'
 import { StuckNotice } from './stuck-notice'
 import {
@@ -37,8 +38,6 @@ import {
   rangeSize,
   VOID_STATUS_LABELS,
 } from './nfe-numbers'
-
-const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
 const numbersKey = ['nfe-numbers'] as const
 

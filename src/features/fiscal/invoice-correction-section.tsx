@@ -16,6 +16,7 @@ import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/textarea'
 import { ApiError } from '@/lib/api'
 import { downloadBase64 } from '@/features/shipping/shipping'
+import { dateTime } from '@/lib/dates'
 import { invoiceTitle, normalizeReason } from './invoice'
 import { correctionFinishedNow, correctionState, currentCorrection } from './invoice-correction'
 import {
@@ -28,8 +29,6 @@ import {
 } from './nfe-api'
 import { StuckNotice } from './stuck-notice'
 import { invoiceKey, useOrderRecheck } from './use-invoice'
-
-const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
 const STATUS: Record<InvoiceCorrection['status'], string> = {
   processing: 'Enviando…',

@@ -52,12 +52,11 @@ import {
 } from '@/features/auth/permissions'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useAuth } from '@/features/auth/use-auth'
+import { date, dateTime } from '@/lib/dates'
 import { teamApi, type AssignableRole, type Invitation, type Team, type TeamUser } from './team-api'
 import { assignableRoles, canManageMember, canManageTeam, invitationLink } from './team'
 
 const teamKey = ['team'] as const
-const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
-const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' })
 
 const ROLE_HINTS: Record<AssignableRole, string> = {
   admin: 'Faz tudo, inclusive dados da empresa e convites de operadores.',

@@ -79,8 +79,7 @@ import { useChannelAccounts } from './use-channel-accounts'
 import { ContactBuyerButton } from '@/features/messages/contact-buyer-dialog'
 import { claimOutcome, claimStageLabel, claimTypeLabel } from '@/features/messages/claims'
 import { useOrderClaims } from '@/features/messages/use-messages'
-
-const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+import { dateTime } from '@/lib/dates'
 
 /** Status que pedem uma observação opcional (rastreio, motivo). */
 const NOTE_PROMPT: Partial<Record<OrderStatus, { label: string; placeholder: string }>> = {

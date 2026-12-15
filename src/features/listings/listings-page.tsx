@@ -20,8 +20,8 @@ import {
   Trash2,
   TriangleAlert,
 } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { useState, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { ChannelBadge } from '@/components/channel-badge'
 import { ColumnHeader } from '@/components/column-header'
@@ -78,10 +78,10 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { ApiError } from '@/lib/api'
 import { SALES_CHANNEL_ORDER, SALES_CHANNELS, type SalesChannel } from '@/lib/sales-channels'
 import { cn } from '@/lib/utils'
+import { useUrlFilters, useUrlSearch } from '@/hooks/use-url-filters'
 import { listingPriceLabel } from './listing-draft'
 import { CategoryPicker } from './category-picker'
 import {
@@ -140,7 +140,8 @@ const CHANNEL: SalesChannel = 'mercadolivre'
  * outros canais.
  */
 export function ListingsPage() {
-  const [params, setParams] = useSearchParams()
+  const [params, updateParams] = useUrlFilters()
+  const { search, setSearch } = useUrlSearch(params, updateParams)
   const queryClient = useQueryClient()
   const scope: ListingScope = SCOPE_PARAM[params.get('status') ?? ''] ?? 'draft'
   const drafts = scope === 'draft'
@@ -150,36 +151,12 @@ export function ListingsPage() {
   const categoryId = params.get('categoria') ?? undefined
   const bulkJobId = params.get('lote') ?? undefined
   const page = Math.max(1, Number(params.get('pagina')) || 1)
-  const [search, setSearch] = useState(params.get('busca') ?? '')
-  const debouncedSearch = useDebouncedValue(search.trim())
   const [selected, setSelected] = useState<Map<string, ListingRow>>(new Map())
   const [applying, setApplying] = useState(false)
   const [categoryDialog, setCategoryDialog] = useState(false)
   const [deleteDialog, setDeleteDialog] = useState(false)
   const [publishDialog, setPublishDialog] = useState(false)
   const [closeDialog, setCloseDialog] = useState(false)
-
-  function updateParams(changes: Record<string, string | null>) {
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        for (const [key, value] of Object.entries(changes)) {
-          if (value) next.set(key, value)
-          else next.delete(key)
-        }
-        if (!('pagina' in changes)) next.delete('pagina')
-        return next
-      },
-      { replace: true },
-    )
-  }
-
-  useEffect(() => {
-    if (debouncedSearch !== (params.get('busca') ?? '')) {
-      updateParams({ busca: debouncedSearch || null })
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- só reage à busca
-  }, [debouncedSearch])
 
   /** Padrão: título A → Z (fica fora da URL). */
   const sort: ListingSort = (params.get('ordem') as ListingSort | null) ?? DEFAULT_SORT
