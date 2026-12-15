@@ -125,8 +125,7 @@ function CloseAccountCard({ companyName }: { companyName: string }) {
         <CardTitle>Encerrar conta</CardTitle>
         <CardDescription>
           Corta o acesso de toda a equipe na hora e desconecta os canais. Depois de 30 dias, apaga
-          produtos, estoque, pedidos e clientes. As notas fiscais ficam guardadas por 5 anos, como a
-          lei exige. Seus anúncios continuam no Mercado Livre.
+          produtos, estoque, pedidos e clientes. Seus anúncios continuam no Mercado Livre.
         </CardDescription>
       </CardHeader>
       <CardContent>
