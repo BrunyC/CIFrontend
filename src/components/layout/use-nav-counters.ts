@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { nfeApi } from '@/features/fiscal/nfe-api'
 import { ordersApi } from '@/features/orders/orders-api'
-import { useQuestionsSummary } from '@/features/messages/use-questions'
+import { useConversationsSummary, useQuestionsSummary } from '@/features/messages/use-messages'
 
 const REFRESH_MS = 60_000
 
@@ -14,7 +14,7 @@ export interface NavCounter {
 
 /**
  * Contadores do menu lateral: pedidos pagos a enviar, pedidos com pendência
- * para a nota e perguntas sem resposta. Mesmas consultas da Visão geral (o
+ * para a nota e mensagens (perguntas sem resposta e conversas não lidas). Mesmas consultas da Visão geral (o
  * cache é compartilhado).
  */
 export function useNavCounters(): Record<string, NavCounter | undefined> {
@@ -30,16 +30,28 @@ export function useNavCounters(): Record<string, NavCounter | undefined> {
   })
 
   const questions = useQuestionsSummary()
+  const conversations = useConversationsSummary()
 
   const toShip = orders.data ? orders.data.counts.paid + orders.data.counts.ready_to_ship : 0
   const invoice = nfe.data?.orders.length ?? 0
   const unanswered = questions.data?.unanswered ?? 0
+  const unread = conversations.data?.unread ?? 0
+  const messages = unanswered + unread
   return {
     '/pedidos': toShip
       ? { count: toShip, label: `${toShip} pedido(s) pago(s) a enviar`, tone: 'action' }
       : undefined,
-    '/mensagens': unanswered
-      ? { count: unanswered, label: `${unanswered} pergunta(s) sem resposta`, tone: 'action' }
+    '/mensagens': messages
+      ? {
+          count: messages,
+          label: [
+            unanswered && `${unanswered} pergunta(s) sem resposta`,
+            unread && `${unread} conversa(s) não lida(s)`,
+          ]
+            .filter(Boolean)
+            .join(' e '),
+          tone: 'action',
+        }
       : undefined,
     '/nota-fiscal': invoice
       ? { count: invoice, label: `${invoice} pedido(s) com pendência para a nota`, tone: 'warning' }
