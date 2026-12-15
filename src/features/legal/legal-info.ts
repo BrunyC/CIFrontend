@@ -22,7 +22,7 @@ export const LEGAL_INFO = {
   /** Cidade/UF do foro dos Termos. */
   forum: null as string | null,
   /** Data da versão em vigor dos dois documentos. */
-  updatedAt: '14/12/2026',
+  updatedAt: '15/12/2026',
 }
 
 export type LegalField = Exclude<keyof typeof LEGAL_INFO, 'updatedAt'>
