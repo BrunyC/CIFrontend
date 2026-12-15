@@ -147,7 +147,11 @@ export function PrivacyPage() {
             Notas fiscais e arquivos XML: pelo menos 5 anos, como exige a legislação fiscal, mesmo
             após o encerramento da conta.
           </li>
-          <li>Registros de acesso: pelo menos 6 meses (Marco Civil da Internet).</li>
+          <li>
+            Registros de acesso (data, hora e endereço IP ao entrar, durante o uso e ao sair): 6
+            meses, como exige o Marco Civil da Internet, mesmo após o encerramento da conta. Depois
+            disso são apagados.
+          </li>
           <li>Fotos enviadas e não usadas em nenhum produto: apagadas em até 24 horas.</li>
         </ul>
         <p>
