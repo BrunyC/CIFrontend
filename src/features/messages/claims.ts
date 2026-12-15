@@ -9,7 +9,7 @@ const TYPE_LABELS: Record<string, string> = {
   cancel_purchase: 'Cancelamento pelo comprador',
   cancel_sale: 'Cancelamento pelo vendedor',
   change: 'Troca',
-  ml_case: 'Caso aberto pelo Mercado Livre',
+  ml_case: 'Cancelamento por atraso no envio',
   service: 'Reclamação de serviço',
 }
 
@@ -17,8 +17,8 @@ const TYPE_LABELS: Record<string, string> = {
 const STAGE_LABELS: Record<string, string> = {
   claim: 'Negociação com o comprador',
   dispute: 'Em mediação do Mercado Livre',
-  recontact: 'Comprador voltou a reclamar',
-  stale: 'Parada',
+  recontact: 'Reaberta depois de encerrada',
+  stale: 'Com o Mercado Livre',
   none: '',
 }
 
@@ -38,6 +38,9 @@ const ACTION_LABELS: Record<string, string> = {
   send_message_to_mediator: 'Responder ao mediador',
   refund: 'Devolver o dinheiro',
   allow_return: 'Aceitar a devolução',
+  allow_return_label: 'Gerar etiqueta de devolução',
+  send_tracking_number: 'Informar o rastreamento',
+  return_review: 'Revisar a devolução recebida',
   allow_partial_refund: 'Oferecer reembolso parcial',
   send_potential_shipping: 'Informar envio do produto',
   add_shipping_evidence: 'Enviar comprovante de envio',
@@ -45,6 +48,46 @@ const ACTION_LABELS: Record<string, string> = {
   send_attachments: 'Enviar anexos',
   return_review_ok: 'Confirmar devolução recebida',
   return_review_fail: 'Recusar a devolução recebida',
+}
+
+/** Como o ML encerrou (resolution.reason). */
+const CLOSE_REASON_LABELS: Record<string, string> = {
+  already_shipped: 'Produto a caminho',
+  buyer_claim_opened: 'Comprador abriu outra reclamação',
+  buyer_dispute_opened: 'Comprador abriu outra reclamação em mediação',
+  charged_back: 'Contestação no cartão',
+  coverage_decision: 'Mercado Livre cobriu o valor',
+  found_missing_parts: 'Comprador encontrou as partes que faltavam',
+  item_returned: 'Produto devolvido',
+  no_bpp: 'Encerrada sem cobertura do Mercado Livre',
+  not_delivered: 'Produto não entregue',
+  opened_claim_by_mistake: 'Comprador abriu por engano',
+  partial_refunded: 'Reembolso parcial ao comprador',
+  payment_refunded: 'Dinheiro devolvido ao comprador',
+  prefered_to_keep_product: 'Comprador preferiu ficar com o produto',
+  reimbursed: 'Reembolso',
+  respondent_timeout: 'Vendedor não respondeu a tempo',
+  return_canceled: 'Comprador cancelou a devolução',
+  return_expired: 'Devolução venceu sem envio',
+  seller_asked_to_close_claim: 'Vendedor pediu para encerrar',
+  seller_did_not_help: 'Comprador resolveu sem o vendedor',
+  seller_explained_functions: 'Vendedor explicou como o produto funciona',
+  seller_sent_product: 'Vendedor enviou o produto',
+  timeout: 'Comprador não agiu a tempo',
+  worked_out_with_seller: 'Resolvido com o vendedor fora do Mercado Livre',
+  low_cost: 'Frete da devolução mais caro que o produto',
+  item_changed: 'Troca feita',
+  change_expired: 'Prazo da troca venceu',
+  change_cancelled_buyer: 'Comprador cancelou a troca',
+  change_cancelled_seller: 'Vendedor cancelou a troca',
+  change_cancelled_meli: 'Mercado Livre cancelou a troca',
+}
+
+/** De quem é a vez, pelo ML. */
+const RESPONSIBLE_LABELS: Record<string, string> = {
+  seller: 'Sua vez de agir',
+  buyer: 'Aguardando o comprador',
+  mediator: 'Aguardando o Mercado Livre',
 }
 
 /** Quem escreveu cada mensagem da reclamação. */
@@ -68,6 +111,14 @@ export function expectedResolutionLabel(code: string): string {
 
 export function claimActionLabel(action: string): string {
   return ACTION_LABELS[action] ?? action
+}
+
+export function closeReasonLabel(reason: string): string {
+  return CLOSE_REASON_LABELS[reason] ?? reason
+}
+
+export function responsibleLabel(role: string): string {
+  return RESPONSIBLE_LABELS[role] ?? role
 }
 
 export function senderRoleLabel(role: string): string {

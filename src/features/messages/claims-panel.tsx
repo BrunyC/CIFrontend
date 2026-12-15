@@ -30,14 +30,16 @@ import {
   claimMeliUrl,
   claimOutcome,
   claimStageLabel,
+  closeReasonLabel,
   claimTypeLabel,
   dueLabel,
   dueTone,
   expectedResolutionLabel,
+  responsibleLabel,
   senderRoleLabel,
   type DueTone,
 } from './claims'
-import type { ClaimFilter, ClaimView } from './messages-api'
+import type { ClaimFilter, ClaimSituation, ClaimView } from './messages-api'
 import { useClaim, useClaims, useClaimsSummary } from './use-messages'
 
 const FILTERS: Array<{ param: string; value: ClaimFilter; label: string }> = [
@@ -209,6 +211,7 @@ function ClaimCard({ claim: c, accountName }: { claim: ClaimView; accountName: s
                   {outcome}
                 </Badge>
               )}
+              {c.hasReturn && <Badge variant="outline">Com devolução</Badge>}
             </div>
             <div className="text-sm text-muted-foreground">
               {platformOrder ? (
@@ -238,6 +241,12 @@ function ClaimCard({ claim: c, accountName }: { claim: ClaimView; accountName: s
               <dd>{expectedResolutionLabel(c.expectedResolution)}</dd>
             </div>
           )}
+          {!opened && c.resolution?.reason && (
+            <div className="flex gap-1">
+              <dt className="text-muted-foreground">Como terminou:</dt>
+              <dd>{closeReasonLabel(c.resolution.reason)}</dd>
+            </div>
+          )}
           {opened && c.affectsReputation !== null && (
             <div className="flex gap-1">
               <dt className="text-muted-foreground">Reputação:</dt>
@@ -251,6 +260,8 @@ function ClaimCard({ claim: c, accountName }: { claim: ClaimView; accountName: s
             </div>
           )}
         </dl>
+
+        {opened && c.situation && <SituationNote situation={c.situation} now={now} />}
 
         {opened && c.sellerActions.length > 0 && (
           <div className="space-y-1 rounded-md bg-muted/50 px-3 py-2 text-sm">
@@ -302,6 +313,32 @@ function ClaimCard({ claim: c, accountName }: { claim: ClaimView; accountName: s
         {expanded && <ClaimMessages id={c.id} />}
       </CardContent>
     </Card>
+  )
+}
+
+/** O que o ML diz da reclamação agora (vem do próprio ML, em texto livre). */
+function SituationNote({ situation: s, now }: { situation: ClaimSituation; now: Date }) {
+  return (
+    <div className="space-y-0.5 rounded-md border px-3 py-2 text-sm">
+      <div className="flex flex-wrap items-center gap-x-2">
+        {s.title && <span className="font-medium">{s.title}</span>}
+        {s.actionResponsible && (
+          <Badge variant={s.actionResponsible === 'seller' ? 'destructive' : 'secondary'}>
+            {responsibleLabel(s.actionResponsible)}
+          </Badge>
+        )}
+        {s.dueDate && (
+          <span
+            className={cn('inline-flex items-center gap-1', DUE_TONES[dueTone(s.dueDate, now)])}
+          >
+            <Clock className="size-3.5" aria-hidden />
+            até {dueLabel(s.dueDate)}
+          </span>
+        )}
+      </div>
+      {s.problem && <p className="text-muted-foreground">Problema: {s.problem}</p>}
+      {s.description && <p>{s.description}</p>}
+    </div>
   )
 }
 

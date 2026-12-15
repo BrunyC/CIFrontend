@@ -5,8 +5,10 @@ import {
   claimOutcome,
   claimStageLabel,
   claimTypeLabel,
+  closeReasonLabel,
   dueTone,
   expectedResolutionLabel,
+  responsibleLabel,
   senderRoleLabel,
 } from './claims'
 
@@ -58,5 +60,14 @@ describe('claimMeliUrl', () => {
     expect(claimMeliUrl({ orderId: '2000020225306768' })).toBe(
       'https://www.mercadolivre.com.br/vendas/2000020225306768/detalhe',
     )
+  })
+})
+
+describe('encerramento e vez', () => {
+  it('traduz o motivo do encerramento e de quem é a vez', () => {
+    expect(closeReasonLabel('payment_refunded')).toBe('Dinheiro devolvido ao comprador')
+    expect(closeReasonLabel('motivo_novo')).toBe('motivo_novo')
+    expect(responsibleLabel('seller')).toBe('Sua vez de agir')
+    expect(responsibleLabel('mediator')).toBe('Aguardando o Mercado Livre')
   })
 })
