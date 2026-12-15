@@ -24,6 +24,7 @@ Em desenvolvimento, o Vite repassa `/api/*` para o gateway em `http://localhost:
 
 | Comando                | Descrição                                             |
 | ---------------------- | ----------------------------------------------------- |
+| `npm run verify`       | Tudo o que o CI confere, antes de abrir o PR          |
 | `npm run dev`          | Servidor de desenvolvimento                           |
 | `npm run build`        | Typecheck + build de produção em `dist/`              |
 | `npm run lint`         | ESLint                                                |
@@ -33,7 +34,7 @@ Em desenvolvimento, o Vite repassa `/api/*` para o gateway em `http://localhost:
 | `npm run format:check` | Confere a formatação                                  |
 | `npm run check:bundle` | Confere o `dist/` antes de publicar                   |
 
-Commits passam por um hook de pre-commit (husky + lint-staged) que formata com Prettier os arquivos do commit. O hook é instalado pelo `npm install` (script `prepare`). Os componentes do shadcn em `src/components/ui` ficam fora (como o CLI gera).
+Commits passam por um hook de pre-commit (husky + lint-staged) que formata com Prettier os arquivos do commit. O hook é instalado pelo `npm install` (script `prepare`). O Dependabot (`.github/dependabot.yml`) abre PRs agrupados de atualização toda segunda. Os componentes do shadcn em `src/components/ui` ficam fora (como o CLI gera).
 
 Testes de componente ficam junto do componente (`*.test.tsx`), começam com `// @vitest-environment jsdom` e usam a Testing Library; `renderWithAuth` ([src/test/render.tsx](src/test/render.tsx)) simula a sessão. Os de ponta a ponta precisam do app e do backend rodando, por isso ficam fora do CI.
 
