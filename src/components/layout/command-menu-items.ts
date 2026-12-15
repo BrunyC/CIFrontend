@@ -1,5 +1,5 @@
 import type { OperatorPermission } from '@/features/auth/permissions'
-import { FileUp, Package2, Plus, Tag, type LucideIcon } from 'lucide-react'
+import { FileUp, Package2, Plus, Receipt, Tag, type LucideIcon } from 'lucide-react'
 import { ACCOUNT_ITEMS, NAV_ITEMS } from './nav-items'
 
 export interface MenuShortcut {
@@ -39,6 +39,23 @@ const ACTIONS: Array<Omit<MenuShortcut, 'kind' | 'keywords'> & { extra: string }
   },
 ]
 
+/** Telas internas que valem um atalho próprio. */
+const SUBPAGES: Array<{
+  label: string
+  to: string
+  icon: LucideIcon
+  permission?: OperatorPermission
+  extra: string
+}> = [
+  {
+    label: 'Contas a pagar',
+    to: '/financeiro/contas-a-pagar',
+    icon: Receipt,
+    permission: 'finance.view',
+    extra: 'despesas boletos fornecedores gastos financeiro',
+  },
+]
+
 /**
  * Telas do menu (menos as "em breve" e as que o usuário não pode ver), do
  * menu do usuário e atalhos de criação.
@@ -55,10 +72,19 @@ export function menuShortcuts(
       icon: item.icon,
       keywords: normalize(`${item.label} ${item.to.replace(/[/-]/g, ' ')}`),
     }))
+  const subpages: MenuShortcut[] = SUBPAGES.filter(
+    (p) => !p.permission || allowed(p.permission),
+  ).map((p) => ({
+    kind: 'page',
+    label: p.label,
+    to: p.to,
+    icon: p.icon,
+    keywords: normalize(`${p.label} ${p.extra}`),
+  }))
   const actions: MenuShortcut[] = ACTIONS.map(({ extra, ...a }) => ({
     ...a,
     kind: 'action',
     keywords: normalize(`${a.label} ${extra}`),
   }))
-  return [...actions, ...pages]
+  return [...actions, ...pages, ...subpages]
 }
