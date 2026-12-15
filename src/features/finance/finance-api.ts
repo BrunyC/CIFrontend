@@ -10,6 +10,8 @@ export interface FinanceAmounts {
   saleFee: number
   /** Frete do comprador e do vendedor que fica com o canal. */
   shipping: number
+  /** Devolvido ao comprador pelo canal (estornos, inclusive parciais). */
+  refunded: number
   /** Diferença que o canal não detalha (impostos, ajustes). */
   other: number
   net: number

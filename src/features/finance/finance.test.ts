@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { brazilDay, feesOf, netShare, periodRange, releaseIn } from './finance'
+import { brazilDay, feesOf, netShare, periodRange, refundedNote, releaseIn } from './finance'
 
 // 01:30 UTC de 10/12 ainda é 09/12 em Brasília.
 const now = new Date('2026-12-10T01:30:00Z')
@@ -25,6 +25,8 @@ describe('finance', () => {
     expect(feesOf({ saleFee: 459, other: 116 })).toBe(575)
     expect(netShare({ gross: 5489, net: 2816 })).toBe(51)
     expect(netShare({ gross: 0, net: 0 })).toBeNull()
+    expect(refundedNote(0)).toBe('')
+    expect(refundedNote(2000)).toMatch(/^ · R\$\s20,00 estornado$/)
     expect(releaseIn('2026-12-09T20:00:00Z', now)).toBe('Hoje')
     expect(releaseIn('2026-12-08T20:00:00Z', now)).toBe('Atrasado')
     expect(releaseIn('2026-12-10T20:00:00Z', now)).toBe('Amanhã')

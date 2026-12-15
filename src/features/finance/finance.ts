@@ -1,3 +1,4 @@
+import { formatMoney } from '@/lib/money'
 import type { FinanceAmounts } from './finance-api'
 
 /** Períodos prontos do filtro. */
@@ -59,6 +60,11 @@ export function downloadText(file: { filename: string; contentType: string; cont
 /** Tarifas exibidas: a do canal mais o que ele não detalha. */
 export function feesOf(a: Pick<FinanceAmounts, 'saleFee' | 'other'>): number {
   return a.saleFee + a.other
+}
+
+/** Complemento da dica do líquido quando houve estorno do canal. */
+export function refundedNote(refunded: number): string {
+  return refunded > 0 ? ` · ${formatMoney(refunded)} estornado` : ''
 }
 
 /** Quanto do bruto sobra (0–100, inteiro); null sem vendas. */
