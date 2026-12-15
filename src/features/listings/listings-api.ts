@@ -127,10 +127,6 @@ export interface PublishError {
 /** Rascunhos, publicados (ativos, pausados ou encerrados) ou todos. */
 export type ListingScope = 'draft' | 'published' | 'all'
 
-export function isPublished(listing: Pick<ListingSummary, 'status'>): boolean {
-  return listing.status !== 'draft'
-}
-
 /** Variação do produto e o preço dela no anúncio (no ML cada variação vira um item). */
 export interface VariantPrice {
   id: string
