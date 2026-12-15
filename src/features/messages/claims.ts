@@ -1,4 +1,4 @@
-import type { ClaimView } from './messages-api'
+import type { ClaimProposal, ClaimView } from './messages-api'
 
 /** Tipos de reclamação do ML (o código cru aparece se vier um novo). */
 const TYPE_LABELS: Record<string, string> = {
@@ -86,8 +86,15 @@ const CLOSE_REASON_LABELS: Record<string, string> = {
 /** De quem é a vez, pelo ML. */
 const RESPONSIBLE_LABELS: Record<string, string> = {
   seller: 'Sua vez de agir',
+  respondent: 'Sua vez de agir',
   buyer: 'Aguardando o comprador',
+  complainant: 'Aguardando o comprador',
   mediator: 'Aguardando o Mercado Livre',
+}
+
+/** A doc do ML fala em seller, mas o ML real devolve respondent. */
+export function isSellerTurn(role: string | null): boolean {
+  return role === 'seller' || role === 'respondent'
 }
 
 /** Quem escreveu cada mensagem da reclamação. */
@@ -162,4 +169,72 @@ export function claimMeliUrl(claim: Pick<ClaimView, 'orderId'>): string {
   return claim.orderId
     ? `https://www.mercadolivre.com.br/vendas/${claim.orderId}/detalhe`
     : 'https://www.mercadolivre.com.br/vendas/omni/lista'
+}
+
+/** Ações do vendedor que a plataforma executa. */
+export const SELLER_ACTIONS = {
+  messageComplainant: 'send_message_to_complainant',
+  messageMediator: 'send_message_to_mediator',
+  refund: 'refund',
+  partialRefund: 'allow_partial_refund',
+  allowReturn: 'allow_return',
+  openDispute: 'open_dispute',
+  shippingEvidence: 'add_shipping_evidence',
+  shippingPromise: 'send_potential_shipping',
+} as const
+
+export function canDo(claim: Pick<ClaimView, 'status' | 'sellerActions'>, action: string): boolean {
+  return claim.status === 'opened' && claim.sellerActions.some((a) => a.action === action)
+}
+
+/** Para quem vai a mensagem (igual ao servidor): na mediação, só o mediador. */
+export function messageReceiver(
+  claim: Pick<ClaimView, 'status' | 'stage' | 'sellerActions'>,
+): 'complainant' | 'mediator' | null {
+  const toMediator = canDo(claim, SELLER_ACTIONS.messageMediator)
+  if (claim.stage === 'dispute') return toMediator ? 'mediator' : null
+  if (canDo(claim, SELLER_ACTIONS.messageComplainant)) return 'complainant'
+  return toMediator ? 'mediator' : null
+}
+
+/** Mensagem da reclamação: limite conferido também no servidor. */
+export const CLAIM_MESSAGE_MAX_LENGTH = 2000
+
+export function claimMessageProblem(text: string): string | null {
+  const t = text.trim()
+  if (!t) return 'Escreva a mensagem'
+  if (t.length > CLAIM_MESSAGE_MAX_LENGTH) {
+    return `Use no máximo ${CLAIM_MESSAGE_MAX_LENGTH} caracteres`
+  }
+  return null
+}
+
+/**
+ * Anexo que passa pelo servidor: o pedido tem limite de 2 MB e vai em base64
+ * (+33%), então o arquivo pronto fica em até 1,4 MB. Fotos são reduzidas.
+ */
+export const CLAIM_FILE_MAX_BYTES = 1_400_000
+export const CLAIM_FILE_ACCEPT = 'image/jpeg,image/png,image/webp,application/pdf'
+
+export type ProposalTone = 'pending' | 'accepted' | 'rejected'
+
+const PROPOSAL_STATUS: Record<string, string> = {
+  pending: 'aguardando resposta',
+  accepted: 'aceita',
+  rejected: 'recusada',
+}
+
+/** "Você ofereceu reembolso parcial de 50% (aguardando resposta)". */
+export function proposalLabel(p: ClaimProposal): string {
+  const who =
+    p.role === 'respondent'
+      ? 'Você propôs'
+      : p.role === 'mediator'
+        ? 'O Mercado Livre propôs'
+        : 'O comprador pediu'
+  const what =
+    p.resolution === 'partial_refund' && p.percentage !== null
+      ? `reembolso parcial de ${p.percentage}%`
+      : expectedResolutionLabel(p.resolution).toLowerCase()
+  return `${who} ${what} (${PROPOSAL_STATUS[p.status] ?? p.status})`
 }

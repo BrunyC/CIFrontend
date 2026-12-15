@@ -6,12 +6,14 @@ import {
   ChevronUp,
   Clock,
   ExternalLink,
+  LoaderCircle,
   Paperclip,
   ShieldAlert,
   TriangleAlert,
 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { toast } from 'sonner'
 import { EmptyState } from '@/components/empty-state'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -35,11 +37,17 @@ import {
   dueLabel,
   dueTone,
   expectedResolutionLabel,
+  messageReceiver,
+  proposalLabel,
+  isSellerTurn,
   responsibleLabel,
   senderRoleLabel,
   type DueTone,
 } from './claims'
-import type { ClaimFilter, ClaimSituation, ClaimView } from './messages-api'
+import { messagesApi, type ClaimFilter, type ClaimSituation, type ClaimView } from './messages-api'
+import { ClaimActions, ClaimReplyForm } from './claim-actions'
+import { fileSize } from './conversations'
+import { downloadBase64 } from '@/features/shipping/shipping'
 import { useClaim, useClaims, useClaimsSummary } from './use-messages'
 
 const FILTERS: Array<{ param: string; value: ClaimFilter; label: string }> = [
@@ -290,6 +298,16 @@ function ClaimCard({ claim: c, accountName }: { claim: ClaimView; accountName: s
           </div>
         )}
 
+        {c.proposals.length > 0 && (
+          <ul className="space-y-0.5 text-sm text-muted-foreground">
+            {c.proposals.slice(-3).map((p, i) => (
+              <li key={`${p.role}-${p.resolution}-${i}`}>{proposalLabel(p)}</li>
+            ))}
+          </ul>
+        )}
+
+        {opened && <ClaimActions claim={c} />}
+
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="ghost"
@@ -298,19 +316,23 @@ function ClaimCard({ claim: c, accountName }: { claim: ClaimView; accountName: s
             aria-expanded={expanded}
           >
             {expanded ? <ChevronUp /> : <ChevronDown />}
-            {expanded ? 'Esconder mensagens' : 'Ver mensagens'}
+            {expanded
+              ? 'Esconder mensagens'
+              : messageReceiver(c)
+                ? 'Mensagens e resposta'
+                : 'Ver mensagens'}
           </Button>
           {opened && (
             <Button variant="outline" size="sm" className="ml-auto" asChild>
               <a href={claimMeliUrl(c)} target="_blank" rel="noreferrer noopener">
-                Responder no Mercado Livre
+                Abrir no Mercado Livre
                 <ExternalLink />
               </a>
             </Button>
           )}
         </div>
 
-        {expanded && <ClaimMessages id={c.id} />}
+        {expanded && <ClaimConversation claim={c} />}
       </CardContent>
     </Card>
   )
@@ -323,7 +345,7 @@ function SituationNote({ situation: s, now }: { situation: ClaimSituation; now: 
       <div className="flex flex-wrap items-center gap-x-2">
         {s.title && <span className="font-medium">{s.title}</span>}
         {s.actionResponsible && (
-          <Badge variant={s.actionResponsible === 'seller' ? 'destructive' : 'secondary'}>
+          <Badge variant={isSellerTurn(s.actionResponsible) ? 'destructive' : 'secondary'}>
             {responsibleLabel(s.actionResponsible)}
           </Badge>
         )}
@@ -342,8 +364,21 @@ function SituationNote({ situation: s, now }: { situation: ClaimSituation; now: 
   )
 }
 
-function ClaimMessages({ id }: { id: string }) {
-  const query = useClaim(id)
+function ClaimConversation({ claim }: { claim: ClaimView }) {
+  const query = useClaim(claim.id)
+  const [downloading, setDownloading] = useState<string | null>(null)
+
+  async function download(filename: string) {
+    setDownloading(filename)
+    try {
+      downloadBase64(await messagesApi.claimAttachment(claim.id, filename))
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Não foi possível baixar o anexo')
+    } finally {
+      setDownloading(null)
+    }
+  }
+
   if (query.isError) {
     return (
       <Alert variant="destructive">
@@ -357,36 +392,77 @@ function ClaimMessages({ id }: { id: string }) {
     )
   }
   if (!query.data) return <Skeleton className="h-20 w-full" />
-  const messages = query.data.messages
-  if (messages.length === 0) {
-    return <p className="text-sm text-muted-foreground">Nenhuma mensagem nesta reclamação.</p>
-  }
+  const { messages, sellerLog } = query.data
   return (
-    <ol className="space-y-2">
-      {messages.map((m, i) => (
-        <li
-          key={`${m.date}-${i}`}
-          className={cn(
-            'rounded-md px-3 py-2',
-            m.senderRole === 'respondent'
-              ? 'border-l-2 border-primary/40'
-              : m.senderRole === 'mediator'
-                ? 'bg-warning/20'
-                : 'bg-muted/50',
-          )}
-        >
-          <div className="text-xs text-muted-foreground">
-            {senderRoleLabel(m.senderRole)} · {new Date(m.date).toLocaleString('pt-BR')}
-            {m.attachments > 0 && (
-              <span className="ml-2 inline-flex items-center gap-0.5">
-                <Paperclip className="size-3" aria-hidden />
-                {m.attachments}
-              </span>
-            )}
-          </div>
-          <p className="whitespace-pre-wrap">{m.text}</p>
-        </li>
-      ))}
-    </ol>
+    <div className="space-y-3">
+      {messages.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nenhuma mensagem nesta reclamação.</p>
+      ) : (
+        <ol className="space-y-2">
+          {messages.map((m, i) => (
+            <li
+              key={`${m.date}-${i}`}
+              className={cn(
+                'space-y-1 rounded-md px-3 py-2',
+                m.senderRole === 'respondent'
+                  ? 'border-l-2 border-primary/40'
+                  : m.senderRole === 'mediator'
+                    ? 'bg-warning/20'
+                    : 'bg-muted/50',
+              )}
+            >
+              <div className="text-xs text-muted-foreground">
+                {senderRoleLabel(m.senderRole)}
+                {m.receiverRole && ` → ${senderRoleLabel(m.receiverRole).toLowerCase()}`} ·{' '}
+                {new Date(m.date).toLocaleString('pt-BR')}
+              </div>
+              {m.text && <p className="whitespace-pre-wrap break-words">{m.text}</p>}
+              {m.files.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {m.files.map((file) => (
+                    <Button
+                      key={file.filename}
+                      variant="outline"
+                      size="sm"
+                      className="max-w-full"
+                      disabled={downloading !== null}
+                      onClick={() => void download(file.filename)}
+                    >
+                      {downloading === file.filename ? (
+                        <LoaderCircle className="animate-spin" />
+                      ) : (
+                        <Paperclip />
+                      )}
+                      <span className="truncate">{file.name}</span>
+                      {fileSize(file.size) && (
+                        <span className="text-muted-foreground">{fileSize(file.size)}</span>
+                      )}
+                    </Button>
+                  ))}
+                </div>
+              ) : (
+                m.attachments > 0 && (
+                  <div className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                    <Paperclip className="size-3" aria-hidden />
+                    {m.attachments} anexo(s)
+                  </div>
+                )
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+      {sellerLog.length > 0 && (
+        <ul className="space-y-0.5 text-xs text-muted-foreground">
+          {sellerLog.map((e, i) => (
+            <li key={`${e.at}-${i}`}>
+              Pela plataforma: {claimActionLabel(e.action)}
+              {e.detail && ` (${e.detail})`} · {new Date(e.at).toLocaleString('pt-BR')}
+            </li>
+          ))}
+        </ul>
+      )}
+      <ClaimReplyForm claim={query.data} />
+    </div>
   )
 }

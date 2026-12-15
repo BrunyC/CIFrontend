@@ -208,6 +208,7 @@ export interface ClaimView {
   situation: ClaimSituation | null
   /** Tem devolução ligada. */
   hasReturn: boolean
+  proposals: ClaimProposal[]
   expectedResolution: string | null
   sellerActions: ClaimAction[]
   awaitingSeller: boolean
@@ -219,16 +220,76 @@ export interface ClaimView {
   lastUpdated: string
 }
 
+export interface ClaimFile {
+  /** Nome no ML (usado para baixar). */
+  filename: string
+  /** Nome original, para mostrar. */
+  name: string
+  type: string | null
+  size: number | null
+}
+
 export interface ClaimMessage {
   /** complainant (comprador), respondent (vendedor) ou mediator (ML). */
   senderRole: string
+  receiverRole: string | null
   text: string
   date: string
   attachments: number
+  files: ClaimFile[]
+}
+
+/** Solução proposta por uma das partes. */
+export interface ClaimProposal {
+  role: string
+  resolution: string
+  /** pending, accepted ou rejected. */
+  status: string
+  percentage: number | null
+  date: string | null
+}
+
+/** Ação feita pela plataforma (quem e quando). */
+export interface ClaimLogEntry {
+  action: string
+  userId: string
+  at: string
+  detail: string | null
 }
 
 export interface ClaimDetail extends ClaimView {
   messages: ClaimMessage[]
+  sellerLog: ClaimLogEntry[]
+}
+
+/** Percentuais de reembolso parcial que o ML permite (valores em centavos). */
+export interface PartialRefundOffers {
+  currency: string
+  offers: Array<{ percentage: number; amount: number }>
+  suggestedMax: number | null
+  minimum: number | null
+}
+
+export type ShippingMethod = 'mail' | 'entrusted' | 'personal_delivery' | 'email'
+
+export interface ShippingEvidenceInput {
+  shippingMethod: ShippingMethod
+  shippingCompanyName?: string
+  dateShipped?: string
+  dateDelivered?: string
+  trackingNumber?: string
+  destinationAgency?: string
+  receiverName?: string
+  receiverId?: string
+  receiverEmail?: string
+  attachments?: string[]
+}
+
+export interface ClaimUploadInput {
+  purpose: 'message' | 'evidence'
+  filename: string
+  contentType: string
+  base64: string
 }
 
 export interface ClaimsPage {
@@ -242,6 +303,8 @@ export interface ClaimsSummary {
   open: number
   awaitingSeller: number
 }
+
+const claimPath = (id: string) => `/mercadolivre/claims/${encodeURIComponent(id)}`
 
 const conversation = (id: string) => `/mercadolivre/conversations/${encodeURIComponent(id)}`
 
@@ -285,8 +348,28 @@ export const messagesApi = {
   claimsSummary: (signal?: AbortSignal) =>
     api<ClaimsSummary>('/mercadolivre/claims/summary', { signal }),
   syncClaims: () => api<ClaimsSummary>('/mercadolivre/claims/sync', { method: 'POST' }),
-  claim: (id: string, signal?: AbortSignal) =>
-    api<ClaimDetail>(`/mercadolivre/claims/${encodeURIComponent(id)}`, { signal }),
+  claim: (id: string, signal?: AbortSignal) => api<ClaimDetail>(claimPath(id), { signal }),
+  sendClaimMessage: (id: string, text: string, attachments: string[]) =>
+    api<ClaimDetail>(`${claimPath(id)}/messages`, { method: 'POST', body: { text, attachments } }),
+  uploadClaimFile: (id: string, input: ClaimUploadInput) =>
+    api<{ filename: string }>(`${claimPath(id)}/attachments`, { method: 'POST', body: input }),
+  claimAttachment: (id: string, filename: string) =>
+    api<AttachmentFile>(`${claimPath(id)}/attachments/${encodeURIComponent(filename)}`),
+  claimRefund: (id: string) => api<ClaimDetail>(`${claimPath(id)}/refund`, { method: 'POST' }),
+  claimPartialRefundOffers: (id: string, signal?: AbortSignal) =>
+    api<PartialRefundOffers>(`${claimPath(id)}/partial-refund`, { signal }),
+  claimPartialRefund: (id: string, percentage: number) =>
+    api<ClaimDetail>(`${claimPath(id)}/partial-refund`, { method: 'POST', body: { percentage } }),
+  claimAllowReturn: (id: string) =>
+    api<ClaimDetail>(`${claimPath(id)}/allow-return`, { method: 'POST' }),
+  claimDispute: (id: string) => api<ClaimDetail>(`${claimPath(id)}/dispute`, { method: 'POST' }),
+  claimShippingEvidence: (id: string, input: ShippingEvidenceInput) =>
+    api<ClaimDetail>(`${claimPath(id)}/shipping-evidence`, { method: 'POST', body: input }),
+  claimShippingPromise: (id: string, handlingDate: string) =>
+    api<ClaimDetail>(`${claimPath(id)}/shipping-promise`, {
+      method: 'POST',
+      body: { handlingDate },
+    }),
   orderClaims: (orderId: string, signal?: AbortSignal) =>
     api<ClaimView[]>(`/mercadolivre/claims/order/${encodeURIComponent(orderId)}`, { signal }),
 }
