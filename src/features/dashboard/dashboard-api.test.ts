@@ -24,7 +24,14 @@ describe('niceMax', () => {
 describe('attentionItems', () => {
   it('só mostra o que tem algo a fazer, do urgente ao informativo', () => {
     const items = attentionItems({
-      dashboard: { toShip: 3, awaitingPayment: 2, stockShortage: 1, refundPending: 0 },
+      dashboard: {
+        toShip: 3,
+        awaitingPayment: 2,
+        stockShortage: 1,
+        refundPending: 0,
+        expensesOverdue: 0,
+        expensesDueToday: 0,
+      },
       paid: 2,
       readyToShip: 1,
       outOfStock: 0,
@@ -32,6 +39,23 @@ describe('attentionItems', () => {
     })
     expect(items.map((i) => i.id)).toEqual(['stock-shortage', 'paid', 'ready', 'awaiting-payment'])
     expect(items[0].to).toBe('/pedidos?status=paid')
+  })
+
+  it('contas vencidas (urgente) e que vencem hoje levam às contas a pagar', () => {
+    const items = attentionItems({
+      dashboard: {
+        toShip: 0,
+        awaitingPayment: 0,
+        stockShortage: 0,
+        refundPending: 0,
+        expensesOverdue: 2,
+        expensesDueToday: 1,
+      },
+    })
+    expect(items.map((i) => [i.id, i.count, i.tone, i.to])).toEqual([
+      ['expenses-overdue', 2, 'urgent', '/financeiro/contas-a-pagar?situacao=overdue'],
+      ['expenses-today', 1, 'warning', '/financeiro/contas-a-pagar?situacao=open'],
+    ])
   })
 
   it('sem conta do ML ativa: pede para conectar primeiro', () => {

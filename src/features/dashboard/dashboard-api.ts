@@ -37,6 +37,9 @@ export interface OrdersDashboard {
     awaitingPayment: number
     stockShortage: number
     refundPending: number
+    /** Contas a pagar (0 para quem não vê o financeiro). */
+    expensesOverdue: number
+    expensesDueToday: number
   }
 }
 
@@ -120,6 +123,20 @@ export function attentionItems(s: AttentionSources): AttentionItem[] {
       count: s.readyToShip ?? 0,
       to: '/pedidos?status=ready_to_ship',
       tone: 'urgent',
+    },
+    {
+      id: 'expenses-overdue',
+      label: 'Contas a pagar vencidas',
+      count: s.dashboard?.expensesOverdue ?? 0,
+      to: '/financeiro/contas-a-pagar?situacao=overdue',
+      tone: 'urgent',
+    },
+    {
+      id: 'expenses-today',
+      label: 'Contas que vencem hoje',
+      count: s.dashboard?.expensesDueToday ?? 0,
+      to: '/financeiro/contas-a-pagar?situacao=open',
+      tone: 'warning',
     },
     {
       id: 'refund',

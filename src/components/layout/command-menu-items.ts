@@ -1,5 +1,5 @@
 import type { OperatorPermission } from '@/features/auth/permissions'
-import { FileUp, Package2, Plus, Receipt, Tag, type LucideIcon } from 'lucide-react'
+import { FileUp, Package2, Plus, Receipt, Tag, TrendingUp, type LucideIcon } from 'lucide-react'
 import { ACCOUNT_ITEMS, NAV_ITEMS } from './nav-items'
 
 export interface MenuShortcut {
@@ -53,6 +53,13 @@ const SUBPAGES: Array<{
     icon: Receipt,
     permission: 'finance.view',
     extra: 'despesas boletos fornecedores gastos financeiro',
+  },
+  {
+    label: 'Fluxo de caixa',
+    to: '/financeiro/fluxo-de-caixa',
+    icon: TrendingUp,
+    permission: 'finance.view',
+    extra: 'previsao saldo entradas saidas financeiro',
   },
 ]
 

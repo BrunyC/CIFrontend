@@ -1,6 +1,7 @@
 import { api } from '@/lib/api'
 import type { OrderChannel, OrderStatus } from '@/features/orders/orders-api'
 import type { PaymentMethod } from '@/features/orders/payment'
+import type { ExpenseCategory } from './expenses-api'
 
 /** Centavos. */
 export interface FinanceAmounts {
@@ -63,7 +64,38 @@ export interface FinanceReport {
     refunded: { amount: number; orders: number }
     pending: { amount: number; orders: number }
   }
+  /** null com filtro de canal (conta a pagar não é de canal). */
+  expenses: ExpensesPaid | null
+  /** Líquido das vendas − contas pagas; null com filtro de canal. */
+  result: number | null
   entries: { items: FinanceEntry[]; total: number; page: number; pageSize: number }
+}
+
+/** Contas pagas no período (pela data da baixa), por categoria. */
+export interface ExpensesPaid {
+  amount: number
+  count: number
+  byCategory: Array<{ category: ExpenseCategory; amount: number; count: number }>
+}
+
+export interface CashFlowDay {
+  /** AAAA-MM-DD (Brasília). */
+  date: string
+  in: number
+  out: number
+  /** Acumulado até o fim do dia. */
+  balance: number
+}
+
+/** Previsão dos próximos dias: a receber do canal − contas sem baixa. */
+export interface CashFlow {
+  from: string
+  to: string
+  days: CashFlowDay[]
+  totals: { in: number; out: number; net: number }
+  /** Já atrasados, somados em hoje. */
+  late: { in: number; out: number }
+  lowest: { date: string; balance: number } | null
 }
 
 export interface FinanceQuery {
@@ -77,6 +109,7 @@ export interface FinanceQuery {
 export const financeKeys = {
   all: ['finance'] as const,
   report: (q: FinanceQuery) => ['finance', q] as const,
+  cashFlow: (days: number) => ['finance', 'cashflow', days] as const,
 }
 
 /** Extrato em CSV, como o servidor gera. */
@@ -96,6 +129,8 @@ function queryString(q: object): string {
 export const financeApi = {
   report: (q: FinanceQuery, signal?: AbortSignal) =>
     api<FinanceReport>(`/orders/finance${queryString(q)}`, { signal }),
+  cashFlow: (days: number, signal?: AbortSignal) =>
+    api<CashFlow>(`/orders/finance/cashflow?days=${days}`, { signal }),
   export: (q: Omit<FinanceQuery, 'page' | 'pageSize'>) =>
     api<FinanceExport>(`/orders/finance/export${queryString(q)}`),
 }

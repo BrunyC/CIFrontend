@@ -4,9 +4,10 @@ import { cn } from '@/lib/utils'
 const LINKS = [
   { to: '/financeiro', label: 'Vendas e recebimentos', end: true },
   { to: '/financeiro/contas-a-pagar', label: 'Contas a pagar', end: false },
+  { to: '/financeiro/fluxo-de-caixa', label: 'Fluxo de caixa', end: false },
 ]
 
-/** Abas do Financeiro: o que entra (vendas) e o que sai (contas). */
+/** Abas do Financeiro: vendas, contas e a previsão das duas juntas. */
 export function FinanceNav() {
   return (
     <nav aria-label="Seções do financeiro" className="flex gap-1 border-b">

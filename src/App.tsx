@@ -123,6 +123,10 @@ const router = createBrowserRouter(
               lazy={page(() => import('@/features/finance/finance-page'), 'FinancePage')}
             />
             <Route
+              path="/financeiro/fluxo-de-caixa"
+              lazy={page(() => import('@/features/finance/cash-flow-page'), 'CashFlowPage')}
+            />
+            <Route
               path="/financeiro/contas-a-pagar"
               lazy={page(() => import('@/features/finance/expenses-page'), 'ExpensesPage')}
             />

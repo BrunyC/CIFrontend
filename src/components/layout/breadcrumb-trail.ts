@@ -17,6 +17,7 @@ const FIXED: Array<{ path: RegExp; label: (search: URLSearchParams) => string }>
   { path: /^\/anuncios\/grade$/, label: () => 'Preencher em grade' },
   { path: /^\/anuncios\/lote\/[^/]+$/, label: () => 'Publicação em lote' },
   { path: /^\/financeiro\/contas-a-pagar$/, label: () => 'Contas a pagar' },
+  { path: /^\/financeiro\/fluxo-de-caixa$/, label: () => 'Fluxo de caixa' },
 ]
 
 /**
