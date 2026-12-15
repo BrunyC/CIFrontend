@@ -15,11 +15,10 @@ import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/textarea'
 import { ApiError } from '@/lib/api'
 import { orderKeys } from '@/features/orders/use-orders'
+import { dateTime } from '@/lib/dates'
 import { invoiceTitle, normalizeReason } from './invoice'
 import { CANCEL_REASON_MAX, CANCEL_REASON_MIN, nfeApi, type InvoiceView } from './nfe-api'
 import { invoiceKey } from './use-invoice'
-
-const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
 /**
  * Pede o cancelamento da NF-e autorizada, com o motivo exigido pela SEFAZ.

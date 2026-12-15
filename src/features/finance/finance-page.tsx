@@ -13,7 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { ChannelBadge } from '@/components/channel-badge'
 import { EmptyState } from '@/components/empty-state'
 import { ListFooter } from '@/components/list-footer'
@@ -70,11 +70,12 @@ import {
   releaseIn,
   type Period,
 } from './finance'
+import { date } from '@/lib/dates'
+import { useUrlFilters } from '@/hooks/use-url-filters'
 
 const CHANNELS = Object.keys(CHANNEL_LABELS) as OrderChannel[]
 const PAGE_SIZE = 20
 const CUSTOM = 'personalizado'
-const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' })
 const longDate = new Intl.DateTimeFormat('pt-BR', {
   weekday: 'short',
   day: '2-digit',
@@ -105,7 +106,7 @@ export function FinancePage() {
 }
 
 function Finance() {
-  const [params, setParams] = useSearchParams()
+  const [params, update] = useUrlFilters()
   const periodParam = params.get('periodo')
   const custom = periodParam === CUSTOM
   const period = (PERIODS.find((p) => p.value === periodParam)?.value ?? DEFAULT_PERIOD) as Period
@@ -135,21 +136,6 @@ function Finance() {
     } finally {
       setExporting(false)
     }
-  }
-
-  function update(next: Record<string, string | null>) {
-    setParams(
-      (prev) => {
-        const p = new URLSearchParams(prev)
-        for (const [k, v] of Object.entries(next)) {
-          if (v) p.set(k, v)
-          else p.delete(k)
-        }
-        if (!('pagina' in next)) p.delete('pagina')
-        return p
-      },
-      { replace: true },
-    )
   }
 
   return (

@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/page-header'
 import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
@@ -54,6 +54,7 @@ import { catalogApi } from '@/features/catalog/catalog-api'
 import { catalogKeys } from '@/features/catalog/use-catalog'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { useUrlFilters } from '@/hooks/use-url-filters'
 import {
   cellValue,
   countEdits,
@@ -117,7 +118,7 @@ const SITUATION_PARAM: Record<string, ListingSituation> = {
  * (inclusive ao trocar de página) até o vendedor salvar.
  */
 export function AttributeGridPage() {
-  const [params, setParams] = useSearchParams()
+  const [params, updateParams] = useUrlFilters()
   const queryClient = useQueryClient()
   const categoryId = params.get('categoria') ?? undefined
   const bulkJobId = params.get('lote') ?? undefined
@@ -137,21 +138,6 @@ export function AttributeGridPage() {
   const [photosFor, setPhotosFor] = useState<{ id: string; name: string } | null>(null)
   const [saving, setSaving] = useState(false)
   const dirty = countEdits(edits, packages)
-
-  function updateParams(changes: Record<string, string | null>) {
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        for (const [key, value] of Object.entries(changes)) {
-          if (value) next.set(key, value)
-          else next.delete(key)
-        }
-        if (!('pagina' in changes)) next.delete('pagina')
-        return next
-      },
-      { replace: true },
-    )
-  }
 
   const listQuery: ListingsQuery = {
     categoryId,

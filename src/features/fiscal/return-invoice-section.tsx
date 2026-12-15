@@ -8,14 +8,13 @@ import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/api'
 import { formatMoney } from '@/lib/money'
 import { downloadBase64 } from '@/features/shipping/shipping'
+import { dateTime } from '@/lib/dates'
 import { finishedNow, formatAccessKey, INVOICE_STATUS_LABELS, invoiceTitle } from './invoice'
 import { nfeApi, type ReturnInvoiceView } from './nfe-api'
 import { canRequestReturn } from './return-invoice'
 import { ReturnInvoiceDialog } from './return-invoice-dialog'
 import { StuckNotice } from './stuck-notice'
 import { useOrderReturn, useOrderRecheck } from './use-invoice'
-
-const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
 /** Arquivo sendo baixado: de qual devolução e qual. */
 type DownloadTarget = { sequence: number; kind: 'xml' | 'danfe' }

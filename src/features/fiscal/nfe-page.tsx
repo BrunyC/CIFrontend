@@ -20,14 +20,13 @@ import { ApiError } from '@/lib/api'
 import { catalogApi } from '@/features/catalog/catalog-api'
 import { catalogKeys } from '@/features/catalog/use-catalog'
 import { STATUS_LABELS } from '@/features/orders/order-status'
+import { dateTime } from '@/lib/dates'
 import { CertificateCard } from './certificate-card'
 import { FiscalExportTab } from './fiscal-export-tab'
 import { CERTIFICATE_PATH, nfeApi, NUMBERING_PATH, type NfeCancelPendingOrder } from './nfe-api'
 import { NfeIssueList } from './nfe-issue-list'
 import { NumbersTab } from './nfe-numbers-tab'
 import { NfeSettingsForm } from './nfe-settings-form'
-
-const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
 /** Quantos produtos pendentes a tela lista (o total aparece no título). */
 const PRODUCTS_SHOWN = 50

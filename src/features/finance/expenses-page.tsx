@@ -16,7 +16,6 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { EmptyState } from '@/components/empty-state'
 import { ListFooter } from '@/components/list-footer'
@@ -63,6 +62,7 @@ import { formatMoney } from '@/lib/money'
 import { cn } from '@/lib/utils'
 import { useCan } from '@/features/auth/permissions'
 import { PAYMENT_METHOD_LABELS } from '@/features/orders/payment'
+import { useUrlFilters } from '@/hooks/use-url-filters'
 import { ExpenseDialog, PayExpenseDialog } from './expense-dialogs'
 import {
   ATTACHMENT_ACCEPT,
@@ -120,7 +120,7 @@ export function ExpensesPage() {
 
 function Expenses() {
   const queryClient = useQueryClient()
-  const [params, setParams] = useSearchParams()
+  const [params, update] = useUrlFilters()
   const currentMonth = brazilDay(new Date()).slice(0, 7)
   const monthParam = params.get('mes')
   const month = isMonth(monthParam) ? monthParam : currentMonth
@@ -144,21 +144,6 @@ function Expenses() {
   const [paying, setPaying] = useState<Expense | null>(null)
   const [deleting, setDeleting] = useState<Expense | null>(null)
   const [exporting, setExporting] = useState(false)
-
-  function update(next: Record<string, string | null>) {
-    setParams(
-      (prev) => {
-        const p = new URLSearchParams(prev)
-        for (const [k, v] of Object.entries(next)) {
-          if (v) p.set(k, v)
-          else p.delete(k)
-        }
-        if (!('pagina' in next)) p.delete('pagina')
-        return p
-      },
-      { replace: true },
-    )
-  }
 
   async function refresh() {
     await queryClient.invalidateQueries({ queryKey: expenseKeys.all })

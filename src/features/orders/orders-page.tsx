@@ -1,6 +1,6 @@
 import { Plus, Search, ShoppingCart, TriangleAlert, X } from 'lucide-react'
-import { useEffect, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { useState, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { ColumnHeader } from '@/components/column-header'
 import { DateRangeFilter } from '@/components/date-range-filter'
 import { EmptyFilterResult } from '@/components/empty-filter-result'
@@ -32,7 +32,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { useCan } from '@/features/auth/permissions'
 import { ApiError } from '@/lib/api'
 import { formatMoney } from '@/lib/money'
@@ -62,6 +61,8 @@ import {
   type ChannelAccounts,
 } from './use-channel-accounts'
 import { useOrders } from './use-orders'
+import { dateTime } from '@/lib/dates'
+import { useUrlFilters, useUrlSearch } from '@/hooks/use-url-filters'
 
 const PAGE_SIZE = 20
 
@@ -86,10 +87,9 @@ const INVOICE_TONES: Record<InvoiceTone, string> = {
   muted: 'border-transparent text-muted-foreground',
 }
 
-const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
-
 export function OrdersPage() {
-  const [params, setParams] = useSearchParams()
+  const [params, updateParams] = useUrlFilters()
+  const { search, setSearch } = useUrlSearch(params, updateParams)
   const statusParam = params.get('status') as OrderStatus | null
   const status = statusParam && STATUS_TABS.includes(statusParam) ? statusParam : undefined
   const from = params.get('de') ?? ''
@@ -118,32 +118,6 @@ export function OrdersPage() {
   const [selection, setSelection] = useState({ key: '', orders: NO_SELECTION })
   const selected = selection.key === viewKey ? selection.orders : NO_SELECTION
   const setSelected = (orders: Map<string, OrderSummary>) => setSelection({ key: viewKey, orders })
-  const [search, setSearch] = useState(params.get('busca') ?? '')
-  const debouncedSearch = useDebouncedValue(search.trim())
-
-  /** Atualiza os filtros na URL. Mudar filtro volta para a página 1. */
-  function updateParams(changes: Record<string, string | null>) {
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        for (const [key, value] of Object.entries(changes)) {
-          if (value) next.set(key, value)
-          else next.delete(key)
-        }
-        if (!('pagina' in changes)) next.delete('pagina')
-        return next
-      },
-      { replace: true },
-    )
-  }
-
-  // A busca digitada vai para a URL depois do debounce.
-  useEffect(() => {
-    if (debouncedSearch !== (params.get('busca') ?? '')) {
-      updateParams({ busca: debouncedSearch || null })
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- só reage à busca
-  }, [debouncedSearch])
 
   const query = useOrders({
     search: params.get('busca') ?? undefined,
