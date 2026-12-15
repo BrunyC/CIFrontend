@@ -10,6 +10,7 @@ import {
   LoaderCircle,
   PackageCheck,
   PackageX,
+  ShieldAlert,
   ShoppingCart,
   TriangleAlert,
   Undo2,
@@ -76,6 +77,8 @@ import { PaymentMethodSelect } from './payment-method-select'
 import { RefundDialog } from './refund-dialog'
 import { useChannelAccounts } from './use-channel-accounts'
 import { ContactBuyerButton } from '@/features/messages/contact-buyer-dialog'
+import { claimOutcome, claimStageLabel, claimTypeLabel } from '@/features/messages/claims'
+import { useOrderClaims } from '@/features/messages/use-messages'
 
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
@@ -770,6 +773,7 @@ function ChannelCard({ order, url }: { order: OrderDetail; url: string | null })
             </>
           )}
         </dl>
+        {order.channel === 'mercadolivre' && <OrderClaims orderId={order.ref.externalId} />}
         {order.channel === 'mercadolivre' && order.ref.accountId && (
           <div className="mt-4">
             <ContactBuyerButton mlUserId={order.ref.accountId} orderId={order.ref.externalId} />
@@ -777,6 +781,41 @@ function ChannelCard({ order, url }: { order: OrderDetail; url: string | null })
         )}
       </CardContent>
     </Card>
+  )
+}
+
+/** Reclamações do comprador nesta venda do ML (acompanhamento; resposta no ML). */
+function OrderClaims({ orderId }: { orderId: string }) {
+  const claims = useOrderClaims(orderId)
+  const items = claims.data ?? []
+  if (items.length === 0) return null
+  return (
+    <div className="mt-4 space-y-2">
+      {items.map((c) =>
+        c.status === 'opened' ? (
+          <Alert key={c.id} variant="destructive">
+            <ShieldAlert />
+            <AlertTitle>
+              {c.stage === 'dispute' ? 'Em mediação no Mercado Livre' : 'Reclamação aberta'}
+            </AlertTitle>
+            <AlertDescription>
+              <p>
+                {[c.reasonText ?? claimTypeLabel(c.type), claimStageLabel(c.stage)]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+              <Link to="/mensagens?aba=reclamacoes" className="underline underline-offset-2">
+                Ver reclamação
+              </Link>
+            </AlertDescription>
+          </Alert>
+        ) : (
+          <p key={c.id} className="text-sm text-muted-foreground">
+            {claimTypeLabel(c.type)}: {claimOutcome(c)?.toLowerCase()}
+          </p>
+        ),
+      )}
+    </div>
   )
 }
 

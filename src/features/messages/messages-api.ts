@@ -162,6 +162,74 @@ export interface StartConversationInput {
   text?: string
 }
 
+export type ClaimFilter = 'open' | 'closed' | 'all'
+
+export interface ClaimsQuery {
+  filter?: ClaimFilter
+  mlUserId?: string
+  page?: number
+  pageSize?: number
+}
+
+/** Ação que o ML oferece ao vendedor na reclamação (com prazo). */
+export interface ClaimAction {
+  action: string
+  dueDate: string | null
+  mandatory: boolean
+}
+
+export interface ClaimResolution {
+  reason: string | null
+  closedBy: string | null
+  benefited: string[]
+  date: string | null
+}
+
+/** Reclamação ou mediação do Mercado Livre (por enquanto só leitura). */
+export interface ClaimView {
+  id: string
+  mlUserId: string
+  claimId: string
+  orderId: string | null
+  type: string
+  stage: string
+  status: 'opened' | 'closed'
+  reasonText: string | null
+  expectedResolution: string | null
+  sellerActions: ClaimAction[]
+  awaitingSeller: boolean
+  nextDueDate: string | null
+  affectsReputation: boolean | null
+  reputationDueDate: string | null
+  resolution: ClaimResolution | null
+  dateCreated: string
+  lastUpdated: string
+}
+
+export interface ClaimMessage {
+  /** complainant (comprador), respondent (vendedor) ou mediator (ML). */
+  senderRole: string
+  text: string
+  date: string
+  attachments: number
+}
+
+export interface ClaimDetail extends ClaimView {
+  messages: ClaimMessage[]
+}
+
+export interface ClaimsPage {
+  items: ClaimView[]
+  total: number
+  page: number
+  pageSize: number
+}
+
+export interface ClaimsSummary {
+  open: number
+  awaitingSeller: number
+}
+
 const conversation = (id: string) => `/mercadolivre/conversations/${encodeURIComponent(id)}`
 
 export const messagesApi = {
@@ -198,4 +266,14 @@ export const messagesApi = {
       method: 'POST',
       body: { text },
     }),
+
+  claims: (query: ClaimsQuery, signal?: AbortSignal) =>
+    api<ClaimsPage>(`/mercadolivre/claims${queryString({ ...query })}`, { signal }),
+  claimsSummary: (signal?: AbortSignal) =>
+    api<ClaimsSummary>('/mercadolivre/claims/summary', { signal }),
+  syncClaims: () => api<ClaimsSummary>('/mercadolivre/claims/sync', { method: 'POST' }),
+  claim: (id: string, signal?: AbortSignal) =>
+    api<ClaimDetail>(`/mercadolivre/claims/${encodeURIComponent(id)}`, { signal }),
+  orderClaims: (orderId: string, signal?: AbortSignal) =>
+    api<ClaimView[]>(`/mercadolivre/claims/order/${encodeURIComponent(orderId)}`, { signal }),
 }
