@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { ConversationMessage } from './messages-api'
-import { dayLabel, fileSize, messageProblem, messageStatusLabel } from './conversations'
+import {
+  conversationPath,
+  dayLabel,
+  fileSize,
+  messageProblem,
+  messageStatusLabel,
+} from './conversations'
 
 function message(changes: Partial<ConversationMessage>): ConversationMessage {
   return {
@@ -62,5 +68,11 @@ describe('fileSize', () => {
     expect(fileSize(100)).toBe('1 KB')
     expect(fileSize(120 * 1024)).toBe('120 KB')
     expect(fileSize(2.5 * 1024 * 1024)).toBe('2,5 MB')
+  })
+})
+
+describe('conversationPath', () => {
+  it('abre a aba Pós-venda na conversa', () => {
+    expect(conversationPath('abc')).toBe('/mensagens?aba=pos-venda&conversa=abc')
   })
 })

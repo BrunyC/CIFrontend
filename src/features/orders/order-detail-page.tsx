@@ -75,6 +75,7 @@ import { PAYMENT_METHOD_LABELS, type PaymentMethod } from './payment'
 import { PaymentMethodSelect } from './payment-method-select'
 import { RefundDialog } from './refund-dialog'
 import { useChannelAccounts } from './use-channel-accounts'
+import { ContactBuyerButton } from '@/features/messages/contact-buyer-dialog'
 
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
@@ -769,6 +770,11 @@ function ChannelCard({ order, url }: { order: OrderDetail; url: string | null })
             </>
           )}
         </dl>
+        {order.channel === 'mercadolivre' && order.ref.accountId && (
+          <div className="mt-4">
+            <ContactBuyerButton mlUserId={order.ref.accountId} orderId={order.ref.externalId} />
+          </div>
+        )}
       </CardContent>
     </Card>
   )

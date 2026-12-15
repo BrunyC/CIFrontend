@@ -61,3 +61,8 @@ export function fileSize(bytes: number | null): string | null {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
   return `${(bytes / (1024 * 1024)).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`
 }
+
+/** Endereço da conversa na aba Mensagens. */
+export function conversationPath(id: string): string {
+  return `/mensagens?aba=pos-venda&conversa=${encodeURIComponent(id)}`
+}

@@ -127,6 +127,41 @@ function queryString(query: Record<string, string | number | undefined>): string
   return qs ? `?${qs}` : ''
 }
 
+export type ContactOptionId =
+  'REQUEST_BILLING_INFO' | 'SEND_INVOICE_LINK' | 'REQUEST_VARIANTS' | 'DELIVERY_PROMISE' | 'OTHER'
+
+/** Motivo que o ML oferece para o vendedor iniciar a conversa. */
+export interface ContactOption {
+  id: ContactOptionId
+  label: string
+  /** Mensagem pronta do ML (o vendedor não edita). */
+  template: boolean
+  templateId: string | null
+  templateText: string | null
+  /** Limite do texto do vendedor; null quando a opção não leva texto. */
+  charLimit: number | null
+  capAvailable: number | null
+  available: boolean
+}
+
+export interface ContactView {
+  packId: string
+  /** Conversa já existente nesta venda (responder por ela). */
+  conversationId: string | null
+  options: ContactOption[]
+  /** Venda de exceção: aceita mensagem livre. */
+  direct: boolean
+  directMaxLength: number
+  problem: string | null
+}
+
+export interface StartConversationInput {
+  mlUserId: string
+  orderId: string
+  optionId?: ContactOptionId
+  text?: string
+}
+
 const conversation = (id: string) => `/mercadolivre/conversations/${encodeURIComponent(id)}`
 
 export const messagesApi = {
@@ -136,6 +171,15 @@ export const messagesApi = {
     api<{ unread: number }>('/mercadolivre/conversations/summary', { signal }),
   syncConversations: () =>
     api<{ unread: number }>('/mercadolivre/conversations/sync', { method: 'POST' }),
+  contact: (mlUserId: string, orderId: string, signal?: AbortSignal) =>
+    api<ContactView>(`/mercadolivre/conversations/contact${queryString({ mlUserId, orderId })}`, {
+      signal,
+    }),
+  startConversation: (input: StartConversationInput) =>
+    api<{ conversationId: string }>('/mercadolivre/conversations/start', {
+      method: 'POST',
+      body: input,
+    }),
   conversation: (id: string, signal?: AbortSignal) =>
     api<Conversation>(conversation(id), { signal }),
   markRead: (id: string) => api<Conversation>(`${conversation(id)}/read`, { method: 'POST' }),
