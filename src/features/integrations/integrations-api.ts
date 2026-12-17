@@ -59,6 +59,24 @@ export interface BlingAccount {
   disconnectReason: 'revoked' | 'user_request' | 'token_invalid' | 'account_closed' | null
 }
 
+/** Situação do envio de produtos da plataforma ao Bling. */
+export interface BlingProductSync {
+  /** Ligado depois do primeiro "Enviar produtos ao Bling": alterações vão sozinhas. */
+  enabled: boolean
+  /** Último "Enviar produtos": quando e quantos entraram na fila. */
+  run: { startedAt: string; total: number } | null
+  counts: { pending: number; synced: number; error: number; skipped: number }
+  /** Na fila esperando nova tentativa (o Bling falhou ou a conta caiu). */
+  retrying: number
+  /** Recusados pelo Bling, que não vão para lá (ex.: kits) ou esperando nova tentativa. */
+  problems: Array<{
+    productId: string
+    productName: string
+    status: 'error' | 'skipped' | 'retrying'
+    message: string
+  }>
+}
+
 export const integrationsApi = {
   meliAccounts: (signal?: AbortSignal) =>
     api<MeliAccount[]>('/integrations/mercadolivre/accounts', { signal }),
@@ -118,6 +136,19 @@ export const integrationsApi = {
    */
   authorizeBling: () =>
     api<{ authorizationUrl: string }>('/integrations/bling/authorize', { method: 'POST' }),
+
+  blingProductSync: (companyId: string, signal?: AbortSignal) =>
+    api<BlingProductSync>(
+      `/integrations/bling/accounts/${encodeURIComponent(companyId)}/products`,
+      { signal },
+    ),
+
+  /** Liga o envio automático e põe todos os produtos na fila. */
+  startBlingProductSync: (companyId: string) =>
+    api<{ queued: number }>(
+      `/integrations/bling/accounts/${encodeURIComponent(companyId)}/products/sync`,
+      { method: 'POST' },
+    ),
 
   /** Desconecta e revoga o acesso no Bling. */
   disconnectBling: (companyId: string) =>

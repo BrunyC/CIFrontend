@@ -78,6 +78,14 @@ beforeEach(() => {
     authorizationUrl: 'https://nuvem/a',
   })
   vi.spyOn(integrationsApi, 'blingAccounts').mockResolvedValue([])
+  vi.spyOn(integrationsApi, 'blingProductSync').mockResolvedValue({
+    enabled: false,
+    run: null,
+    counts: { pending: 0, synced: 0, error: 0, skipped: 0 },
+    retrying: 0,
+    problems: [],
+  })
+  vi.spyOn(integrationsApi, 'startBlingProductSync').mockResolvedValue({ queued: 4 })
   vi.spyOn(integrationsApi, 'authorizeBling').mockResolvedValue({
     authorizationUrl: 'https://bling/a',
   })
@@ -231,5 +239,85 @@ describe('IntegrationsPage (Bling)', () => {
     expect(await screen.findByText(/O Bling deixou de aceitar o acesso/)).toBeInTheDocument()
     await user.click(screen.getAllByRole('button', { name: 'Reconectar' }).at(-1) as HTMLElement)
     expect(integrationsApi.authorizeBling).toHaveBeenCalled()
+  })
+
+  it('conta conectada: Enviar produtos liga o envio e manda todos', async () => {
+    vi.mocked(integrationsApi.blingAccounts).mockResolvedValue([blingAccount({})])
+    const { user } = renderPage()
+
+    expect(await screen.findByText(/Os produtos ainda não foram enviados/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Enviar produtos ao Bling' }))
+    expect(integrationsApi.startBlingProductSync).toHaveBeenCalledWith('555')
+  })
+
+  it('mostra a situação do envio e os produtos que não foram', async () => {
+    vi.mocked(integrationsApi.blingAccounts).mockResolvedValue([blingAccount({})])
+    vi.mocked(integrationsApi.blingProductSync).mockResolvedValue({
+      enabled: true,
+      run: { startedAt: '2026-12-17T12:00:00Z', total: 14 },
+      counts: { pending: 0, synced: 12, error: 1, skipped: 1 },
+      retrying: 0,
+      problems: [
+        {
+          productId: 'p1',
+          productName: 'Kit Verão',
+          status: 'skipped',
+          message: 'Kits ainda não são enviados ao Bling',
+        },
+        {
+          productId: 'p2',
+          productName: 'Boné',
+          status: 'error',
+          message: 'Bling respondeu 400: NCM inválido',
+        },
+      ],
+    })
+    renderPage()
+
+    expect(
+      await screen.findByText(/12 produtos no Bling · 1 com erro · 1 não enviado/),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Enviar todos de novo' })).toBeInTheDocument()
+    expect(screen.getByText(/Envio concluído/)).toBeInTheDocument()
+    expect(screen.getByText('Ver os 2 produtos com pendência')).toBeInTheDocument()
+    expect(screen.getByText(/NCM inválido/)).toBeInTheDocument()
+  })
+
+  it('envio em andamento: barra com X de Y, aviso de nova tentativa e botão travado', async () => {
+    vi.mocked(integrationsApi.blingAccounts).mockResolvedValue([blingAccount({})])
+    vi.mocked(integrationsApi.blingProductSync).mockResolvedValue({
+      enabled: true,
+      run: { startedAt: '2026-12-17T12:00:00Z', total: 8 },
+      counts: { pending: 3, synced: 5, error: 0, skipped: 0 },
+      retrying: 1,
+      problems: [
+        { productId: 'p3', productName: 'Boné', status: 'retrying', message: 'Bling indisponível' },
+      ],
+    })
+    renderPage()
+
+    expect(await screen.findByText('Enviando produtos ao Bling: 5 de 8')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Envio de produtos ao Bling' })).toHaveAttribute(
+      'aria-valuenow',
+      '63',
+    )
+    expect(screen.getByText(/1 produto aguarda nova tentativa/)).toBeInTheDocument()
+    expect(screen.getByText(/tentando de novo: Bling indisponível/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Enviar todos de novo' })).toBeDisabled()
+  })
+
+  it('alteração avulsa fora de uma rodada mostra só quantas faltam', async () => {
+    vi.mocked(integrationsApi.blingAccounts).mockResolvedValue([blingAccount({})])
+    vi.mocked(integrationsApi.blingProductSync).mockResolvedValue({
+      enabled: true,
+      run: { startedAt: '2026-12-17T12:00:00Z', total: 0 },
+      counts: { pending: 1, synced: 8, error: 0, skipped: 0 },
+      retrying: 0,
+      problems: [],
+    })
+    renderPage()
+
+    expect(await screen.findByText('Enviando 1 alteração ao Bling')).toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
   })
 })

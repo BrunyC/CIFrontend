@@ -42,6 +42,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { BlingProducts } from './bling-products'
 import {
   blingCallbackMessage,
   callbackMessage,
@@ -91,18 +92,6 @@ export function IntegrationsPage() {
         title="Integrações"
         description="Conecte seus canais de venda e o seu ERP para importar pedidos e manter o estoque em dia."
       />
-
-      {import.meta.env.DEV && window.location.hostname === 'localhost' && (
-        <Alert>
-          <CircleAlert />
-          <AlertTitle>Ambiente de desenvolvimento</AlertTitle>
-          <AlertDescription>
-            Para conectar, rode <code>npm run tunnel</code> no backend e abra o sistema pelo domínio
-            do ngrok. Por <code>localhost</code> o retorno do Mercado Livre, da Nuvemshop e do Bling
-            não chega.
-          </AlertDescription>
-        </Alert>
-      )}
 
       {result && !result.ok && (
         <Alert variant="destructive">
@@ -624,7 +613,7 @@ function BlingCard() {
         </CardTitle>
         <CardDescription>
           Para quem já usa o Bling. Você autoriza o acesso no site do Bling; a senha da sua conta
-          não passa por aqui. Por enquanto só a conexão: produtos, estoque, pedidos e notas chegam
+          não passa por aqui. Os produtos vão da plataforma para o Bling; estoque e pedidos chegam
           nas próximas etapas.
         </CardDescription>
         {!notConfigured && !accounts.isPending && canManage && active.length === 0 && (
@@ -734,6 +723,7 @@ function BlingAccountRow({
           </Button>
         )}
       </Can>
+      {isActive && <BlingProducts companyId={account.companyId} />}
 
       <AlertDialog open={confirming} onOpenChange={(open) => !busy && setConfirming(open)}>
         <AlertDialogContent>
