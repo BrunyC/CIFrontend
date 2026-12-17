@@ -5,6 +5,7 @@ export const integrationKeys = {
   all: ['integrations'] as const,
   meliAccounts: () => [...integrationKeys.all, 'mercadolivre', 'accounts'] as const,
   nuvemshopStores: () => [...integrationKeys.all, 'nuvemshop', 'stores'] as const,
+  blingAccounts: () => [...integrationKeys.all, 'bling', 'accounts'] as const,
 }
 
 export function useMeliAccounts() {
@@ -21,5 +22,12 @@ export function useNuvemshopStores() {
   return useQuery({
     queryKey: integrationKeys.nuvemshopStores(),
     queryFn: ({ signal }) => integrationsApi.nuvemshopStores(signal),
+  })
+}
+
+export function useBlingAccounts() {
+  return useQuery({
+    queryKey: integrationKeys.blingAccounts(),
+    queryFn: ({ signal }) => integrationsApi.blingAccounts(signal),
   })
 }

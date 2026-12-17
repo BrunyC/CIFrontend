@@ -43,14 +43,24 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import {
+  blingCallbackMessage,
   callbackMessage,
   checksSummary,
   integrationsApi,
   nuvemshopCallbackMessage,
+  type BlingAccount,
   type MeliAccount,
   type NuvemshopStore,
 } from './integrations-api'
-import { integrationKeys, useMeliAccounts, useNuvemshopStores } from './use-integrations'
+import {
+  integrationKeys,
+  useBlingAccounts,
+  useMeliAccounts,
+  useNuvemshopStores,
+} from './use-integrations'
+
+/** Parâmetro do resultado da conexão, um por integração. */
+const CALLBACK_PARAMS = ['mercadolivre', 'nuvemshop', 'bling']
 
 const DATE = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
@@ -60,14 +70,15 @@ export function IntegrationsPage() {
   const [result, setResult] = useState(
     () =>
       callbackMessage(params.get('mercadolivre'), params.get('motivo')) ??
-      nuvemshopCallbackMessage(params.get('nuvemshop'), params.get('motivo')),
+      nuvemshopCallbackMessage(params.get('nuvemshop'), params.get('motivo')) ??
+      blingCallbackMessage(params.get('bling'), params.get('motivo')),
   )
   const queryClient = useQueryClient()
 
-  // Voltou do Mercado Livre ou da Nuvemshop: mostra o resultado uma vez e limpa a URL.
+  // Voltou do Mercado Livre, da Nuvemshop ou do Bling: mostra o resultado uma vez e limpa a URL.
   const handled = useRef(false)
   useEffect(() => {
-    if (handled.current || !(params.has('mercadolivre') || params.has('nuvemshop'))) return
+    if (handled.current || !CALLBACK_PARAMS.some((p) => params.has(p))) return
     handled.current = true
     if (result?.ok) toast.success(result.message)
     void queryClient.invalidateQueries({ queryKey: integrationKeys.all })
@@ -78,7 +89,7 @@ export function IntegrationsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Integrações"
-        description="Conecte seus canais de venda para importar pedidos e manter o estoque em dia."
+        description="Conecte seus canais de venda e o seu ERP para importar pedidos e manter o estoque em dia."
       />
 
       {import.meta.env.DEV && window.location.hostname === 'localhost' && (
@@ -87,8 +98,8 @@ export function IntegrationsPage() {
           <AlertTitle>Ambiente de desenvolvimento</AlertTitle>
           <AlertDescription>
             Para conectar, rode <code>npm run tunnel</code> no backend e abra o sistema pelo domínio
-            do ngrok. Por <code>localhost</code> o retorno do Mercado Livre e da Nuvemshop não
-            chega.
+            do ngrok. Por <code>localhost</code> o retorno do Mercado Livre, da Nuvemshop e do Bling
+            não chega.
           </AlertDescription>
         </Alert>
       )}
@@ -110,18 +121,13 @@ export function IntegrationsPage() {
 
       <NuvemshopCard />
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <ComingSoonCard
-          icon={Store}
-          title="Shopee"
-          description="Pedidos da Shopee junto com os demais canais."
-        />
-        <ComingSoonCard
-          icon={Building2}
-          title="ERP"
-          description="Bling, Tiny e outros, para quem já usa um ERP."
-        />
-      </div>
+      <BlingCard />
+
+      <ComingSoonCard
+        icon={Store}
+        title="Shopee"
+        description="Pedidos da Shopee junto com os demais canais."
+      />
     </div>
   )
 }
@@ -416,9 +422,8 @@ function NuvemshopCard() {
           Nuvemshop
         </CardTitle>
         <CardDescription>
-          Sua loja própria na Nuvemshop. Você autoriza o acesso no painel da Nuvemshop; a senha da
-          loja não passa por aqui. Por enquanto só a conexão: anúncios, estoque e pedidos chegam nas
-          próximas etapas.
+          Sua loja própria na Nuvemshop: anúncios, pedidos e estoque. Você autoriza o acesso no
+          painel da Nuvemshop; a senha da loja não passa por aqui.
         </CardDescription>
         {!notConfigured && !stores.isPending && canManage && (
           <CardAction>
@@ -585,6 +590,188 @@ function storeDisconnectedText(store: NuvemshopStore): string {
       return `O app foi desinstalado na Nuvemshop${when}. Reconecte para voltar a sincronizar.`
     default:
       return `A Nuvemshop deixou de aceitar o acesso${when}. Reconecte para voltar a sincronizar.`
+  }
+}
+
+function BlingCard() {
+  const accounts = useBlingAccounts()
+  const canManage = useCan('integrations.manage')
+  const [connecting, setConnecting] = useState(false)
+  const [connectError, setConnectError] = useState<string | null>(null)
+  const notConfigured = accounts.error instanceof ApiError && accounts.error.status === 503
+  const active = accounts.data?.filter((a) => a.status === 'active') ?? []
+  const lost = accounts.data?.filter((a) => a.status === 'disconnected') ?? []
+
+  /** Conectar e reconectar são o mesmo fluxo: o Bling autoriza a conta logada. */
+  async function connect() {
+    setConnecting(true)
+    setConnectError(null)
+    try {
+      const { authorizationUrl } = await integrationsApi.authorizeBling()
+      window.location.assign(authorizationUrl)
+    } catch (err) {
+      setConnectError(err instanceof ApiError ? err.message : 'Não foi possível iniciar a conexão.')
+      setConnecting(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Building2 className="size-5 text-muted-foreground" aria-hidden />
+          Bling (ERP)
+        </CardTitle>
+        <CardDescription>
+          Para quem já usa o Bling. Você autoriza o acesso no site do Bling; a senha da sua conta
+          não passa por aqui. Por enquanto só a conexão: produtos, estoque, pedidos e notas chegam
+          nas próximas etapas.
+        </CardDescription>
+        {!notConfigured && !accounts.isPending && canManage && active.length === 0 && (
+          <CardAction>
+            <Button onClick={() => void connect()} disabled={connecting}>
+              {connecting ? <LoaderCircle className="animate-spin" /> : <Plug />}
+              Conectar
+            </Button>
+          </CardAction>
+        )}
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {connectError && (
+          <Alert variant="destructive">
+            <CircleAlert />
+            <AlertDescription>{connectError}</AlertDescription>
+          </Alert>
+        )}
+        {accounts.isPending ? (
+          <Skeleton className="h-16 w-full" />
+        ) : notConfigured ? (
+          <p className="text-sm text-muted-foreground">
+            A integração com o Bling ainda não está configurada no servidor.
+          </p>
+        ) : accounts.isError ? (
+          <p className="text-sm text-destructive">Não foi possível carregar as contas.</p>
+        ) : accounts.data.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nenhuma conta conectada.</p>
+        ) : (
+          <ul className="divide-y rounded-lg border">
+            {[...active, ...lost].map((account) => (
+              <BlingAccountRow
+                key={account.companyId}
+                account={account}
+                reconnecting={connecting}
+                onReconnect={connect}
+              />
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function BlingAccountRow({
+  account,
+  reconnecting,
+  onReconnect,
+}: {
+  account: BlingAccount
+  reconnecting: boolean
+  onReconnect: () => Promise<void>
+}) {
+  const queryClient = useQueryClient()
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const isActive = account.status === 'active'
+
+  async function disconnect() {
+    setBusy(true)
+    try {
+      await integrationsApi.disconnectBling(account.companyId)
+      await queryClient.invalidateQueries({ queryKey: integrationKeys.all })
+      toast.success(`Conta ${account.name} desconectada`)
+      setConfirming(false)
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Não foi possível desconectar.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <li className="flex flex-wrap items-center gap-3 p-3">
+      {isActive ? (
+        <CircleCheck className="size-5 shrink-0 text-success" aria-hidden />
+      ) : (
+        <Unplug className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-center gap-2 font-medium">
+          <span className="truncate">{account.name}</span>
+          <Badge variant={isActive ? 'secondary' : 'outline'}>
+            {isActive ? 'Conectada' : 'Desconectada'}
+          </Badge>
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {isActive
+            ? `Conectada em ${DATE.format(new Date(account.connectedAt))}`
+            : blingDisconnectedText(account)}
+        </p>
+      </div>
+      <Can permission="integrations.manage">
+        {isActive ? (
+          <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
+            Desconectar
+          </Button>
+        ) : (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={reconnecting}
+            onClick={() => void onReconnect()}
+          >
+            Reconectar
+          </Button>
+        )}
+      </Can>
+
+      <AlertDialog open={confirming} onOpenChange={(open) => !busy && setConfirming(open)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Desconectar {account.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              A plataforma deixa de acessar esta conta do Bling e o acesso é revogado lá. Nada é
+              apagado no Bling, e você pode reconectar quando quiser.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={busy}
+              onClick={(e) => {
+                e.preventDefault()
+                void disconnect()
+              }}
+            >
+              {busy && <LoaderCircle className="animate-spin" />}
+              Desconectar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </li>
+  )
+}
+
+function blingDisconnectedText(account: BlingAccount): string {
+  const when = account.disconnectedAt ? ` em ${DATE.format(new Date(account.disconnectedAt))}` : ''
+  switch (account.disconnectReason) {
+    case 'user_request':
+      return `Desconectada por você${when}.`
+    case 'account_closed':
+      return `Desconectada no encerramento da conta${when}. Reconecte para voltar a sincronizar.`
+    default:
+      return `O Bling deixou de aceitar o acesso${when}. Reconecte para voltar a sincronizar.`
   }
 }
 

@@ -48,6 +48,17 @@ export interface NuvemshopStore {
   webhooksRegistered: boolean
 }
 
+/** Conta do Bling (ERP) ligada à empresa (sem tokens). */
+export interface BlingAccount {
+  companyId: string
+  name: string
+  status: 'active' | 'disconnected'
+  connectedAt: string
+  disconnectedAt: string | null
+  /** Por que caiu: pedido do vendedor, acesso recusado pelo Bling ou encerramento da conta. */
+  disconnectReason: 'revoked' | 'user_request' | 'token_invalid' | 'account_closed' | null
+}
+
 export const integrationsApi = {
   meliAccounts: (signal?: AbortSignal) =>
     api<MeliAccount[]>('/integrations/mercadolivre/accounts', { signal }),
@@ -95,6 +106,22 @@ export const integrationsApi = {
 
   disconnectNuvemshop: (storeId: string) =>
     api<void>(`/integrations/nuvemshop/stores/${encodeURIComponent(storeId)}`, {
+      method: 'DELETE',
+    }),
+
+  blingAccounts: (signal?: AbortSignal) =>
+    api<BlingAccount[]>('/integrations/bling/accounts', { signal }),
+
+  /**
+   * Link de autorização do Bling (o gateway grava o cookie que amarra o fluxo a este navegador).
+   * Serve para conectar e para reconectar: o Bling autoriza a conta logada.
+   */
+  authorizeBling: () =>
+    api<{ authorizationUrl: string }>('/integrations/bling/authorize', { method: 'POST' }),
+
+  /** Desconecta e revoga o acesso no Bling. */
+  disconnectBling: (companyId: string) =>
+    api<void>(`/integrations/bling/accounts/${encodeURIComponent(companyId)}`, {
       method: 'DELETE',
     }),
 }
@@ -146,6 +173,28 @@ export function nuvemshopCallbackMessage(
   return {
     ok: false,
     message: messages[reason ?? ''] ?? 'Não foi possível conectar a loja da Nuvemshop.',
+  }
+}
+
+/** Resultado do retorno do Bling (`/integracoes?bling=...&motivo=...`). */
+export function blingCallbackMessage(
+  result: string | null,
+  reason: string | null,
+): { ok: boolean; message: string } | null {
+  if (result === 'conectado') return { ok: true, message: 'Conta do Bling conectada.' }
+  if (result !== 'erro') return null
+  const messages: Record<string, string> = {
+    denied: 'Você não autorizou o acesso no Bling. Nada foi conectado.',
+    invalid_state:
+      'O link de conexão expirou ou foi aberto em outro navegador. Clique em Conectar de novo.',
+    already_linked: 'Esta conta do Bling já está ligada a outra empresa.',
+    no_refresh_token: 'O Bling não liberou o acesso contínuo à conta. Tente conectar de novo.',
+    exchange_failed: 'O Bling não confirmou a conexão. Tente de novo.',
+    unavailable: 'Não foi possível falar com o Bling agora. Tente de novo em instantes.',
+  }
+  return {
+    ok: false,
+    message: messages[reason ?? ''] ?? 'Não foi possível conectar a conta do Bling.',
   }
 }
 
