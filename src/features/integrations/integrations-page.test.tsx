@@ -4,7 +4,12 @@ import { screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeAuth, renderWithAuth } from '@/test/render'
-import { integrationsApi, type MeliAccount, type NuvemshopStore } from './integrations-api'
+import {
+  integrationsApi,
+  type BlingAccount,
+  type MeliAccount,
+  type NuvemshopStore,
+} from './integrations-api'
 import { IntegrationsPage } from './integrations-page'
 
 const checks = {
@@ -72,6 +77,10 @@ beforeEach(() => {
   vi.spyOn(integrationsApi, 'authorizeNuvemshop').mockResolvedValue({
     authorizationUrl: 'https://nuvem/a',
   })
+  vi.spyOn(integrationsApi, 'blingAccounts').mockResolvedValue([])
+  vi.spyOn(integrationsApi, 'authorizeBling').mockResolvedValue({
+    authorizationUrl: 'https://bling/a',
+  })
   vi.stubGlobal('location', { ...window.location, assign, hostname: 'app.test' })
 })
 
@@ -128,7 +137,8 @@ describe('IntegrationsPage (Nuvemshop)', () => {
     const { user } = renderPage()
     expect(await screen.findByText('Nenhuma loja conectada.')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Conectar' }))
+    // O Bling (sem conta) também tem Conectar; o da Nuvemshop vem antes.
+    await user.click(screen.getAllByRole('button', { name: 'Conectar' })[0])
     expect(integrationsApi.authorizeNuvemshop).toHaveBeenCalled()
     expect(integrationsApi.authorizeMeli).not.toHaveBeenCalled()
     expect(assign).toHaveBeenCalledWith('https://nuvem/a')
@@ -165,5 +175,61 @@ describe('IntegrationsPage (Nuvemshop)', () => {
     expect(
       await screen.findByText(/Não foi possível cadastrar o aviso de desinstalação/),
     ).toBeInTheDocument()
+  })
+})
+
+function blingAccount(overrides: Partial<BlingAccount>): BlingAccount {
+  return {
+    companyId: '555',
+    name: 'Empresa Bling',
+    status: 'active',
+    connectedAt: '2026-12-01T10:00:00Z',
+    disconnectedAt: null,
+    disconnectReason: null,
+    ...overrides,
+  }
+}
+
+describe('IntegrationsPage (Bling)', () => {
+  it('sem conta: Conectar abre a autorização do Bling', async () => {
+    vi.mocked(integrationsApi.nuvemshopStores).mockResolvedValue([store({})])
+    const { user } = renderPage()
+    expect(await screen.findByText('Bling (ERP)')).toBeInTheDocument()
+
+    await user.click(await screen.findByRole('button', { name: 'Conectar' }))
+    expect(integrationsApi.authorizeBling).toHaveBeenCalled()
+    expect(integrationsApi.authorizeNuvemshop).not.toHaveBeenCalled()
+    expect(assign).toHaveBeenCalledWith('https://bling/a')
+  })
+
+  it('conta conectada esconde Conectar e permite desconectar', async () => {
+    vi.mocked(integrationsApi.nuvemshopStores).mockResolvedValue([store({})])
+    vi.mocked(integrationsApi.blingAccounts).mockResolvedValue([blingAccount({})])
+    const disconnect = vi.spyOn(integrationsApi, 'disconnectBling').mockResolvedValue()
+    const { user } = renderPage()
+
+    expect(await screen.findByText('Empresa Bling')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Conectar' })).not.toBeInTheDocument()
+
+    // ML, Nuvemshop e Bling têm Desconectar; o do Bling é o último.
+    await user.click(screen.getAllByRole('button', { name: 'Desconectar' }).at(-1) as HTMLElement)
+    expect(await screen.findByText(/o acesso é revogado lá/)).toBeInTheDocument()
+    await user.click(screen.getAllByRole('button', { name: 'Desconectar' }).at(-1) as HTMLElement)
+    expect(disconnect).toHaveBeenCalledWith('555')
+  })
+
+  it('conta que perdeu o acesso reconecta pelo mesmo fluxo', async () => {
+    vi.mocked(integrationsApi.blingAccounts).mockResolvedValue([
+      blingAccount({
+        status: 'disconnected',
+        disconnectedAt: '2026-12-02T10:00:00Z',
+        disconnectReason: 'token_invalid',
+      }),
+    ])
+    const { user } = renderPage()
+
+    expect(await screen.findByText(/O Bling deixou de aceitar o acesso/)).toBeInTheDocument()
+    await user.click(screen.getAllByRole('button', { name: 'Reconectar' }).at(-1) as HTMLElement)
+    expect(integrationsApi.authorizeBling).toHaveBeenCalled()
   })
 })

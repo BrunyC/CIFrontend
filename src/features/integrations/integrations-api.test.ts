@@ -3,6 +3,7 @@ import {
   callbackMessage,
   checksSummary,
   nuvemshopCallbackMessage,
+  blingCallbackMessage,
   timeAgo,
 } from './integrations-api'
 
@@ -90,5 +91,30 @@ describe('nuvemshopCallbackMessage', () => {
       /Não foi possível conectar a loja/,
     )
     expect(nuvemshopCallbackMessage(null, null)).toBeNull()
+  })
+})
+
+describe('blingCallbackMessage', () => {
+  it('conectado, cada motivo de erro e motivo desconhecido', () => {
+    expect(blingCallbackMessage('conectado', null)).toEqual({
+      ok: true,
+      message: 'Conta do Bling conectada.',
+    })
+    for (const reason of [
+      'denied',
+      'invalid_state',
+      'already_linked',
+      'no_refresh_token',
+      'exchange_failed',
+      'unavailable',
+    ]) {
+      const result = blingCallbackMessage('erro', reason)
+      expect(result?.ok).toBe(false)
+      expect(result?.message).not.toMatch(/Não foi possível conectar a conta do Bling/)
+    }
+    expect(blingCallbackMessage('erro', 'xyz')?.message).toMatch(
+      /Não foi possível conectar a conta do Bling/,
+    )
+    expect(blingCallbackMessage(null, null)).toBeNull()
   })
 })
