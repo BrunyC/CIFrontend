@@ -85,7 +85,7 @@ export function ShippingPage() {
   const [selected, setSelected] = useState<Map<string, OrderSummary>>(new Map())
   const [downloading, setDownloading] = useState(false)
   const rows = query.data?.items ?? []
-  const printable = rows.filter((o) => labelState(o.shipment, o.invoice).printable)
+  const printable = rows.filter((o) => labelState(o.shipment, o.invoice, o.channel).printable)
   const allSelected = printable.length > 0 && printable.every((o) => selected.has(o.id))
   const waiting = rows.filter((o) => o.shipment?.substatus === 'invoice_pending')
   // Com nota emitida: falta só enviar ao ML (ainda não feito pelo sistema).
@@ -282,7 +282,7 @@ export function ShippingPage() {
             </TableHeader>
             <TableBody>
               {rows.map((o) => {
-                const label = labelState(o.shipment, o.invoice)
+                const label = labelState(o.shipment, o.invoice, o.channel)
                 const deadline = deadlineState(o.shipment?.handlingDeadline ?? null)
                 const canSelect =
                   label.printable && (selected.has(o.id) || selected.size < MAX_LABELS)
@@ -327,7 +327,7 @@ export function ShippingPage() {
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell>{logisticLabel(o.shipment)}</TableCell>
+                    <TableCell>{logisticLabel(o.shipment, o.channel)}</TableCell>
                     <TableCell>
                       {shipped ? (
                         (o.shipment?.trackingNumber ?? (

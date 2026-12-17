@@ -1,4 +1,4 @@
-import type { OrderInvoiceSummary, OrderShipment } from '@/features/orders/orders-api'
+import type { OrderChannel, OrderInvoiceSummary, OrderShipment } from '@/features/orders/orders-api'
 
 /** Como o pacote chega ao comprador (tipo logístico do Mercado Envios). */
 const LOGISTIC_LABELS: Record<string, string> = {
@@ -9,8 +9,21 @@ const LOGISTIC_LABELS: Record<string, string> = {
   fulfillment: 'Full',
 }
 
-export function logisticLabel(shipment: OrderShipment | null): string {
+/** Tipo do envio na Nuvemshop (fulfillment order). */
+const NUVEMSHOP_LOGISTIC_LABELS: Record<string, string> = {
+  ship: 'Envio da loja',
+  pickup: 'Retirada',
+  'non-shippable': 'Sem envio',
+}
+
+export function logisticLabel(
+  shipment: OrderShipment | null,
+  channel: OrderChannel = 'mercadolivre',
+): string {
   if (!shipment) return 'Por conta própria'
+  if (channel === 'nuvemshop') {
+    return NUVEMSHOP_LOGISTIC_LABELS[shipment.logisticType ?? ''] ?? 'Envio da loja'
+  }
   return LOGISTIC_LABELS[shipment.logisticType ?? ''] ?? 'Mercado Envios'
 }
 
@@ -29,10 +42,12 @@ export interface LabelState {
 export function labelState(
   shipment: OrderShipment | null,
   invoice: OrderInvoiceSummary | null = null,
+  channel: OrderChannel = 'mercadolivre',
 ): LabelState {
   if (!shipment) {
     return { label: 'Sem etiqueta do canal', tone: 'muted', printable: false }
   }
+  if (channel === 'nuvemshop') return nuvemshopLabelState(shipment)
   if (shipment.logisticType === 'fulfillment') {
     return {
       label: 'Enviado pelo Full',
@@ -61,6 +76,30 @@ export function labelState(
       return { label: 'Entregue', tone: 'success', printable: false }
     default:
       return { label: 'Sem etiqueta', tone: 'muted', printable: false }
+  }
+}
+
+/**
+ * Na Nuvemshop a etiqueta sai pelo painel da loja (ou pelo app de frete
+ * dela); aqui só mostramos a etapa do envio.
+ */
+function nuvemshopLabelState(shipment: OrderShipment): LabelState {
+  switch (shipment.status) {
+    case 'dispatched':
+      return { label: 'Despachado', tone: 'success', printable: false }
+    case 'delivered':
+      return { label: 'Entregue', tone: 'success', printable: false }
+    case 'ready_for_pickup':
+      return { label: 'Pronto para retirada', tone: 'info', printable: false }
+    case 'packed':
+      return { label: 'Embalado', tone: 'info', printable: false }
+    default:
+      return {
+        label: 'Etiqueta pela Nuvemshop',
+        tone: 'muted',
+        printable: false,
+        hint: 'A etiqueta sai pelo painel da Nuvemshop ou pelo app de frete da loja.',
+      }
   }
 }
 

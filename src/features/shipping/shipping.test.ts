@@ -88,3 +88,26 @@ describe('deadlineState', () => {
     expect(deadlineState(null, now)).toBeNull()
   })
 })
+
+describe('envios da Nuvemshop', () => {
+  const nuvem = (extra: Partial<OrderShipment> = {}) =>
+    shipment({ logisticType: 'ship', status: 'unpacked', substatus: null, ...extra })
+
+  it('traduz o tipo do envio da loja', () => {
+    expect(logisticLabel(nuvem(), 'nuvemshop')).toBe('Envio da loja')
+    expect(logisticLabel(nuvem({ logisticType: 'pickup' }), 'nuvemshop')).toBe('Retirada')
+    expect(logisticLabel(nuvem({ logisticType: null }), 'nuvemshop')).toBe('Envio da loja')
+  })
+
+  it('etiqueta sai pela Nuvemshop; a tela só mostra a etapa', () => {
+    expect(labelState(nuvem(), null, 'nuvemshop')).toMatchObject({
+      label: 'Etiqueta pela Nuvemshop',
+      printable: false,
+    })
+    expect(labelState(nuvem({ status: 'packed' }), null, 'nuvemshop').label).toBe('Embalado')
+    expect(labelState(nuvem({ status: 'dispatched' }), null, 'nuvemshop')).toMatchObject({
+      label: 'Despachado',
+      tone: 'success',
+    })
+  })
+})
