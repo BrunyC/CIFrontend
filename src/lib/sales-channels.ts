@@ -1,5 +1,5 @@
-/** Canais de venda (marketplaces) em que a loja anuncia e vende. */
-export type SalesChannel = 'mercadolivre' | 'shopee'
+/** Canais de venda (marketplaces e loja própria) em que a empresa anuncia e vende. */
+export type SalesChannel = 'mercadolivre' | 'nuvemshop' | 'shopee'
 
 export interface SalesChannelInfo {
   id: SalesChannel
@@ -17,6 +17,12 @@ export const SALES_CHANNELS: Record<SalesChannel, SalesChannelInfo> = {
     available: true,
     colorClass: 'bg-[#FFE600] ring-1 ring-[#2D3277]/40',
   },
+  nuvemshop: {
+    id: 'nuvemshop',
+    label: 'Nuvemshop',
+    available: true,
+    colorClass: 'bg-[#2C3357]',
+  },
   shopee: {
     id: 'shopee',
     label: 'Shopee',
@@ -26,7 +32,7 @@ export const SALES_CHANNELS: Record<SalesChannel, SalesChannelInfo> = {
 }
 
 /** Ordem em que os canais aparecem nos filtros. */
-export const SALES_CHANNEL_ORDER: SalesChannel[] = ['mercadolivre', 'shopee']
+export const SALES_CHANNEL_ORDER: SalesChannel[] = ['mercadolivre', 'nuvemshop', 'shopee']
 
 export function isSalesChannel(value: string | null | undefined): value is SalesChannel {
   return !!value && value in SALES_CHANNELS
