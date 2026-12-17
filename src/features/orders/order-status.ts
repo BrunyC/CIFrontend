@@ -38,6 +38,7 @@ export const CHANNEL_LABELS: Record<OrderChannel, string> = {
   manual: 'Manual',
   mercadolivre: 'Mercado Livre',
   shopee: 'Shopee',
+  nuvemshop: 'Nuvemshop',
   erp: 'ERP',
 }
 

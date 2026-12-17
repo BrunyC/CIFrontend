@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { callbackMessage, checksSummary, timeAgo } from './integrations-api'
+import {
+  callbackMessage,
+  checksSummary,
+  nuvemshopCallbackMessage,
+  timeAgo,
+} from './integrations-api'
 
 describe('callbackMessage', () => {
   it('conectado', () => {
@@ -61,5 +66,29 @@ describe('conferências da conta', () => {
       'Conferência: pedidos há 10 min · anúncios há 3 h (5 anúncios) · avisos perdidos ainda não',
       '2 avisos perdidos recuperados há 1 h',
     ])
+  })
+})
+
+describe('nuvemshopCallbackMessage', () => {
+  it('conectado, cada motivo de erro e motivo desconhecido', () => {
+    expect(nuvemshopCallbackMessage('conectado', null)).toEqual({
+      ok: true,
+      message: 'Loja da Nuvemshop conectada.',
+    })
+    for (const reason of [
+      'denied',
+      'invalid_state',
+      'already_linked',
+      'exchange_failed',
+      'unavailable',
+    ]) {
+      const result = nuvemshopCallbackMessage('erro', reason)
+      expect(result?.ok).toBe(false)
+      expect(result?.message).not.toMatch(/Não foi possível conectar a loja/)
+    }
+    expect(nuvemshopCallbackMessage('erro', 'xyz')?.message).toMatch(
+      /Não foi possível conectar a loja/,
+    )
+    expect(nuvemshopCallbackMessage(null, null)).toBeNull()
   })
 })
