@@ -34,6 +34,20 @@ export interface MeliAccountChecks {
   running: boolean
 }
 
+/** Loja da Nuvemshop ligada à empresa (sem token). */
+export interface NuvemshopStore {
+  storeId: string
+  name: string
+  url: string | null
+  status: 'active' | 'disconnected'
+  connectedAt: string
+  disconnectedAt: string | null
+  /** Por que caiu: app desinstalado na Nuvemshop, pedido do vendedor ou encerramento da conta. */
+  disconnectReason: 'revoked' | 'user_request' | 'token_invalid' | 'account_closed' | null
+  /** false = o aviso de desinstalação não foi cadastrado na loja. */
+  webhooksRegistered: boolean
+}
+
 export const integrationsApi = {
   meliAccounts: (signal?: AbortSignal) =>
     api<MeliAccount[]>('/integrations/mercadolivre/accounts', { signal }),
@@ -68,6 +82,21 @@ export const integrationsApi = {
     api<void>(`/integrations/mercadolivre/accounts/${encodeURIComponent(mlUserId)}/orders/sync`, {
       method: 'POST',
     }),
+
+  nuvemshopStores: (signal?: AbortSignal) =>
+    api<NuvemshopStore[]>('/integrations/nuvemshop/stores', { signal }),
+
+  /**
+   * Link de autorização da Nuvemshop (o gateway grava o cookie que amarra o fluxo a este
+   * navegador). Serve para conectar e para reconectar: a Nuvemshop autoriza a loja logada.
+   */
+  authorizeNuvemshop: () =>
+    api<{ authorizationUrl: string }>('/integrations/nuvemshop/authorize', { method: 'POST' }),
+
+  disconnectNuvemshop: (storeId: string) =>
+    api<void>(`/integrations/nuvemshop/stores/${encodeURIComponent(storeId)}`, {
+      method: 'DELETE',
+    }),
 }
 
 /** Resultado do retorno do ML (`/integracoes?mercadolivre=...&motivo=...`). */
@@ -96,6 +125,27 @@ export function callbackMessage(
   return {
     ok: false,
     message: messages[reason ?? ''] ?? 'Não foi possível conectar a conta do Mercado Livre.',
+  }
+}
+
+/** Resultado do retorno da Nuvemshop (`/integracoes?nuvemshop=...&motivo=...`). */
+export function nuvemshopCallbackMessage(
+  result: string | null,
+  reason: string | null,
+): { ok: boolean; message: string } | null {
+  if (result === 'conectado') return { ok: true, message: 'Loja da Nuvemshop conectada.' }
+  if (result !== 'erro') return null
+  const messages: Record<string, string> = {
+    denied: 'Você não autorizou o acesso na Nuvemshop. Nada foi conectado.',
+    invalid_state:
+      'O link de conexão expirou ou foi aberto em outro navegador. Clique em Conectar de novo.',
+    already_linked: 'Esta loja da Nuvemshop já está ligada a outra empresa.',
+    exchange_failed: 'A Nuvemshop não confirmou a conexão. Tente de novo.',
+    unavailable: 'Não foi possível falar com a Nuvemshop agora. Tente de novo em instantes.',
+  }
+  return {
+    ok: false,
+    message: messages[reason ?? ''] ?? 'Não foi possível conectar a loja da Nuvemshop.',
   }
 }
 

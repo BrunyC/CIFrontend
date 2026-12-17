@@ -6,7 +6,7 @@ import type { PaymentMethod } from './payment'
 export type OrderStatus =
   'pending_payment' | 'paid' | 'ready_to_ship' | 'shipped' | 'delivered' | 'cancelled' | 'returned'
 
-export type OrderChannel = 'manual' | 'mercadolivre' | 'shopee' | 'erp'
+export type OrderChannel = 'manual' | 'mercadolivre' | 'shopee' | 'nuvemshop' | 'erp'
 
 export interface OrderSummary {
   id: string

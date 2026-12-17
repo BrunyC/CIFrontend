@@ -6,9 +6,11 @@ import {
   CircleAlert,
   CircleCheck,
   Download,
+  ExternalLink,
   LoaderCircle,
   Plug,
   RefreshCw,
+  ShoppingBag,
   Store,
   Unplug,
 } from 'lucide-react'
@@ -44,24 +46,28 @@ import {
   callbackMessage,
   checksSummary,
   integrationsApi,
+  nuvemshopCallbackMessage,
   type MeliAccount,
+  type NuvemshopStore,
 } from './integrations-api'
-import { integrationKeys, useMeliAccounts } from './use-integrations'
+import { integrationKeys, useMeliAccounts, useNuvemshopStores } from './use-integrations'
 
 const DATE = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
 /** /integracoes: contas dos canais de venda. */
 export function IntegrationsPage() {
   const [params, setParams] = useSearchParams()
-  const [result, setResult] = useState(() =>
-    callbackMessage(params.get('mercadolivre'), params.get('motivo')),
+  const [result, setResult] = useState(
+    () =>
+      callbackMessage(params.get('mercadolivre'), params.get('motivo')) ??
+      nuvemshopCallbackMessage(params.get('nuvemshop'), params.get('motivo')),
   )
   const queryClient = useQueryClient()
 
-  // Voltou do Mercado Livre: mostra o resultado uma vez e limpa a URL.
+  // Voltou do Mercado Livre ou da Nuvemshop: mostra o resultado uma vez e limpa a URL.
   const handled = useRef(false)
   useEffect(() => {
-    if (handled.current || !params.has('mercadolivre')) return
+    if (handled.current || !(params.has('mercadolivre') || params.has('nuvemshop'))) return
     handled.current = true
     if (result?.ok) toast.success(result.message)
     void queryClient.invalidateQueries({ queryKey: integrationKeys.all })
@@ -81,7 +87,8 @@ export function IntegrationsPage() {
           <AlertTitle>Ambiente de desenvolvimento</AlertTitle>
           <AlertDescription>
             Para conectar, rode <code>npm run tunnel</code> no backend e abra o sistema pelo domínio
-            do ngrok. Por <code>localhost</code> o retorno do Mercado Livre não chega.
+            do ngrok. Por <code>localhost</code> o retorno do Mercado Livre e da Nuvemshop não
+            chega.
           </AlertDescription>
         </Alert>
       )}
@@ -89,7 +96,7 @@ export function IntegrationsPage() {
       {result && !result.ok && (
         <Alert variant="destructive">
           <CircleAlert />
-          <AlertTitle>Conta não conectada</AlertTitle>
+          <AlertTitle>Conexão não concluída</AlertTitle>
           <AlertDescription>
             {result.message}
             <Button variant="link" className="ml-2 h-auto p-0" onClick={() => setResult(null)}>
@@ -100,6 +107,8 @@ export function IntegrationsPage() {
       )}
 
       <MercadoLivreCard />
+
+      <NuvemshopCard />
 
       <div className="grid gap-6 md:grid-cols-2">
         <ComingSoonCard
@@ -374,6 +383,208 @@ function disconnectedText(account: MeliAccount): string {
       return `O acesso foi removido no Mercado Livre${when}. Reconecte para voltar a sincronizar.`
     default:
       return `O Mercado Livre deixou de aceitar o acesso${when}. Reconecte para voltar a sincronizar.`
+  }
+}
+
+function NuvemshopCard() {
+  const stores = useNuvemshopStores()
+  const canManage = useCan('integrations.manage')
+  const [connecting, setConnecting] = useState(false)
+  const [connectError, setConnectError] = useState<string | null>(null)
+  const notConfigured = stores.error instanceof ApiError && stores.error.status === 503
+  const active = stores.data?.filter((s) => s.status === 'active') ?? []
+  const lost = stores.data?.filter((s) => s.status === 'disconnected') ?? []
+
+  /** Conectar e reconectar são o mesmo fluxo: a Nuvemshop autoriza a loja logada. */
+  async function connect() {
+    setConnecting(true)
+    setConnectError(null)
+    try {
+      const { authorizationUrl } = await integrationsApi.authorizeNuvemshop()
+      window.location.assign(authorizationUrl)
+    } catch (err) {
+      setConnectError(err instanceof ApiError ? err.message : 'Não foi possível iniciar a conexão.')
+      setConnecting(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <ShoppingBag className="size-5 text-muted-foreground" aria-hidden />
+          Nuvemshop
+        </CardTitle>
+        <CardDescription>
+          Sua loja própria na Nuvemshop. Você autoriza o acesso no painel da Nuvemshop; a senha da
+          loja não passa por aqui. Por enquanto só a conexão: anúncios, estoque e pedidos chegam nas
+          próximas etapas.
+        </CardDescription>
+        {!notConfigured && !stores.isPending && canManage && (
+          <CardAction>
+            <Button onClick={() => void connect()} disabled={connecting}>
+              {connecting ? <LoaderCircle className="animate-spin" /> : <Plug />}
+              {active.length > 0 ? 'Conectar outra loja' : 'Conectar'}
+            </Button>
+          </CardAction>
+        )}
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {connectError && (
+          <Alert variant="destructive">
+            <CircleAlert />
+            <AlertDescription>{connectError}</AlertDescription>
+          </Alert>
+        )}
+        {stores.isPending ? (
+          <Skeleton className="h-16 w-full" />
+        ) : notConfigured ? (
+          <p className="text-sm text-muted-foreground">
+            A integração com a Nuvemshop ainda não está configurada no servidor.
+          </p>
+        ) : stores.isError ? (
+          <p className="text-sm text-destructive">Não foi possível carregar as lojas.</p>
+        ) : stores.data.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Nenhuma loja conectada.</p>
+        ) : (
+          <ul className="divide-y rounded-lg border">
+            {[...active, ...lost].map((store) => (
+              <StoreRow
+                key={store.storeId}
+                store={store}
+                reconnecting={connecting}
+                onReconnect={connect}
+              />
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function StoreRow({
+  store,
+  reconnecting,
+  onReconnect,
+}: {
+  store: NuvemshopStore
+  reconnecting: boolean
+  onReconnect: () => Promise<void>
+}) {
+  const queryClient = useQueryClient()
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const isActive = store.status === 'active'
+
+  async function disconnect() {
+    setBusy(true)
+    try {
+      await integrationsApi.disconnectNuvemshop(store.storeId)
+      await queryClient.invalidateQueries({ queryKey: integrationKeys.all })
+      toast.success(`Loja ${store.name} desconectada`)
+      setConfirming(false)
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'Não foi possível desconectar.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <li className="flex flex-wrap items-center gap-3 p-3">
+      {isActive ? (
+        <CircleCheck className="size-5 shrink-0 text-success" aria-hidden />
+      ) : (
+        <Unplug className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-center gap-2 font-medium">
+          <span className="truncate">{store.name}</span>
+          <Badge variant={isActive ? 'secondary' : 'outline'}>
+            {isActive ? 'Conectada' : 'Desconectada'}
+          </Badge>
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {isActive
+            ? `Conectada em ${DATE.format(new Date(store.connectedAt))}`
+            : storeDisconnectedText(store)}
+        </p>
+        {store.url && (
+          <a
+            href={store.url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 text-xs text-muted-foreground underline-offset-4 hover:underline"
+          >
+            {store.url.replace(/^https?:\/\//, '')}
+            <ExternalLink className="size-3" aria-hidden />
+          </a>
+        )}
+        {isActive && !store.webhooksRegistered && (
+          <p className="mt-1 text-xs text-warning-foreground">
+            Não foi possível cadastrar o aviso de desinstalação nesta loja: se o app for removido na
+            Nuvemshop, a desconexão só aparece aqui mais tarde. Reconecte para tentar de novo.
+          </p>
+        )}
+      </div>
+      <Can permission="integrations.manage">
+        {isActive ? (
+          <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
+            Desconectar
+          </Button>
+        ) : (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={reconnecting}
+            onClick={() => void onReconnect()}
+          >
+            Reconectar
+          </Button>
+        )}
+      </Can>
+
+      <AlertDialog open={confirming} onOpenChange={(open) => !busy && setConfirming(open)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Desconectar {store.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              A plataforma deixa de acessar esta loja. O app continua instalado na Nuvemshop: para
+              removê-lo de vez, desinstale em Aplicativos, no painel da sua loja. Você pode
+              reconectar quando quiser.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={busy}
+              onClick={(e) => {
+                e.preventDefault()
+                void disconnect()
+              }}
+            >
+              {busy && <LoaderCircle className="animate-spin" />}
+              Desconectar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </li>
+  )
+}
+
+function storeDisconnectedText(store: NuvemshopStore): string {
+  const when = store.disconnectedAt ? ` em ${DATE.format(new Date(store.disconnectedAt))}` : ''
+  switch (store.disconnectReason) {
+    case 'user_request':
+      return `Desconectada por você${when}.`
+    case 'account_closed':
+      return `Desconectada no encerramento da conta${when}. Reconecte para voltar a sincronizar.`
+    case 'revoked':
+      return `O app foi desinstalado na Nuvemshop${when}. Reconecte para voltar a sincronizar.`
+    default:
+      return `A Nuvemshop deixou de aceitar o acesso${when}. Reconecte para voltar a sincronizar.`
   }
 }
 

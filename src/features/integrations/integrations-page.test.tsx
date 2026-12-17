@@ -4,7 +4,7 @@ import { screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fakeAuth, renderWithAuth } from '@/test/render'
-import { integrationsApi, type MeliAccount } from './integrations-api'
+import { integrationsApi, type MeliAccount, type NuvemshopStore } from './integrations-api'
 import { IntegrationsPage } from './integrations-page'
 
 const checks = {
@@ -68,6 +68,10 @@ beforeEach(() => {
   ])
   vi.spyOn(integrationsApi, 'authorizeMeli').mockResolvedValue({ authorizationUrl: 'https://ml/a' })
   vi.spyOn(integrationsApi, 'reconnectMeli').mockResolvedValue({ authorizationUrl: 'https://ml/r' })
+  vi.spyOn(integrationsApi, 'nuvemshopStores').mockResolvedValue([])
+  vi.spyOn(integrationsApi, 'authorizeNuvemshop').mockResolvedValue({
+    authorizationUrl: 'https://nuvem/a',
+  })
   vi.stubGlobal('location', { ...window.location, assign, hostname: 'app.test' })
 })
 
@@ -102,5 +106,64 @@ describe('IntegrationsPage (Mercado Livre)', () => {
     vi.mocked(integrationsApi.meliAccounts).mockResolvedValue([account({ mercadoEnvios: false })])
     renderPage()
     expect(await screen.findByText(/Esta conta está sem Mercado Envios/)).toBeInTheDocument()
+  })
+})
+
+function store(overrides: Partial<NuvemshopStore>): NuvemshopStore {
+  return {
+    storeId: '900',
+    name: 'Minha Nuvem',
+    url: 'https://minhanuvem.lojavirtualnuvem.com.br',
+    status: 'active',
+    connectedAt: '2026-12-01T10:00:00Z',
+    disconnectedAt: null,
+    disconnectReason: null,
+    webhooksRegistered: true,
+    ...overrides,
+  }
+}
+
+describe('IntegrationsPage (Nuvemshop)', () => {
+  it('sem lojas: Conectar abre a autorização da Nuvemshop', async () => {
+    const { user } = renderPage()
+    expect(await screen.findByText('Nenhuma loja conectada.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Conectar' }))
+    expect(integrationsApi.authorizeNuvemshop).toHaveBeenCalled()
+    expect(integrationsApi.authorizeMeli).not.toHaveBeenCalled()
+    expect(assign).toHaveBeenCalledWith('https://nuvem/a')
+  })
+
+  it('lista a loja conectada e a desinstalada, que reconecta pelo mesmo fluxo', async () => {
+    vi.mocked(integrationsApi.nuvemshopStores).mockResolvedValue([
+      store({}),
+      store({
+        storeId: '901',
+        name: 'Loja Antiga',
+        status: 'disconnected',
+        disconnectedAt: '2026-12-02T10:00:00Z',
+        disconnectReason: 'revoked',
+      }),
+    ])
+    const { user } = renderPage()
+
+    expect(await screen.findByText('Minha Nuvem')).toBeInTheDocument()
+    expect(screen.getByText(/O app foi desinstalado na Nuvemshop/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Conectar outra loja' })).toBeInTheDocument()
+
+    // O ML do beforeEach também tem uma conta desconectada: o último Reconectar é o da loja.
+    const reconnect = screen.getAllByRole('button', { name: 'Reconectar' }).at(-1)
+    await user.click(reconnect as HTMLElement)
+    expect(integrationsApi.authorizeNuvemshop).toHaveBeenCalled()
+  })
+
+  it('avisa quando o aviso de desinstalação não foi cadastrado', async () => {
+    vi.mocked(integrationsApi.nuvemshopStores).mockResolvedValue([
+      store({ webhooksRegistered: false }),
+    ])
+    renderPage()
+    expect(
+      await screen.findByText(/Não foi possível cadastrar o aviso de desinstalação/),
+    ).toBeInTheDocument()
   })
 })
