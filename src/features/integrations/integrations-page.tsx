@@ -42,6 +42,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { BlingOrders } from './bling-orders'
 import { BlingProducts } from './bling-products'
 import {
   blingCallbackMessage,
@@ -724,6 +725,7 @@ function BlingAccountRow({
         )}
       </Can>
       {isActive && <BlingProducts companyId={account.companyId} />}
+      {isActive && <BlingOrders companyId={account.companyId} />}
 
       <AlertDialog open={confirming} onOpenChange={(open) => !busy && setConfirming(open)}>
         <AlertDialogContent>

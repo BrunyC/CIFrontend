@@ -91,6 +91,20 @@ beforeEach(() => {
     retrying: 0,
     problems: [],
   })
+  vi.spyOn(integrationsApi, 'blingOrderSync').mockResolvedValue({
+    enabled: false,
+    startedAt: null,
+    counts: { pending: 0, waiting: 0, synced: 0, error: 0, skipped: 0 },
+    retrying: 0,
+    problems: [],
+  })
+  vi.spyOn(integrationsApi, 'setBlingOrderSync').mockResolvedValue({
+    enabled: true,
+    startedAt: '2026-12-17T20:00:00Z',
+    counts: { pending: 0, waiting: 0, synced: 0, error: 0, skipped: 0 },
+    retrying: 0,
+    problems: [],
+  })
   vi.spyOn(integrationsApi, 'startBlingProductSync').mockResolvedValue({ queued: 4 })
   vi.spyOn(integrationsApi, 'authorizeBling').mockResolvedValue({
     authorizationUrl: 'https://bling/a',
@@ -337,6 +351,43 @@ describe('IntegrationsPage (Bling)', () => {
 
     expect(await screen.findByText(/Os produtos ainda não foram enviados/)).toBeInTheDocument()
     expect(integrationsApi.blingStockSync).not.toHaveBeenCalled()
+  })
+
+  it('pedidos: Enviar pedidos ao Bling liga o envio dos pedidos novos', async () => {
+    vi.mocked(integrationsApi.blingAccounts).mockResolvedValue([blingAccount({})])
+    const { user } = renderPage()
+
+    expect(await screen.findByText(/Os pedidos não vão ao Bling/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Enviar pedidos ao Bling' }))
+    expect(integrationsApi.setBlingOrderSync).toHaveBeenCalledWith('555', true)
+    expect(await screen.findByText(/Pedidos vão ao Bling desde/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Parar envio de pedidos' })).toBeInTheDocument()
+  })
+
+  it('pedidos: situação, aguardando pagamento e pedidos recusados', async () => {
+    vi.mocked(integrationsApi.blingAccounts).mockResolvedValue([blingAccount({})])
+    vi.mocked(integrationsApi.blingOrderSync).mockResolvedValue({
+      enabled: true,
+      startedAt: '2026-12-17T20:00:00Z',
+      counts: { pending: 0, waiting: 1, synced: 3, error: 1, skipped: 2 },
+      retrying: 0,
+      problems: [
+        {
+          orderId: 'o9',
+          orderNumber: 21,
+          status: 'error',
+          message: 'Bling respondeu 400: contato inválido',
+        },
+      ],
+    })
+    renderPage()
+
+    expect(
+      await screen.findByText(/3 no Bling · 1 aguardando pagamento · 1 com erro/),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Ver 1 pedido com pendência')).toBeInTheDocument()
+    expect(screen.getByText('Pedido #21')).toBeInTheDocument()
+    expect(screen.getByText(/contato inválido/)).toBeInTheDocument()
   })
 
   it('envio em andamento: barra com X de Y, aviso de nova tentativa e botão travado', async () => {
