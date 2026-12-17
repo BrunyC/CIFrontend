@@ -4,19 +4,9 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { ApiError } from '@/lib/api'
 import { logisticLabel } from '@/features/shipping/shipping'
+import { DispatchDialog } from './dispatch-dialog'
 import type { OrderDetail } from './orders-api'
 import {
   nextShipmentSteps,
@@ -115,86 +105,5 @@ export function NuvemshopShipmentCard({ order }: { order: OrderDetail }) {
         onConfirm={(input) => void update({ step: 'dispatched', ...input })}
       />
     </Card>
-  )
-}
-
-function DispatchDialog({
-  open,
-  pending,
-  onCancel,
-  onConfirm,
-}: {
-  open: boolean
-  pending: boolean
-  onCancel: () => void
-  onConfirm: (input: Omit<ShipmentUpdateInput, 'step'>) => void
-}) {
-  const [code, setCode] = useState('')
-  const [url, setUrl] = useState('')
-  const [notify, setNotify] = useState(true)
-  const urlInvalid = !!url.trim() && !/^https?:\/\/\S+$/i.test(url.trim())
-  return (
-    <Dialog open={open} onOpenChange={(o) => !o && !pending && onCancel()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Despachar o pedido?</DialogTitle>
-          <DialogDescription>
-            O envio é marcado como despachado na Nuvemshop. Informe o rastreio para o comprador
-            acompanhar.
-          </DialogDescription>
-        </DialogHeader>
-        <Field>
-          <FieldLabel htmlFor="dispatch-code">Código de rastreio</FieldLabel>
-          <Input
-            id="dispatch-code"
-            maxLength={100}
-            placeholder="Ex.: AA123456789BR"
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-          />
-        </Field>
-        <Field data-invalid={urlInvalid || undefined}>
-          <FieldLabel htmlFor="dispatch-url">Link de rastreio (opcional)</FieldLabel>
-          <Input
-            id="dispatch-url"
-            type="url"
-            maxLength={500}
-            placeholder="https://"
-            aria-invalid={urlInvalid || undefined}
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-          />
-          {urlInvalid && <FieldDescription>Use um link completo, com https://</FieldDescription>}
-        </Field>
-        <Field orientation="horizontal">
-          <Checkbox
-            id="dispatch-notify"
-            checked={notify}
-            onCheckedChange={(c) => setNotify(c === true)}
-          />
-          <FieldLabel htmlFor="dispatch-notify" className="font-normal">
-            Avisar o comprador por e-mail
-          </FieldLabel>
-        </Field>
-        <DialogFooter>
-          <Button variant="outline" onClick={onCancel} disabled={pending}>
-            Voltar
-          </Button>
-          <Button
-            disabled={pending || urlInvalid}
-            onClick={() =>
-              onConfirm({
-                ...(code.trim() && { trackingCode: code.trim() }),
-                ...(url.trim() && { trackingUrl: url.trim() }),
-                notifyCustomer: notify,
-              })
-            }
-          >
-            {pending && <LoaderCircle className="animate-spin" />}
-            Despachar
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   )
 }
