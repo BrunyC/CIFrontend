@@ -58,14 +58,43 @@ describe('attentionItems', () => {
     ])
   })
 
-  it('sem conta do ML ativa: pede para conectar primeiro', () => {
-    expect(attentionItems({ meliAccounts: [] })[0]).toMatchObject({
-      id: 'meli',
-      label: 'Conecte sua conta do Mercado Livre',
-    })
-    expect(attentionItems({ meliAccounts: [{ status: 'disconnected' }] })[0].label).toBe(
-      'Conta do Mercado Livre desconectada',
+  it('sem nenhum canal ligado: pede para conectar um primeiro', () => {
+    expect(attentionItems({ meliAccounts: [], nuvemshopStores: [] })).toEqual([
+      expect.objectContaining({
+        id: 'channels',
+        label: 'Conecte um canal de venda (Mercado Livre ou Nuvemshop)',
+        to: '/integracoes',
+        tone: 'urgent',
+      }),
+    ])
+    // Só a Nuvemshop ligada: não cobra o Mercado Livre (e vice-versa).
+    expect(attentionItems({ meliAccounts: [], nuvemshopStores: [{ status: 'active' }] })).toEqual(
+      [],
     )
+    expect(attentionItems({ meliAccounts: [{ status: 'active' }], nuvemshopStores: [] })).toEqual(
+      [],
+    )
+    // Enquanto um dos dois carrega, não pede.
+    expect(attentionItems({ meliAccounts: [] })).toEqual([])
+  })
+
+  it('canal sem nenhuma conta ativa avisa a desconexão', () => {
+    expect(
+      attentionItems({
+        meliAccounts: [{ status: 'disconnected' }],
+        nuvemshopStores: [{ status: 'disconnected' }, { status: 'disconnected' }],
+      }).map((i) => [i.id, i.label, i.count]),
+    ).toEqual([
+      ['meli', 'Conta do Mercado Livre desconectada', 1],
+      ['nuvemshop', 'Loja da Nuvemshop desconectada', 2],
+    ])
+    // Outra loja ativa: a desconectada não é urgente.
+    expect(
+      attentionItems({
+        meliAccounts: [{ status: 'active' }],
+        nuvemshopStores: [{ status: 'active' }, { status: 'disconnected' }],
+      }),
+    ).toEqual([])
   })
 
   it('anúncios recusados pelo ML levam à lista filtrada dos publicados', () => {

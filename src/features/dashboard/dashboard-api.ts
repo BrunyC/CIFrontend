@@ -94,7 +94,61 @@ export interface AttentionSources {
   /** Anúncios publicados alterados direto no ML (preço ou situação). */
   listingsChanged?: number
   /** Contas do ML: undefined enquanto carrega. */
-  meliAccounts?: Array<{ status: 'active' | 'disconnected' }>
+  meliAccounts?: ChannelConnection[]
+  /** Lojas da Nuvemshop: undefined enquanto carrega. */
+  nuvemshopStores?: ChannelConnection[]
+}
+
+interface ChannelConnection {
+  status: 'active' | 'disconnected'
+}
+
+/** Desconectadas, quando o canal ficou sem nenhuma ativa (senão 0). */
+function droppedConnections(connections: ChannelConnection[]): number {
+  if (connections.some((c) => c.status === 'active')) return 0
+  return connections.length
+}
+
+/**
+ * Canais de venda: sem nenhum ligado, pede para conectar um (só depois de
+ * carregar os dois); canal que caiu (nenhuma conta ativa) avisa à parte.
+ */
+function channelItems(s: AttentionSources): AttentionItem[] {
+  const meli = s.meliAccounts
+  const nuvemshop = s.nuvemshopStores
+  if (meli && nuvemshop && meli.length === 0 && nuvemshop.length === 0) {
+    return [
+      {
+        id: 'channels',
+        label: 'Conecte um canal de venda (Mercado Livre ou Nuvemshop)',
+        count: 1,
+        to: '/integracoes',
+        tone: 'urgent',
+      },
+    ]
+  }
+  const items: AttentionItem[] = []
+  const meliDropped = meli ? droppedConnections(meli) : 0
+  if (meliDropped > 0) {
+    items.push({
+      id: 'meli',
+      label: 'Conta do Mercado Livre desconectada',
+      count: meliDropped,
+      to: '/integracoes',
+      tone: 'urgent',
+    })
+  }
+  const nuvemshopDropped = nuvemshop ? droppedConnections(nuvemshop) : 0
+  if (nuvemshopDropped > 0) {
+    items.push({
+      id: 'nuvemshop',
+      label: 'Loja da Nuvemshop desconectada',
+      count: nuvemshopDropped,
+      to: '/integracoes',
+      tone: 'urgent',
+    })
+  }
+  return items
 }
 
 /**
@@ -230,24 +284,7 @@ export function attentionItems(s: AttentionSources): AttentionItem[] {
       tone: 'info',
     },
   ]
-  const accounts = s.meliAccounts
-  if (accounts) {
-    const disconnected = accounts.filter((a) => a.status === 'disconnected').length
-    const active = accounts.length - disconnected
-    if (active === 0) {
-      items.unshift({
-        id: 'meli',
-        label:
-          accounts.length === 0
-            ? 'Conecte sua conta do Mercado Livre'
-            : 'Conta do Mercado Livre desconectada',
-        count: accounts.length === 0 ? 1 : disconnected,
-        to: '/integracoes',
-        tone: 'urgent',
-      })
-    }
-  }
-  return items.filter((i) => i.count > 0)
+  return [...channelItems(s), ...items].filter((i) => i.count > 0)
 }
 
 /** Teto "redondo" para a escala do gráfico (1, 2, 2,5, 5 × 10ⁿ). */

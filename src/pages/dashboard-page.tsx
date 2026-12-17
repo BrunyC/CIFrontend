@@ -34,7 +34,7 @@ import {
 import { SalesChart } from '@/features/dashboard/sales-chart'
 import { nfeApi } from '@/features/fiscal/nfe-api'
 import { cancellableCount } from '@/features/fiscal/invoice'
-import { useMeliAccounts } from '@/features/integrations/use-integrations'
+import { useMeliAccounts, useNuvemshopStores } from '@/features/integrations/use-integrations'
 import { inventoryApi } from '@/features/inventory/inventory-api'
 import { listingsApi } from '@/features/listings/listings-api'
 import { OrderStatusBadge } from '@/features/orders/order-status-badge'
@@ -301,6 +301,7 @@ function AttentionCard({ dashboard }: { dashboard?: OrdersDashboard }) {
     queryFn: ({ signal }) => listingsApi.list({ pageSize: 1 }, signal),
   })
   const accounts = useMeliAccounts()
+  const stores = useNuvemshopStores()
 
   const loading = !dashboard || statusCounts.isPending
   const items = attentionItems({
@@ -322,6 +323,7 @@ function AttentionCard({ dashboard }: { dashboard?: OrdersDashboard }) {
     listingsRejected: listings.data?.scopeCounts.rejected,
     listingsChanged: listings.data?.scopeCounts.changed,
     meliAccounts: accounts.data,
+    nuvemshopStores: stores.data,
   })
 
   return (
