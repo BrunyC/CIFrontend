@@ -6,6 +6,8 @@ export const integrationKeys = {
   meliAccounts: () => [...integrationKeys.all, 'mercadolivre', 'accounts'] as const,
   nuvemshopStores: () => [...integrationKeys.all, 'nuvemshop', 'stores'] as const,
   blingAccounts: () => [...integrationKeys.all, 'bling', 'accounts'] as const,
+  blingProductSync: (companyId: string) =>
+    [...integrationKeys.all, 'bling', 'products', companyId] as const,
 }
 
 export function useMeliAccounts() {
@@ -29,5 +31,14 @@ export function useBlingAccounts() {
   return useQuery({
     queryKey: integrationKeys.blingAccounts(),
     queryFn: ({ signal }) => integrationsApi.blingAccounts(signal),
+  })
+}
+
+export function useBlingProductSync(companyId: string) {
+  return useQuery({
+    queryKey: integrationKeys.blingProductSync(companyId),
+    queryFn: ({ signal }) => integrationsApi.blingProductSync(companyId, signal),
+    // Produtos na fila: acompanha até terminar.
+    refetchInterval: (query) => ((query.state.data?.counts.pending ?? 0) > 0 ? 3000 : false),
   })
 }
