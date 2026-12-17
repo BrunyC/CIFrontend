@@ -85,6 +85,12 @@ beforeEach(() => {
     retrying: 0,
     problems: [],
   })
+  vi.spyOn(integrationsApi, 'blingStockSync').mockResolvedValue({
+    deposit: null,
+    counts: { pending: 0, synced: 0, error: 0, skipped: 0 },
+    retrying: 0,
+    problems: [],
+  })
   vi.spyOn(integrationsApi, 'startBlingProductSync').mockResolvedValue({ queued: 4 })
   vi.spyOn(integrationsApi, 'authorizeBling').mockResolvedValue({
     authorizationUrl: 'https://bling/a',
@@ -281,6 +287,56 @@ describe('IntegrationsPage (Bling)', () => {
     expect(screen.getByText(/Envio concluído/)).toBeInTheDocument()
     expect(screen.getByText('Ver os 2 produtos com pendência')).toBeInTheDocument()
     expect(screen.getByText(/NCM inválido/)).toBeInTheDocument()
+  })
+
+  it('estoque: saldo em dia no depósito e SKUs recusados', async () => {
+    vi.mocked(integrationsApi.blingAccounts).mockResolvedValue([blingAccount({})])
+    vi.mocked(integrationsApi.blingProductSync).mockResolvedValue({
+      enabled: true,
+      run: { startedAt: '2026-12-17T12:00:00Z', total: 3 },
+      counts: { pending: 0, synced: 3, error: 0, skipped: 0 },
+      retrying: 0,
+      problems: [],
+    })
+    vi.mocked(integrationsApi.blingStockSync).mockResolvedValue({
+      deposit: { id: 9, name: 'Geral' },
+      counts: { pending: 0, synced: 4, error: 1, skipped: 1 },
+      retrying: 0,
+      problems: [
+        {
+          variantId: 'v1',
+          sku: 'CAM-P',
+          productName: 'Camiseta',
+          status: 'error',
+          message: 'Bling respondeu 400: produto sem controle de estoque',
+        },
+        {
+          variantId: 'v2',
+          sku: 'KIT-1',
+          productName: 'Kit',
+          status: 'skipped',
+          message: 'Produto ainda não está no Bling',
+        },
+      ],
+    })
+    renderPage()
+
+    expect(
+      await screen.findByText(
+        /Estoque: saldo de 4 SKUs em dia no Bling no depósito "Geral" · 1 com erro/,
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Ver 1 SKU com saldo pendente')).toBeInTheDocument()
+    expect(screen.getByText(/sem controle de estoque/)).toBeInTheDocument()
+    expect(screen.queryByText('KIT-1')).not.toBeInTheDocument()
+  })
+
+  it('estoque só aparece depois do primeiro envio de produtos', async () => {
+    vi.mocked(integrationsApi.blingAccounts).mockResolvedValue([blingAccount({})])
+    renderPage()
+
+    expect(await screen.findByText(/Os produtos ainda não foram enviados/)).toBeInTheDocument()
+    expect(integrationsApi.blingStockSync).not.toHaveBeenCalled()
   })
 
   it('envio em andamento: barra com X de Y, aviso de nova tentativa e botão travado', async () => {

@@ -8,6 +8,8 @@ export const integrationKeys = {
   blingAccounts: () => [...integrationKeys.all, 'bling', 'accounts'] as const,
   blingProductSync: (companyId: string) =>
     [...integrationKeys.all, 'bling', 'products', companyId] as const,
+  blingStockSync: (companyId: string) =>
+    [...integrationKeys.all, 'bling', 'stock', companyId] as const,
 }
 
 export function useMeliAccounts() {
@@ -39,6 +41,15 @@ export function useBlingProductSync(companyId: string) {
     queryKey: integrationKeys.blingProductSync(companyId),
     queryFn: ({ signal }) => integrationsApi.blingProductSync(companyId, signal),
     // Produtos na fila: acompanha até terminar.
+    refetchInterval: (query) => ((query.state.data?.counts.pending ?? 0) > 0 ? 3000 : false),
+  })
+}
+
+export function useBlingStockSync(companyId: string) {
+  return useQuery({
+    queryKey: integrationKeys.blingStockSync(companyId),
+    queryFn: ({ signal }) => integrationsApi.blingStockSync(companyId, signal),
+    // Saldos na fila: acompanha até terminar.
     refetchInterval: (query) => ((query.state.data?.counts.pending ?? 0) > 0 ? 3000 : false),
   })
 }
