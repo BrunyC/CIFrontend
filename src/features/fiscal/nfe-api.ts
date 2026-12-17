@@ -67,6 +67,8 @@ export interface NfePreview {
   items: NfePreviewItem[]
   totals: { products: number; shipping: number; discount: number; total: number }
   additionalInfo: string | null
+  /** Venda na loja própria (Nuvemshop): a nota diz "sem intermediador". */
+  saleIntermediary?: 'none' | null
 }
 
 export interface NfePendingOrder {
