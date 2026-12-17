@@ -21,6 +21,7 @@ import { ProductThumbnail } from '@/components/product-thumbnail'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useCan } from '@/features/auth/permissions'
 import { useAuth } from '@/features/auth/use-auth'
 import { catalogApi } from '@/features/catalog/catalog-api'
 import {
@@ -40,6 +41,7 @@ import { listingsApi } from '@/features/listings/listings-api'
 import { OrderStatusBadge } from '@/features/orders/order-status-badge'
 import { CHANNEL_LABELS } from '@/features/orders/order-status'
 import { ordersApi } from '@/features/orders/orders-api'
+import { privacyApi, privacyKeys } from '@/features/privacy/privacy-api'
 import { formatMoney } from '@/lib/money'
 import { cn } from '@/lib/utils'
 
@@ -302,6 +304,12 @@ function AttentionCard({ dashboard }: { dashboard?: OrdersDashboard }) {
   })
   const accounts = useMeliAccounts()
   const stores = useNuvemshopStores()
+  const canEditCompany = useCan('company.edit')
+  const privacy = useQuery({
+    queryKey: privacyKeys.all,
+    queryFn: ({ signal }) => privacyApi.list(signal),
+    enabled: canEditCompany,
+  })
 
   const loading = !dashboard || statusCounts.isPending
   const items = attentionItems({
@@ -324,6 +332,7 @@ function AttentionCard({ dashboard }: { dashboard?: OrdersDashboard }) {
     listingsChanged: listings.data?.scopeCounts.changed,
     meliAccounts: accounts.data,
     nuvemshopStores: stores.data,
+    privacyPending: privacy.data?.pending,
   })
 
   return (

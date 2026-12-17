@@ -1,4 +1,4 @@
-import { Building2, ChevronsUpDown, LogOut, UserPen, Users } from 'lucide-react'
+import { Building2, ChevronsUpDown, LogOut, ShieldCheck, UserPen, Users } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
@@ -9,6 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { can } from '@/features/auth/permissions'
 import { useAuth } from '@/features/auth/use-auth'
 import { canManageTeam } from '@/features/team/team'
 
@@ -52,6 +53,12 @@ export function UserMenu() {
           <Building2 />
           Dados da empresa
         </DropdownMenuItem>
+        {can(me, 'company.edit') && (
+          <DropdownMenuItem onSelect={() => navigate('/privacidade-dos-compradores')}>
+            <ShieldCheck />
+            Privacidade dos compradores
+          </DropdownMenuItem>
+        )}
         {canManageTeam(me.user.role) && (
           <DropdownMenuItem onSelect={() => navigate('/usuarios')}>
             <Users />
