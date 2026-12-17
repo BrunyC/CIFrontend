@@ -10,6 +10,8 @@ export const integrationKeys = {
     [...integrationKeys.all, 'bling', 'products', companyId] as const,
   blingStockSync: (companyId: string) =>
     [...integrationKeys.all, 'bling', 'stock', companyId] as const,
+  blingOrderSync: (companyId: string) =>
+    [...integrationKeys.all, 'bling', 'orders', companyId] as const,
 }
 
 export function useMeliAccounts() {
@@ -50,6 +52,15 @@ export function useBlingStockSync(companyId: string) {
     queryKey: integrationKeys.blingStockSync(companyId),
     queryFn: ({ signal }) => integrationsApi.blingStockSync(companyId, signal),
     // Saldos na fila: acompanha até terminar.
+    refetchInterval: (query) => ((query.state.data?.counts.pending ?? 0) > 0 ? 3000 : false),
+  })
+}
+
+export function useBlingOrderSync(companyId: string) {
+  return useQuery({
+    queryKey: integrationKeys.blingOrderSync(companyId),
+    queryFn: ({ signal }) => integrationsApi.blingOrderSync(companyId, signal),
+    // Pedidos na fila: acompanha até terminar.
     refetchInterval: (query) => ((query.state.data?.counts.pending ?? 0) > 0 ? 3000 : false),
   })
 }

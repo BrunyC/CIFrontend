@@ -94,6 +94,22 @@ export interface BlingStockSync {
   }>
 }
 
+/** Pedidos da plataforma levados ao Bling como pedidos de venda. */
+export interface BlingOrderSync {
+  enabled: boolean
+  /** Pedidos criados a partir daqui vão ao Bling. */
+  startedAt: string | null
+  counts: { pending: number; waiting: number; synced: number; error: number; skipped: number }
+  /** Na fila esperando nova tentativa (o Bling falhou ou a conta caiu). */
+  retrying: number
+  problems: Array<{
+    orderId: string
+    orderNumber: number
+    status: 'error' | 'retrying'
+    message: string
+  }>
+}
+
 export const integrationsApi = {
   meliAccounts: (signal?: AbortSignal) =>
     api<MeliAccount[]>('/integrations/mercadolivre/accounts', { signal }),
@@ -164,6 +180,18 @@ export const integrationsApi = {
     api<BlingStockSync>(`/integrations/bling/accounts/${encodeURIComponent(companyId)}/stock`, {
       signal,
     }),
+
+  blingOrderSync: (companyId: string, signal?: AbortSignal) =>
+    api<BlingOrderSync>(`/integrations/bling/accounts/${encodeURIComponent(companyId)}/orders`, {
+      signal,
+    }),
+
+  /** Liga (pedidos criados a partir de agora vão ao Bling) ou desliga o envio. */
+  setBlingOrderSync: (companyId: string, enabled: boolean) =>
+    api<BlingOrderSync>(
+      `/integrations/bling/accounts/${encodeURIComponent(companyId)}/orders/${enabled ? 'enable' : 'disable'}`,
+      { method: 'POST' },
+    ),
 
   /** Liga o envio automático e põe todos os produtos na fila. */
   startBlingProductSync: (companyId: string) =>
