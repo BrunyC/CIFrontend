@@ -58,6 +58,17 @@ describe('attentionItems', () => {
     ])
   })
 
+  it('pedidos de dados de comprador (LGPD) a entregar são urgentes', () => {
+    expect(attentionItems({ privacyPending: 2 })).toEqual([
+      expect.objectContaining({
+        id: 'privacy',
+        count: 2,
+        to: '/privacidade-dos-compradores',
+        tone: 'urgent',
+      }),
+    ])
+  })
+
   it('sem nenhum canal ligado: pede para conectar um primeiro', () => {
     expect(attentionItems({ meliAccounts: [], nuvemshopStores: [] })).toEqual([
       expect.objectContaining({

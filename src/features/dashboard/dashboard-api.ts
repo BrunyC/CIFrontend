@@ -97,6 +97,8 @@ export interface AttentionSources {
   meliAccounts?: ChannelConnection[]
   /** Lojas da Nuvemshop: undefined enquanto carrega. */
   nuvemshopStores?: ChannelConnection[]
+  /** Pedidos de dados de comprador (LGPD) a entregar (só quem altera a empresa vê). */
+  privacyPending?: number
 }
 
 interface ChannelConnection {
@@ -157,6 +159,13 @@ function channelItems(s: AttentionSources): AttentionItem[] {
  */
 export function attentionItems(s: AttentionSources): AttentionItem[] {
   const items: AttentionItem[] = [
+    {
+      id: 'privacy',
+      label: 'Pedidos de dados de comprador (LGPD) para entregar',
+      count: s.privacyPending ?? 0,
+      to: '/privacidade-dos-compradores',
+      tone: 'urgent',
+    },
     {
       id: 'stock-shortage',
       label: 'Vendas sem estoque suficiente',
