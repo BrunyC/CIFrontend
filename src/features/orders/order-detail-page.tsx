@@ -741,7 +741,9 @@ function ChannelCard({ order, url }: { order: OrderDetail; url: string | null })
           )}
           {fees && (
             <>
-              <dt className="text-muted-foreground">Tarifa de venda</dt>
+              <dt className="text-muted-foreground">
+                {order.channel === 'nuvemshop' ? 'Tarifas do pagamento' : 'Tarifa de venda'}
+              </dt>
               <dd className="text-right tabular-nums">{formatMoney(-fees.saleFee)}</dd>
               {fees.shippingCost > 0 && (
                 <>
@@ -763,6 +765,12 @@ function ChannelCard({ order, url }: { order: OrderDetail; url: string | null })
               <dd className="text-right font-medium tabular-nums">
                 {formatMoney(order.payout.net)}
               </dd>
+              {!order.payout.releaseDate && !order.payout.released && (
+                <>
+                  <dt className="text-muted-foreground">Disponível em</dt>
+                  <dd className="text-right text-muted-foreground">não informado</dd>
+                </>
+              )}
               {order.payout.releaseDate && (
                 <>
                   <dt className="text-muted-foreground">
