@@ -494,6 +494,9 @@ function NfePreviewDialog({
               }
               wide
             />
+            {preview.saleIntermediary === 'none' && (
+              <Info label="Intermediador" value="Sem intermediador (venda na loja própria)" wide />
+            )}
           </dl>
 
           <div className="grid gap-6 sm:grid-cols-2">
