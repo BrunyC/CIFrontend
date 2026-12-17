@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { useCan } from '@/features/auth/permissions'
 import { ApiError } from '@/lib/api'
 import { integrationsApi, type BlingProductSync } from './integrations-api'
+import { BlingStock } from './bling-stock'
 import { integrationKeys, useBlingProductSync } from './use-integrations'
 
 const TIME = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
@@ -110,6 +111,7 @@ export function BlingProducts({ companyId }: { companyId: string }) {
           </ul>
         </details>
       )}
+      {data.enabled && <BlingStock companyId={companyId} />}
     </div>
   )
 }

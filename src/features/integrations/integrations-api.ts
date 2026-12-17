@@ -77,6 +77,23 @@ export interface BlingProductSync {
   }>
 }
 
+/** Saldo enviado ao Bling (o estoque da plataforma manda; o Bling só recebe). */
+export interface BlingStockSync {
+  /** Depósito do Bling que recebe o saldo (null até o primeiro envio). */
+  deposit: { id: number; name: string } | null
+  counts: { pending: number; synced: number; error: number; skipped: number }
+  /** Na fila esperando nova tentativa (o Bling falhou ou a conta caiu). */
+  retrying: number
+  /** Recusados, SKUs que ainda não estão no Bling ou esperando nova tentativa. */
+  problems: Array<{
+    variantId: string
+    sku: string
+    productName: string
+    status: 'error' | 'skipped' | 'retrying'
+    message: string
+  }>
+}
+
 export const integrationsApi = {
   meliAccounts: (signal?: AbortSignal) =>
     api<MeliAccount[]>('/integrations/mercadolivre/accounts', { signal }),
@@ -142,6 +159,11 @@ export const integrationsApi = {
       `/integrations/bling/accounts/${encodeURIComponent(companyId)}/products`,
       { signal },
     ),
+
+  blingStockSync: (companyId: string, signal?: AbortSignal) =>
+    api<BlingStockSync>(`/integrations/bling/accounts/${encodeURIComponent(companyId)}/stock`, {
+      signal,
+    }),
 
   /** Liga o envio automático e põe todos os produtos na fila. */
   startBlingProductSync: (companyId: string) =>
