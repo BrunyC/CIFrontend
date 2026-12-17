@@ -21,7 +21,7 @@ import {
   TriangleAlert,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { ChannelBadge } from '@/components/channel-badge'
 import { ColumnHeader } from '@/components/column-header'
@@ -99,6 +99,8 @@ import {
 import { ListingStatusBadge } from './listing-status-badge'
 import { ReadinessBadge } from './readiness-badge'
 import { BulkPublishDialog } from './bulk-publish-dialog'
+import { ChannelTabs, SoonTag } from './channel-tabs'
+import { NuvemshopListings } from './nuvemshop-listings'
 import { listingChangedOnMl } from './ml-changes'
 import { isReadyRow } from './publication'
 
@@ -131,7 +133,7 @@ const STATE_LABELS: Record<string, string> = {
 /** `?status=publicados` mostra os publicados; sem o parâmetro, os rascunhos. */
 const SCOPE_PARAM: Record<string, ListingScope> = { publicados: 'published' }
 
-/** Canal da lista. Por enquanto só o Mercado Livre tem anúncios (a Shopee aparece como "em breve"). */
+/** Canal desta lista (a Nuvemshop tem a sua, em nuvemshop-listings). */
 const CHANNEL: SalesChannel = 'mercadolivre'
 
 /**
@@ -140,6 +142,12 @@ const CHANNEL: SalesChannel = 'mercadolivre'
  * outros canais.
  */
 export function ListingsPage() {
+  const [params] = useSearchParams()
+  return params.get('canal') === 'nuvemshop' ? <NuvemshopListings /> : <MeliListings />
+}
+
+/** Anúncios do Mercado Livre: rascunhos e publicados. */
+function MeliListings() {
   const [params, updateParams] = useUrlFilters()
   const { search, setSearch } = useUrlSearch(params, updateParams)
   const queryClient = useQueryClient()
@@ -384,18 +392,7 @@ export function ListingsPage() {
       />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6">
-        <ScopeTabs label="Canal" value={CHANNEL}>
-          {SALES_CHANNEL_ORDER.map((id) => {
-            const info = SALES_CHANNELS[id]
-            return (
-              <TabsTrigger key={id} value={id} disabled={!info.available}>
-                <span className={`size-2 rounded-full ${info.colorClass}`} aria-hidden />
-                {info.label}
-                {!info.available && <SoonTag />}
-              </TabsTrigger>
-            )
-          })}
-        </ScopeTabs>
+        <ChannelTabs value={CHANNEL} />
         <ScopeTabs
           label="Status"
           value={scope}
@@ -1203,14 +1200,6 @@ function ShippingLabel({ free }: { free: boolean }) {
     <Badge className="bg-success text-success-foreground">Grátis</Badge>
   ) : (
     <span className="text-sm whitespace-nowrap text-muted-foreground">Pago pelo comprador</span>
-  )
-}
-
-function SoonTag() {
-  return (
-    <span className="rounded-full bg-warning/20 px-1.5 py-px text-[0.65rem] font-medium text-warning-foreground">
-      Em breve
-    </span>
   )
 }
 

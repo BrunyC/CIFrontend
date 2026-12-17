@@ -67,3 +67,82 @@ export const nuvemshopApi = {
   remove: (productId: string, storeId: string) =>
     api<void>(path(productId, storeId), { method: 'DELETE' }),
 }
+
+/** Situações da lista de anúncios ("na fila" junta o que espera e o que está sendo enviado). */
+export type NuvemshopListingStatusFilter = 'queued' | 'error' | 'outdated' | 'published'
+
+export type NuvemshopListingStatus = NuvemshopListingStatusFilter | 'publishing'
+
+/** Produto publicado numa loja, como a aba Anúncios mostra. */
+export interface NuvemshopListingRow {
+  productId: string
+  storeId: string
+  storeName: string
+  /** null = produto apagado do catálogo. */
+  productName: string | null
+  imageUrl: string | null
+  skus: string[]
+  /** Faixa de preço enviada à loja (centavos). */
+  priceMin: number | null
+  priceMax: number | null
+  /** Soma do último estoque enviado. */
+  stock: number | null
+  /** Variantes cujo estoque a loja recusou. */
+  stockErrors: number
+  status: NuvemshopListingStatus
+  queued: 'publish' | 'remove' | null
+  url: string | null
+  syncedAt: string | null
+  error: string | null
+}
+
+export interface NuvemshopListingsPage {
+  items: NuvemshopListingRow[]
+  total: number
+  page: number
+  pageSize: number
+  counts: Record<NuvemshopListingStatusFilter | 'all', number>
+  /** Lojas do filtro: conectadas e as que ainda têm produtos publicados. */
+  stores: Array<{ storeId: string; name: string; connected: boolean }>
+}
+
+export interface NuvemshopListingsQuery {
+  storeId?: string
+  status?: NuvemshopListingStatusFilter
+  search?: string
+  page?: number
+  pageSize?: number
+}
+
+function listingsQueryString(query: NuvemshopListingsQuery): string {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== '') params.set(key, String(value))
+  }
+  const text = params.toString()
+  return text ? `?${text}` : ''
+}
+
+export const nuvemshopListingKeys = {
+  all: ['nuvemshop', 'listings'] as const,
+  list: (query: NuvemshopListingsQuery) => [...nuvemshopListingKeys.all, query] as const,
+}
+
+export const nuvemshopListingsApi = {
+  list: (query: NuvemshopListingsQuery, signal?: AbortSignal) =>
+    api<NuvemshopListingsPage>(`/nuvemshop/listings${listingsQueryString(query)}`, { signal }),
+
+  /** Publica (ou atualiza, se já estão na loja) em segundo plano. */
+  bulkPublish: (storeId: string, productIds: string[]) =>
+    api<{ queued: number }>('/nuvemshop/listings/bulk-publish', {
+      method: 'POST',
+      body: { storeId, productIds },
+    }),
+
+  /** Remove da loja em segundo plano. */
+  bulkRemove: (storeId: string, productIds: string[]) =>
+    api<{ queued: number }>('/nuvemshop/listings/bulk-remove', {
+      method: 'POST',
+      body: { storeId, productIds },
+    }),
+}
