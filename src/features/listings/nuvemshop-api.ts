@@ -10,6 +10,8 @@ export interface NuvemshopListing {
   outdated: boolean
   /** Publicação em andamento. */
   publishing: boolean
+  /** Visível na loja (oculto: a página existe, mas o comprador não vê). */
+  visible: boolean
   error: { message: string; at: string } | null
   variants: Array<{
     sku: string
@@ -59,9 +61,22 @@ export const nuvemshopApi = {
   product: (productId: string, signal?: AbortSignal) =>
     api<NuvemshopProductPublication>(path(productId), { signal }),
 
-  /** Publica o produto na loja ou atualiza o que já está lá (nome, preços, fotos, estoque). */
-  publish: (productId: string, storeId: string) =>
-    api<NuvemshopProductPublication>(`${path(productId, storeId)}/publish`, { method: 'POST' }),
+  /**
+   * Publica o produto na loja ou atualiza o que já está lá (nome, preços, fotos, estoque).
+   * `visible: false` cria oculto; sem ele, atualizar mantém a visibilidade da loja.
+   */
+  publish: (productId: string, storeId: string, options: { visible?: boolean } = {}) =>
+    api<NuvemshopProductPublication>(`${path(productId, storeId)}/publish`, {
+      method: 'POST',
+      body: options,
+    }),
+
+  /** Mostra ou oculta na loja o produto já publicado. */
+  setVisibility: (productId: string, storeId: string, visible: boolean) =>
+    api<NuvemshopProductPublication>(`${path(productId, storeId)}/visibility`, {
+      method: 'POST',
+      body: { visible },
+    }),
 
   /** Apaga o produto da loja. */
   remove: (productId: string, storeId: string) =>
@@ -90,6 +105,8 @@ export interface NuvemshopListingRow {
   /** Variantes cujo estoque a loja recusou. */
   stockErrors: number
   status: NuvemshopListingStatus
+  /** Visível na loja. */
+  visible: boolean
   queued: 'publish' | 'remove' | null
   url: string | null
   syncedAt: string | null
@@ -132,11 +149,14 @@ export const nuvemshopListingsApi = {
   list: (query: NuvemshopListingsQuery, signal?: AbortSignal) =>
     api<NuvemshopListingsPage>(`/nuvemshop/listings${listingsQueryString(query)}`, { signal }),
 
-  /** Publica (ou atualiza, se já estão na loja) em segundo plano. */
-  bulkPublish: (storeId: string, productIds: string[]) =>
+  /**
+   * Publica (ou atualiza, se já estão na loja) em segundo plano. `visible: false` cria
+   * ocultos os que ainda não estão na loja.
+   */
+  bulkPublish: (storeId: string, productIds: string[], options: { visible?: boolean } = {}) =>
     api<{ queued: number }>('/nuvemshop/listings/bulk-publish', {
       method: 'POST',
-      body: { storeId, productIds },
+      body: { storeId, productIds, ...options },
     }),
 
   /** Remove da loja em segundo plano. */

@@ -1,5 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ExternalLink, LoaderCircle, Store, Trash2, TriangleAlert, Upload } from 'lucide-react'
+import {
+  ExternalLink,
+  Eye,
+  EyeOff,
+  LoaderCircle,
+  Store,
+  Trash2,
+  TriangleAlert,
+  Upload,
+} from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
@@ -17,6 +26,8 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCan } from '@/features/auth/permissions'
 import { ApiError } from '@/lib/api'
@@ -153,8 +164,10 @@ function StoreRow({
   const queryClient = useQueryClient()
   const canPublish = useCan('listings.publish')
   const canClose = useCan('listings.close')
-  const [busy, setBusy] = useState<'publish' | 'remove' | null>(null)
+  const [busy, setBusy] = useState<'publish' | 'remove' | 'visibility' | null>(null)
   const [confirming, setConfirming] = useState(false)
+  /** Primeira publicação: criar oculto na loja. */
+  const [hidden, setHidden] = useState(false)
   const { listing } = store
   const status = publicationStatus(listing)
   const published = listing?.nuvemshopProductId != null
@@ -163,11 +176,38 @@ function StoreRow({
   async function publish() {
     setBusy('publish')
     try {
-      const view = await nuvemshopApi.publish(productId, store.storeId)
+      // Atualizar não mexe na visibilidade (o lojista pode ter mudado na loja).
+      const view = await nuvemshopApi.publish(
+        productId,
+        store.storeId,
+        published ? {} : { visible: !hidden },
+      )
       queryClient.setQueryData(nuvemshopKeys.product(productId), view)
-      toast.success(published ? 'Produto atualizado na loja' : 'Produto publicado na loja')
+      toast.success(
+        published
+          ? 'Produto atualizado na loja'
+          : hidden
+            ? 'Produto publicado oculto na loja'
+            : 'Produto publicado na loja',
+      )
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Não foi possível publicar na loja.')
+      void queryClient.invalidateQueries({ queryKey: nuvemshopKeys.product(productId) })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function setVisibility(visible: boolean) {
+    setBusy('visibility')
+    try {
+      const view = await nuvemshopApi.setVisibility(productId, store.storeId, visible)
+      queryClient.setQueryData(nuvemshopKeys.product(productId), view)
+      toast.success(visible ? 'Produto visível na loja' : 'Produto oculto na loja')
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.message : 'Não foi possível mudar a visibilidade na loja.',
+      )
       void queryClient.invalidateQueries({ queryKey: nuvemshopKeys.product(productId) })
     } finally {
       setBusy(null)
@@ -208,11 +248,22 @@ function StoreRow({
             <Store className="size-4 text-muted-foreground" aria-hidden />
             <span className="font-medium">{store.storeName}</span>
             <Badge variant={STATUS[status].variant}>{STATUS[status].label}</Badge>
+            {published && listing?.visible === false && (
+              <Badge variant="outline">
+                <EyeOff />
+                Oculto na loja
+              </Badge>
+            )}
             {!store.connected && <Badge variant="outline">Loja desconectada</Badge>}
           </div>
           {listing?.syncedAt && (
             <p className="text-sm text-muted-foreground">
               Enviado em {dateTime.format(new Date(listing.syncedAt))}
+            </p>
+          )}
+          {published && listing?.visible === false && (
+            <p className="text-sm text-muted-foreground">
+              A página existe na loja, mas não aparece para os compradores.
             </p>
           )}
           {status === 'outdated' && (
@@ -228,6 +279,24 @@ function StoreRow({
                 Ver na loja
                 <ExternalLink />
               </a>
+            </Button>
+          )}
+          {published && canPublish && store.connected && listing && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void setVisibility(!listing.visible)}
+              disabled={busy !== null || listing.publishing}
+            >
+              {busy === 'visibility' ? (
+                <LoaderCircle className="animate-spin" />
+              ) : listing.visible ? (
+                <EyeOff />
+              ) : (
+                <Eye />
+              )}
+              {listing.visible ? 'Ocultar' : 'Mostrar na loja'}
             </Button>
           )}
           {published && canClose && (
@@ -254,10 +323,23 @@ function StoreRow({
             ) : (
               <Upload />
             )}
-            {published ? 'Atualizar na loja' : 'Publicar'}
+            {published ? 'Atualizar na loja' : hidden ? 'Publicar oculto' : 'Publicar'}
           </Button>
         </div>
       </div>
+      {!published && !publishBlockedReason && (
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id={`oculto-${store.storeId}`}
+            checked={hidden}
+            onCheckedChange={(c) => setHidden(c === true)}
+            disabled={busy !== null || !!listing?.publishing}
+          />
+          <Label htmlFor={`oculto-${store.storeId}`} className="font-normal text-muted-foreground">
+            Publicar oculto (a página é criada, mas só aparece na loja quando você mostrar)
+          </Label>
+        </div>
+      )}
 
       {listing?.error && (
         <Alert variant="destructive">

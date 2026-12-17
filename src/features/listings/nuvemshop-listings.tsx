@@ -4,6 +4,7 @@ import {
   CircleOff,
   Clock,
   ExternalLink,
+  EyeOff,
   LoaderCircle,
   RefreshCw,
   Search,
@@ -563,7 +564,18 @@ function NuvemshopListingsTable({
                     )}
                   </TableCell>
                   <TableCell>
-                    <NuvemshopStatusBadge row={r} />
+                    <span className="flex flex-wrap items-center gap-1">
+                      <NuvemshopStatusBadge row={r} />
+                      {!r.visible && (
+                        <Badge
+                          variant="outline"
+                          title="A página existe na loja, mas não aparece para os compradores"
+                        >
+                          <EyeOff />
+                          Oculto
+                        </Badge>
+                      )}
+                    </span>
                     {r.status === 'error' && r.error && (
                       <p className="mt-1 max-w-64 text-xs text-destructive">{r.error}</p>
                     )}

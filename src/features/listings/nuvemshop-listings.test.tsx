@@ -25,6 +25,7 @@ function row(overrides: Partial<NuvemshopListingRow> = {}): NuvemshopListingRow 
     stock: 4,
     stockErrors: 0,
     status: 'published',
+    visible: true,
     queued: null,
     url: 'https://loja.test/caneca',
     syncedAt: '2026-12-17T10:00:00Z',
@@ -172,8 +173,48 @@ describe('Anúncios da Nuvemshop', () => {
     const { user } = renderPage()
     await user.click(await screen.findByRole('button', { name: 'Publicar produtos' }))
     const dialog = await screen.findByRole('dialog')
-    await user.click(await within(dialog).findByRole('checkbox'))
+    await user.click(await within(dialog).findByRole('checkbox', { name: /Boné/ }))
     await user.click(within(dialog).getByRole('button', { name: 'Publicar' }))
-    expect(nuvemshopListingsApi.bulkPublish).toHaveBeenCalledWith('900', ['p9'])
+    expect(nuvemshopListingsApi.bulkPublish).toHaveBeenCalledWith('900', ['p9'], {})
+  })
+
+  it('publicar ocultos manda a visibilidade', async () => {
+    vi.spyOn(catalogApi, 'list').mockResolvedValue({
+      items: [
+        {
+          id: 'p9',
+          name: 'Boné',
+          brand: null,
+          kind: 'standard',
+          status: 'active',
+          variantCount: 1,
+          skus: ['BON-1'],
+          priceMin: 5000,
+          priceMax: 5000,
+          imageUrl: null,
+          updatedAt: '2026-12-17T10:00:00Z',
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 10,
+    })
+    const { user } = renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Publicar produtos' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(await within(dialog).findByRole('checkbox', { name: /Boné/ }))
+    await user.click(within(dialog).getByRole('checkbox', { name: /Publicar ocultos/ }))
+    await user.click(within(dialog).getByRole('button', { name: 'Publicar' }))
+    expect(nuvemshopListingsApi.bulkPublish).toHaveBeenCalledWith('900', ['p9'], {
+      visible: false,
+    })
+  })
+
+  it('produto oculto tem selo na lista', async () => {
+    vi.spyOn(nuvemshopListingsApi, 'list').mockResolvedValue(
+      page({ items: [row({ visible: false })] }),
+    )
+    renderPage()
+    expect(await screen.findByText('Oculto')).toBeInTheDocument()
   })
 })
