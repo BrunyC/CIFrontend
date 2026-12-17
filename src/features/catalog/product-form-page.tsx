@@ -42,6 +42,7 @@ import { ImageGallerySection } from './image-gallery-section'
 import { KitComponentsSection } from './kit-components-section'
 import { FiscalSection } from './fiscal-section'
 import { ListingDetailsSection, PackageSection } from './master-data-sections'
+import { NuvemshopProductCard } from '@/features/listings/nuvemshop-product-card'
 import { ProductListingsCard } from '@/features/listings/product-listings-card'
 import { listingKeys, listingsApi } from '@/features/listings/listings-api'
 import {
@@ -54,6 +55,11 @@ import {
 import { catalogKeys, useProduct } from './use-catalog'
 import { UnsavedChangesGuard } from '@/components/unsaved-changes-guard'
 import { leaveWithoutPrompt } from '@/lib/unsaved-changes'
+import { integrationKeys } from '@/features/integrations/use-integrations'
+import type { NuvemshopStore } from '@/features/integrations/integrations-api'
+import { nuvemshopApi, nuvemshopKeys } from '@/features/listings/nuvemshop-api'
+import { SalesChannelsPicker } from './sales-channels-picker'
+import { NO_SALES_CHANNELS, submitLabel, type SalesChannelsSelection } from './sales-channels'
 import { SingleVariantFields, VariantsSection } from './variants-section'
 
 /** Tela anterior (ex.: Nota fiscal, pelo "Corrigir") ou, aberta direto, a lista. */
@@ -109,6 +115,9 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
   const [staleVersion, setStaleVersion] = useState(false)
   const [uploading, setUploading] = useState(0)
   const [announcing, setAnnouncing] = useState(false)
+  /** Produto novo: canais marcados para anunciar logo após cadastrar. */
+  const [channels, setChannels] = useState<SalesChannelsSelection>(NO_SALES_CHANNELS)
+  const [publishing, setPublishing] = useState(false)
   const rootError = form.formState.errors.root?.message
   const isKit = kind === 'kit'
 
@@ -135,10 +144,11 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
         saved = await catalogApi.create({ ...input, kind })
         cache(saved)
         toast.success(isKit ? 'Kit cadastrado' : 'Produto cadastrado')
+        await publishToStores(saved.id, channels.nuvemshopStoreIds)
         // Abre o produto salvo; ao anunciar, o "voltar" do rascunho leva a ele.
         navigate(`/produtos/${saved.id}`, leaveWithoutPrompt({ replace: true }))
       }
-      if (announce) await createListing(saved.id)
+      if (announce || (!product && channels.meli)) await createListing(saved.id)
     } catch (err) {
       if (
         err instanceof ApiError &&
@@ -152,6 +162,40 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
       form.setError('root', {
         message: err instanceof ApiError ? err.messages.join(' ') : 'Não foi possível salvar.',
       })
+    }
+  }
+
+  /**
+   * Publica o produto recém-cadastrado nas lojas marcadas em "Canais de venda".
+   * Uma loja que falha não impede as outras: o erro também fica no cartão da
+   * Nuvemshop do produto, para tentar de novo.
+   */
+  async function publishToStores(productId: string, storeIds: string[]) {
+    if (storeIds.length === 0) return
+    setPublishing(true)
+    const names = new Map(
+      (queryClient.getQueryData<NuvemshopStore[]>(integrationKeys.nuvemshopStores()) ?? []).map(
+        (s) => [s.storeId, s.name],
+      ),
+    )
+    try {
+      for (const storeId of storeIds) {
+        const store = names.get(storeId) ?? 'Nuvemshop'
+        try {
+          const view = await nuvemshopApi.publish(productId, storeId)
+          queryClient.setQueryData(nuvemshopKeys.product(productId), view)
+          toast.success(`Publicado na loja ${store}`)
+        } catch (err) {
+          toast.error(
+            `Não foi possível publicar na loja ${store}: ${
+              err instanceof ApiError ? err.message : 'tente de novo pelo cartão da Nuvemshop.'
+            }`,
+          )
+        }
+      }
+    } finally {
+      void queryClient.invalidateQueries({ queryKey: nuvemshopKeys.product(productId) })
+      setPublishing(false)
     }
   }
 
@@ -324,11 +368,24 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
         focusMissing={!!product && params.get('corrigir') === 'fiscal'}
       />
 
-      {product && (
-        <ProductListingsCard
-          productId={product.id}
-          archived={product.status === 'archived'}
-          dirty={form.formState.isDirty}
+      {product ? (
+        <>
+          <ProductListingsCard
+            productId={product.id}
+            archived={product.status === 'archived'}
+            dirty={form.formState.isDirty}
+          />
+          <NuvemshopProductCard
+            productId={product.id}
+            archived={product.status === 'archived'}
+            dirty={form.formState.isDirty}
+          />
+        </>
+      ) : (
+        <SalesChannelsPicker
+          value={channels}
+          onChange={setChannels}
+          disabled={form.formState.isSubmitting}
         />
       )}
 
@@ -337,30 +394,29 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
           <Button type="button" variant="ghost" onClick={goBack}>
             {product ? 'Voltar' : 'Cancelar'}
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={announce}
-            disabled={
-              announcing ||
-              form.formState.isSubmitting ||
-              staleVersion ||
-              uploading > 0 ||
-              product?.status === 'archived'
-            }
-            title={
-              product?.status === 'archived'
-                ? 'Reative o produto para anunciar'
-                : 'Cria o rascunho do anúncio a partir deste produto'
-            }
-          >
-            {announcing ? <LoaderCircle className="animate-spin" /> : <Megaphone />}
-            {!product
-              ? 'Cadastrar e anunciar no ML'
-              : form.formState.isDirty
-                ? 'Salvar e anunciar no ML'
-                : 'Anunciar no ML'}
-          </Button>
+          {/* No produto novo, o Mercado Livre é marcado em "Canais de venda". */}
+          {product && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={announce}
+              disabled={
+                announcing ||
+                form.formState.isSubmitting ||
+                staleVersion ||
+                uploading > 0 ||
+                product.status === 'archived'
+              }
+              title={
+                product.status === 'archived'
+                  ? 'Reative o produto para anunciar'
+                  : 'Cria o rascunho do anúncio a partir deste produto'
+              }
+            >
+              {announcing ? <LoaderCircle className="animate-spin" /> : <Megaphone />}
+              {form.formState.isDirty ? 'Salvar e anunciar no ML' : 'Anunciar no ML'}
+            </Button>
+          )}
           <Button
             type="submit"
             disabled={form.formState.isSubmitting || staleVersion || uploading > 0}
@@ -368,7 +424,15 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
             {(form.formState.isSubmitting || uploading > 0) && (
               <LoaderCircle className="animate-spin" />
             )}
-            {uploading > 0 ? 'Enviando fotos...' : product ? 'Salvar alterações' : 'Cadastrar'}
+            {uploading > 0
+              ? 'Enviando fotos...'
+              : publishing
+                ? 'Publicando nas lojas...'
+                : announcing
+                  ? 'Criando rascunho no ML...'
+                  : product
+                    ? 'Salvar alterações'
+                    : submitLabel(channels)}
           </Button>
         </div>
       </div>
