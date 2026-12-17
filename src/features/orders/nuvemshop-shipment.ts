@@ -1,5 +1,6 @@
 import { api } from '@/lib/api'
-import type { OrderDetail } from './orders-api'
+import { ApiError } from '@/lib/api'
+import type { OrderDetail, OrderSummary } from './orders-api'
 
 /** Etapas do envio da Nuvemshop que o vendedor marca pela plataforma. */
 export type ShipmentStep = 'packed' | 'ready_for_pickup' | 'dispatched' | 'delivered'
@@ -68,4 +69,48 @@ export function nextShipmentSteps(
   const type = order.shipment.logisticType ?? 'ship'
   const byStatus = NEXT_BY_TYPE[type] ?? NEXT_BY_TYPE.ship
   return byStatus[order.shipment.status ?? 'unpacked'] ?? []
+}
+
+const STEP_ORDER: ShipmentStep[] = ['packed', 'ready_for_pickup', 'dispatched', 'delivered']
+
+/** Etapas que servem para todos os pedidos selecionados (na ordem do envio). */
+export function commonShipmentSteps(
+  orders: ReadonlyArray<Pick<OrderDetail, 'channel' | 'status' | 'shipment'>>,
+): ShipmentStep[] {
+  if (orders.length === 0) return []
+  const lists = orders.map((o) => nextShipmentSteps(o))
+  return STEP_ORDER.filter((step) => lists.every((steps) => steps.includes(step)))
+}
+
+export interface ShipmentBatchResult {
+  done: number
+  failed: Array<{ number: number; message: string }>
+}
+
+/**
+ * Marca a etapa nos pedidos, um de cada vez (a Nuvemshop aceita 2 chamadas
+ * por segundo e cada pedido faz duas). Falha num pedido não para os outros.
+ */
+export async function runShipmentBatch(
+  orders: ReadonlyArray<Pick<OrderSummary, 'number' | 'channelAccountId' | 'channelOrderId'>>,
+  input: ShipmentUpdateInput,
+  update: typeof nuvemshopShipmentApi.update = nuvemshopShipmentApi.update,
+): Promise<ShipmentBatchResult> {
+  const result: ShipmentBatchResult = { done: 0, failed: [] }
+  for (const order of orders) {
+    if (!order.channelAccountId || !order.channelOrderId) {
+      result.failed.push({ number: order.number, message: 'Pedido sem número na Nuvemshop' })
+      continue
+    }
+    try {
+      await update(order.channelAccountId, order.channelOrderId, input)
+      result.done++
+    } catch (err) {
+      result.failed.push({
+        number: order.number,
+        message: err instanceof ApiError ? err.message : 'Falha ao falar com a Nuvemshop',
+      })
+    }
+  }
+  return result
 }

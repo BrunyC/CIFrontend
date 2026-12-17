@@ -36,6 +36,15 @@ import {
   type OrderSummary,
 } from '@/features/orders/orders-api'
 import { orderKeys, useOrders } from '@/features/orders/use-orders'
+import { DispatchDialog } from '@/features/orders/dispatch-dialog'
+import {
+  commonShipmentSteps,
+  nextShipmentSteps,
+  runShipmentBatch,
+  SHIPMENT_STEP_LABELS,
+  type ShipmentStep,
+  type ShipmentUpdateInput,
+} from '@/features/orders/nuvemshop-shipment'
 import {
   deadlineState,
   downloadBase64,
@@ -52,8 +61,10 @@ const STEPS = [
   { param: 'enviados', status: 'shipped', label: 'Enviados' },
 ] as const satisfies ReadonlyArray<{ param: string; status: OrderStatus; label: string }>
 
-/** O ML aceita até 50 etiquetas por vez. */
+/** O ML aceita até 50 etiquetas por vez (e é o limite da seleção). */
 const MAX_LABELS = 50
+/** O pedido volta da Nuvemshop pela fila de importação (lida a cada 2 s). */
+const REFRESH_AFTER_MS = [1500, 4000]
 const PAGE_SIZE = 50
 
 const LABEL_TONES: Record<LabelTone, string> = {
@@ -85,8 +96,21 @@ export function ShippingPage() {
   const [selected, setSelected] = useState<Map<string, OrderSummary>>(new Map())
   const [downloading, setDownloading] = useState(false)
   const rows = query.data?.items ?? []
-  const printable = rows.filter((o) => labelState(o.shipment, o.invoice, o.channel).printable)
-  const allSelected = printable.length > 0 && printable.every((o) => selected.has(o.id))
+  const canPrint = step.status === 'ready_to_ship'
+  // Selecionáveis: etiqueta do ML pronta (nos prontos) ou envio da Nuvemshop com próxima etapa.
+  const isSelectable = (o: OrderSummary) =>
+    (canPrint && labelState(o.shipment, o.invoice, o.channel).printable) ||
+    nextShipmentSteps(o).length > 0
+  const selectable = rows.filter(isSelectable)
+  const showSelect = canPrint || selectable.length > 0
+  const allSelected = selectable.length > 0 && selectable.every((o) => selected.has(o.id))
+  const selectedList = [...selected.values()]
+  const selectedLabels = selectedList.filter((o) => o.channel !== 'nuvemshop')
+  const selectedNuvemshop = selectedList.filter((o) => o.channel === 'nuvemshop')
+  const bulkSteps = commonShipmentSteps(selectedNuvemshop)
+  const [running, setRunning] = useState<ShipmentStep | null>(null)
+  /** Pedidos a despachar (abre o diálogo; um pedido pede o rastreio). */
+  const [dispatchTarget, setDispatchTarget] = useState<OrderSummary[] | null>(null)
   const waiting = rows.filter((o) => o.shipment?.substatus === 'invoice_pending')
   // Com nota emitida: falta só enviar ao ML (ainda não feito pelo sistema).
   const notSent = waiting.filter((o) => o.invoice?.status === 'authorized').length
@@ -112,8 +136,49 @@ export function ShippingPage() {
     setSelected(next)
   }
 
+  function refreshSoon() {
+    for (const ms of REFRESH_AFTER_MS) {
+      setTimeout(() => void queryClient.invalidateQueries({ queryKey: orderKeys.lists() }), ms)
+    }
+  }
+
+  async function applyStep(orders: OrderSummary[], input: ShipmentUpdateInput) {
+    setRunning(input.step)
+    try {
+      const { done, failed } = await runShipmentBatch(orders, input)
+      if (done > 0) {
+        toast.success(
+          done === 1 ? 'Envio atualizado na Nuvemshop' : `${done} envios atualizados na Nuvemshop`,
+        )
+      }
+      if (failed.length > 0) {
+        toast.error(
+          failed.length === 1
+            ? `Pedido #${failed[0].number} não foi atualizado`
+            : `${failed.length} pedidos não foram atualizados`,
+          {
+            description: failed
+              .slice(0, 3)
+              .map((f) => `#${f.number}: ${f.message}`)
+              .join('\n'),
+          },
+        )
+      }
+      setSelected(new Map())
+      setDispatchTarget(null)
+      refreshSoon()
+    } finally {
+      setRunning(null)
+    }
+  }
+
+  function runStep(orders: OrderSummary[], target: ShipmentStep) {
+    if (target === 'dispatched') setDispatchTarget(orders)
+    else void applyStep(orders, { step: target })
+  }
+
   async function download(format: LabelFormat) {
-    const orders = [...selected.values()]
+    const orders = selectedLabels
     const accounts = new Set(orders.map((o) => o.shipment?.accountId))
     if (accounts.size > 1) {
       toast.error('Selecione pedidos de uma conta do Mercado Livre por vez')
@@ -132,7 +197,7 @@ export function ShippingPage() {
       toast.success(
         orders.length === 1 ? 'Etiqueta baixada' : `${orders.length} etiquetas baixadas`,
       )
-      setSelected(new Map())
+      setSelected((prev) => new Map([...prev].filter(([, o]) => o.channel === 'nuvemshop')))
       // O ML marca como impressa; os pedidos se atualizam em instantes.
       setTimeout(() => void queryClient.invalidateQueries({ queryKey: orderKeys.lists() }), 4000)
     } catch (err) {
@@ -190,7 +255,7 @@ export function ShippingPage() {
         </Alert>
       )}
 
-      {step.status === 'ready_to_ship' && (
+      {showSelect && (
         <div
           className={cn(
             'flex flex-wrap items-center gap-2 rounded-lg border px-4 py-2.5 text-sm transition-colors',
@@ -199,30 +264,50 @@ export function ShippingPage() {
         >
           <span className="text-muted-foreground">
             {selected.size === 0
-              ? 'Selecione os pedidos com etiqueta pronta para baixar todas de uma vez'
+              ? canPrint
+                ? 'Selecione os pedidos para baixar as etiquetas ou marcar o envio de uma vez'
+                : 'Selecione os pedidos da Nuvemshop para marcar o envio de uma vez'
               : selected.size === 1
                 ? '1 pedido selecionado'
                 : `${selected.size} pedidos selecionados`}
           </span>
-          <div className="flex gap-2 sm:ml-auto">
-            {downloading && <LoaderCircle className="size-4 animate-spin self-center" />}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button size="sm" disabled={downloading || selected.size === 0}>
-                  <Printer />
-                  Baixar etiquetas
-                  <ChevronDown />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => void download('pdf')}>
-                  PDF (impressora comum)
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void download('zpl')}>
-                  ZPL (impressora térmica)
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+          <div className="flex flex-wrap gap-2 sm:ml-auto">
+            {(downloading || running) && (
+              <LoaderCircle className="size-4 animate-spin self-center" />
+            )}
+            {bulkSteps.map((s) => (
+              <Button
+                key={s}
+                size="sm"
+                variant="outline"
+                disabled={!!running || downloading}
+                onClick={() => runStep(selectedNuvemshop, s)}
+              >
+                {SHIPMENT_STEP_LABELS[s]}
+              </Button>
+            ))}
+            {canPrint && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    size="sm"
+                    disabled={downloading || !!running || selectedLabels.length === 0}
+                  >
+                    <Printer />
+                    Baixar etiquetas
+                    <ChevronDown />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => void download('pdf')}>
+                    PDF (impressora comum)
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void download('zpl')}>
+                    ZPL (impressora térmica)
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
         </div>
       )}
@@ -255,25 +340,23 @@ export function ShippingPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                {step.status === 'ready_to_ship' && (
+                {showSelect && (
                   <TableHead className="w-10 pl-4">
                     <Checkbox
-                      aria-label="Selecionar todos com etiqueta pronta"
+                      aria-label="Selecionar todos"
                       checked={allSelected}
-                      disabled={printable.length === 0}
+                      disabled={selectable.length === 0}
                       onCheckedChange={(checked) =>
                         setSelected(
                           checked === true
-                            ? new Map(printable.slice(0, MAX_LABELS).map((o) => [o.id, o]))
+                            ? new Map(selectable.slice(0, MAX_LABELS).map((o) => [o.id, o]))
                             : new Map(),
                         )
                       }
                     />
                   </TableHead>
                 )}
-                <TableHead className={step.status === 'ready_to_ship' ? '' : 'pl-4'}>
-                  Pedido
-                </TableHead>
+                <TableHead className={showSelect ? '' : 'pl-4'}>Pedido</TableHead>
                 <TableHead>Produtos</TableHead>
                 <TableHead>Envio</TableHead>
                 <TableHead>{shipped ? 'Rastreio' : 'Despachar até'}</TableHead>
@@ -284,11 +367,12 @@ export function ShippingPage() {
               {rows.map((o) => {
                 const label = labelState(o.shipment, o.invoice, o.channel)
                 const deadline = deadlineState(o.shipment?.handlingDeadline ?? null)
+                const nuvemshopSteps = nextShipmentSteps(o)
                 const canSelect =
-                  label.printable && (selected.has(o.id) || selected.size < MAX_LABELS)
+                  isSelectable(o) && (selected.has(o.id) || selected.size < MAX_LABELS)
                 return (
                   <TableRow key={o.id} data-state={selected.has(o.id) ? 'selected' : undefined}>
-                    {step.status === 'ready_to_ship' && (
+                    {showSelect && (
                       <TableCell className="pl-4">
                         <Checkbox
                           aria-label={`Selecionar o pedido #${o.number}`}
@@ -298,7 +382,7 @@ export function ShippingPage() {
                         />
                       </TableCell>
                     )}
-                    <TableCell className={step.status === 'ready_to_ship' ? '' : 'pl-4'}>
+                    <TableCell className={showSelect ? '' : 'pl-4'}>
                       <Link to={`/pedidos/${o.id}`} className="font-medium hover:underline">
                         #{o.number}
                       </Link>
@@ -348,6 +432,29 @@ export function ShippingPage() {
                         {label.hint && <Info />}
                         {label.label}
                       </Badge>
+                      {nuvemshopSteps.length > 0 && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="ml-1 h-7 px-2"
+                              disabled={!!running}
+                              aria-label={`Envio do pedido #${o.number}`}
+                            >
+                              Envio
+                              <ChevronDown />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            {nuvemshopSteps.map((s) => (
+                              <DropdownMenuItem key={s} onSelect={() => runStep([o], s)}>
+                                {SHIPMENT_STEP_LABELS[s]}
+                              </DropdownMenuItem>
+                            ))}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
                     </TableCell>
                   </TableRow>
                 )
@@ -356,6 +463,17 @@ export function ShippingPage() {
           </Table>
         </Card>
       )}
+
+      <DispatchDialog
+        key={dispatchTarget?.map((o) => o.id).join(',') ?? 'fechado'}
+        open={!!dispatchTarget}
+        count={dispatchTarget?.length ?? 1}
+        pending={running === 'dispatched'}
+        onCancel={() => setDispatchTarget(null)}
+        onConfirm={(input) =>
+          dispatchTarget && void applyStep(dispatchTarget, { step: 'dispatched', ...input })
+        }
+      />
     </div>
   )
 }

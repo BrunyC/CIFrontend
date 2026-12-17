@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/lib/api'
 import type { OrderDetail, OrderShipment } from './orders-api'
-import { nextShipmentSteps } from './nuvemshop-shipment'
+import { commonShipmentSteps, nextShipmentSteps, runShipmentBatch } from './nuvemshop-shipment'
 
 const shipment = (extra: Partial<OrderShipment> = {}): OrderShipment => ({
   externalId: '01MA2CX6JV40Y9KHY8NZXPRXEC',
@@ -50,5 +51,47 @@ describe('nextShipmentSteps', () => {
     expect(nextShipmentSteps(order({ status: 'cancelled' }))).toEqual([])
     expect(nextShipmentSteps(order({ channel: 'mercadolivre' }))).toEqual([])
     expect(nextShipmentSteps(order({ shipment: null }))).toEqual([])
+  })
+})
+
+describe('commonShipmentSteps', () => {
+  it('só as etapas que servem para todos os selecionados', () => {
+    const unpacked = order()
+    const packed = order({ shipment: shipment({ status: 'packed' }) })
+    expect(commonShipmentSteps([unpacked])).toEqual(['packed', 'dispatched'])
+    expect(commonShipmentSteps([unpacked, packed])).toEqual(['dispatched'])
+    const pickup = order({ shipment: shipment({ logisticType: 'pickup' }) })
+    expect(commonShipmentSteps([unpacked, pickup])).toEqual(['packed'])
+    expect(commonShipmentSteps([])).toEqual([])
+  })
+})
+
+describe('runShipmentBatch', () => {
+  const row = (number: number, channelOrderId: string | null = String(number * 10)) => ({
+    number,
+    channelAccountId: '8640050',
+    channelOrderId,
+  })
+
+  it('um por vez; falha num pedido não para os outros', async () => {
+    const update = vi
+      .fn()
+      .mockResolvedValueOnce({ updated: 1 })
+      .mockRejectedValueOnce(new ApiError(400, 'Etapa inválida', {}))
+      .mockResolvedValueOnce({ updated: 1 })
+    const result = await runShipmentBatch(
+      [row(1), row(2), row(3), row(4, null)],
+      { step: 'packed' },
+      update,
+    )
+    expect(update).toHaveBeenCalledTimes(3)
+    expect(update).toHaveBeenNthCalledWith(1, '8640050', '10', { step: 'packed' })
+    expect(result).toEqual({
+      done: 2,
+      failed: [
+        { number: 2, message: 'Etapa inválida' },
+        { number: 4, message: 'Pedido sem número na Nuvemshop' },
+      ],
+    })
   })
 })
