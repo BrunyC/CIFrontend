@@ -19,6 +19,7 @@ function listing(overrides: Partial<NuvemshopListing> = {}): NuvemshopListing {
     syncedAt: '2026-12-17T10:00:00Z',
     outdated: false,
     publishing: false,
+    visible: true,
     error: null,
     variants: [{ sku: 'CAN-1', stock: 4, stockSyncedAt: null, stockError: null }],
     ...overrides,
@@ -107,13 +108,54 @@ describe('NuvemshopProductCard', () => {
     expect(await screen.findByText('Não publicado')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Publicar' }))
-    expect(publish).toHaveBeenCalledWith('p1', '900')
+    expect(publish).toHaveBeenCalledWith('p1', '900', { visible: true })
     expect(await screen.findByText('Publicado')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Ver na loja/ })).toHaveAttribute(
       'href',
       'https://loja.test/produtos/caneca',
     )
     expect(screen.getByRole('button', { name: 'Atualizar na loja' })).toBeEnabled()
+  })
+
+  it('publicar oculto cria oculto; publicado, mostra e oculta', async () => {
+    vi.spyOn(nuvemshopApi, 'product').mockResolvedValue(view())
+    const hiddenView = view({
+      stores: [
+        {
+          storeId: '900',
+          storeName: 'Loja Demo',
+          storeUrl: null,
+          connected: true,
+          listing: listing({ visible: false }),
+        },
+      ],
+    })
+    const publish = vi.spyOn(nuvemshopApi, 'publish').mockResolvedValue(hiddenView)
+    const setVisibility = vi.spyOn(nuvemshopApi, 'setVisibility').mockResolvedValue(
+      view({
+        stores: [
+          {
+            storeId: '900',
+            storeName: 'Loja Demo',
+            storeUrl: null,
+            connected: true,
+            listing: listing(),
+          },
+        ],
+      }),
+    )
+    const { user } = renderCard()
+    await user.click(await screen.findByRole('checkbox', { name: /Publicar oculto/ }))
+    await user.click(screen.getByRole('button', { name: 'Publicar oculto' }))
+    expect(publish).toHaveBeenCalledWith('p1', '900', { visible: false })
+    expect(await screen.findByText('Oculto na loja')).toBeInTheDocument()
+    // Atualizar não manda a visibilidade.
+    expect(screen.queryByRole('checkbox', { name: /Publicar oculto/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Mostrar na loja' }))
+    expect(setVisibility).toHaveBeenCalledWith('p1', '900', true)
+    expect(await screen.findByRole('button', { name: 'Ocultar' })).toBeInTheDocument()
+    expect(screen.queryByText('Oculto na loja')).not.toBeInTheDocument()
   })
 
   it('pendências bloqueiam publicar', async () => {

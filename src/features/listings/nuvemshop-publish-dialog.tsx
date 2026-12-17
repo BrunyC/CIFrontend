@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { ProductThumbnail } from '@/components/product-thumbnail'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
 import {
   Dialog,
   DialogContent,
@@ -85,6 +86,8 @@ function PublishForm({
   const [page, setPage] = useState(1)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [sending, setSending] = useState(false)
+  /** Cria ocultos os que ainda não estão na loja. */
+  const [hidden, setHidden] = useState(false)
 
   const products = useQuery({
     queryKey: ['catalog', 'products', 'nuvemshop-publish', debounced, page],
@@ -108,7 +111,11 @@ function PublishForm({
   async function publish() {
     setSending(true)
     try {
-      const { queued } = await nuvemshopListingsApi.bulkPublish(storeId, [...selected])
+      const { queued } = await nuvemshopListingsApi.bulkPublish(
+        storeId,
+        [...selected],
+        hidden ? { visible: false } : {},
+      )
       toast.success(
         `${queued === 1 ? '1 produto' : `${queued} produtos`} na fila para publicar. Acompanhe na lista.`,
       )
@@ -230,6 +237,19 @@ function PublishForm({
             </Button>
           </span>
         )}
+      </div>
+
+      <div className="flex items-start gap-2">
+        <Checkbox
+          id="publicar-oculto"
+          checked={hidden}
+          onCheckedChange={(c) => setHidden(c === true)}
+          className="mt-0.5"
+        />
+        <Label htmlFor="publicar-oculto" className="font-normal text-muted-foreground">
+          Publicar ocultos: as páginas são criadas, mas só aparecem na loja quando você mostrar. Os
+          que já estão na loja mantêm a visibilidade de lá.
+        </Label>
       </div>
 
       <DialogFooter>
