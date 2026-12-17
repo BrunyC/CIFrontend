@@ -76,6 +76,7 @@ import { PAYMENT_METHOD_LABELS, type PaymentMethod } from './payment'
 import { PaymentMethodSelect } from './payment-method-select'
 import { RefundDialog } from './refund-dialog'
 import { useChannelAccounts } from './use-channel-accounts'
+import { NuvemshopShipmentCard } from './nuvemshop-shipment-card'
 import { ContactBuyerButton } from '@/features/messages/contact-buyer-dialog'
 import { claimOutcome, claimStageLabel, claimTypeLabel } from '@/features/messages/claims'
 import { useOrderClaims } from '@/features/messages/use-messages'
@@ -364,6 +365,7 @@ function OrderView({ order }: { order: OrderDetail }) {
 
         <div className="space-y-6">
           <ChannelCard order={order} url={channelUrl} />
+          <NuvemshopShipmentCard order={order} />
           <GroupCard order={order} />
           <Card>
             <CardHeader>
