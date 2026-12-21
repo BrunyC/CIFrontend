@@ -28,7 +28,7 @@ import {
   type InvoiceView,
 } from './nfe-api'
 import { StuckNotice } from './stuck-notice'
-import { invoiceKey, useOrderRecheck } from './use-invoice'
+import { invoiceKey, returnKey, useOrderRecheck } from './use-invoice'
 
 const STATUS: Record<InvoiceCorrection['status'], string> = {
   processing: 'Enviando…',
@@ -44,10 +44,13 @@ export function InvoiceCorrectionSection({
   orderId,
   invoice,
   canCorrect,
+  returnSequence,
 }: {
   orderId: string
   invoice: InvoiceView
   canCorrect: boolean
+  /** Carta de uma nota de devolução (ordem no pedido); sem ela, a da venda. */
+  returnSequence?: number
 }) {
   const [open, setOpen] = useState(false)
   const state = correctionState(invoice)
@@ -91,6 +94,7 @@ export function InvoiceCorrectionSection({
               orderId={orderId}
               item={c}
               canRecheck={canCorrect}
+              returnSequence={returnSequence}
             />
           ))}
         </ul>
@@ -106,6 +110,7 @@ export function InvoiceCorrectionSection({
         <CorrectionDialog
           orderId={orderId}
           invoice={invoice}
+          returnSequence={returnSequence}
           sequence={state.sequence}
           open={open}
           onOpenChange={setOpen}
@@ -119,18 +124,20 @@ function CorrectionRow({
   orderId,
   item,
   canRecheck,
+  returnSequence,
 }: {
   orderId: string
   item: InvoiceCorrection
   canRecheck: boolean
+  returnSequence?: number
 }) {
   const recheck = useOrderRecheck(orderId)
-  const [downloading, setDownloading] = useState(false)
+  const [downloading, setDownloading] = useState<'xml' | 'pdf' | null>(null)
 
-  async function download() {
-    setDownloading(true)
+  async function download(format: 'xml' | 'pdf') {
+    setDownloading(format)
     try {
-      const file = await nfeApi.correctionFile(orderId, item.sequence)
+      const file = await nfeApi.correctionFile(orderId, item.sequence, format, returnSequence)
       downloadBase64({
         filename: file.fileName,
         contentType: file.contentType,
@@ -139,7 +146,7 @@ function CorrectionRow({
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : 'Não foi possível baixar o arquivo.')
     } finally {
-      setDownloading(false)
+      setDownloading(null)
     }
   }
 
@@ -164,16 +171,28 @@ function CorrectionRow({
           {item.protocol && <> · protocolo {item.protocol}</>}
         </span>
         {item.hasXml && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="ml-auto"
-            disabled={downloading}
-            onClick={() => void download()}
-          >
-            {downloading ? <LoaderCircle className="animate-spin" /> : <Download />}
-            XML
-          </Button>
+          <span className="ml-auto flex gap-2">
+            {item.hasPdf && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={downloading !== null}
+                onClick={() => void download('pdf')}
+              >
+                {downloading === 'pdf' ? <LoaderCircle className="animate-spin" /> : <Download />}
+                PDF
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={downloading !== null}
+              onClick={() => void download('xml')}
+            >
+              {downloading === 'xml' ? <LoaderCircle className="animate-spin" /> : <Download />}
+              XML
+            </Button>
+          </span>
         )}
       </div>
       <p className="whitespace-pre-line text-muted-foreground">{item.text}</p>
@@ -196,12 +215,14 @@ function CorrectionRow({
 function CorrectionDialog({
   orderId,
   invoice,
+  returnSequence,
   sequence,
   open,
   onOpenChange,
 }: {
   orderId: string
   invoice: InvoiceView
+  returnSequence?: number
   sequence: number
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -216,11 +237,18 @@ function CorrectionDialog({
   async function submit() {
     setSending(true)
     try {
-      const res = await nfeApi.correct(orderId, normalizeReason(text))
-      queryClient.setQueryData(invoiceKey(orderId), res)
+      if (returnSequence === undefined) {
+        const res = await nfeApi.correct(orderId, normalizeReason(text))
+        queryClient.setQueryData(invoiceKey(orderId), res)
+      } else {
+        await nfeApi.correctReturn(orderId, returnSequence, normalizeReason(text))
+        void queryClient.invalidateQueries({ queryKey: returnKey(orderId) })
+      }
       onOpenChange(false)
     } catch (err) {
-      void queryClient.invalidateQueries({ queryKey: invoiceKey(orderId) })
+      void queryClient.invalidateQueries({
+        queryKey: returnSequence === undefined ? invoiceKey(orderId) : returnKey(orderId),
+      })
       toast.error(
         err instanceof ApiError ? err.message : 'Não foi possível enviar a carta de correção.',
       )

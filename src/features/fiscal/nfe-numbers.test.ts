@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { formatRange, hasPendingVoid, rangeProblem, rangeSize } from './nfe-numbers'
+import {
+  formatRange,
+  gapDeadline,
+  hasPendingVoid,
+  overdueGaps,
+  rangeProblem,
+  rangeSize,
+} from './nfe-numbers'
 
 describe('numeração da NF-e', () => {
   it('mostra um número ou a faixa', () => {
@@ -22,5 +29,29 @@ describe('numeração da NF-e', () => {
     expect(hasPendingVoid(undefined)).toBe(false)
     expect(hasPendingVoid([{ status: 'voided' }, { status: 'refused' }])).toBe(false)
     expect(hasPendingVoid([{ status: 'voided' }, { status: 'processing' }])).toBe(true)
+  })
+})
+
+describe('prazo para inutilizar', () => {
+  const now = new Date('2027-01-07T12:00:00-03:00')
+  const deadline = '2027-01-11T02:59:59.999Z'
+
+  it('sem quebra ainda: sem prazo', () => {
+    expect(gapDeadline({ deadline: null }, now)).toEqual({ kind: 'none' })
+    expect(gapDeadline({}, now)).toEqual({ kind: 'none' })
+  })
+
+  it('perto do prazo, longe e vencido', () => {
+    expect(gapDeadline({ deadline }, now)).toMatchObject({
+      kind: 'soon',
+      label: 'Inutilizar até 10/01/2027',
+    })
+    expect(gapDeadline({ deadline }, new Date('2026-12-20T12:00:00-03:00')).kind).toBe('open')
+    const late = new Date('2027-01-11T00:00:00-03:00')
+    expect(gapDeadline({ deadline }, late)).toMatchObject({
+      kind: 'overdue',
+      label: 'Prazo venceu em 10/01/2027',
+    })
+    expect(overdueGaps([{ gaps: [{ deadline }, { deadline: null }] }], late)).toBe(1)
   })
 })

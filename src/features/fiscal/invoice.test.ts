@@ -6,6 +6,7 @@ import {
   canRequestIssue,
   finishedNow,
   formatAccessKey,
+  invoiceFiles,
   invoiceTitle,
   normalizeReason,
 } from './invoice'
@@ -60,6 +61,14 @@ describe('invoiceTitle', () => {
   })
 })
 
+describe('invoiceFiles', () => {
+  it('DANFE e XML; denegada só o XML; sem arquivos, nada', () => {
+    expect(invoiceFiles(invoice())).toEqual(['danfe', 'xml'])
+    expect(invoiceFiles(invoice({ status: 'denied', hasDanfe: false }))).toEqual(['xml'])
+    expect(invoiceFiles(invoice({ hasFiles: false }))).toEqual([])
+  })
+})
+
 describe('canRequestIssue', () => {
   it('sem nota ou rejeitada, só com a prévia pronta', () => {
     expect(canRequestIssue(null, true)).toBe(true)
@@ -67,6 +76,8 @@ describe('canRequestIssue', () => {
     expect(canRequestIssue(invoice({ status: 'rejected' }), true)).toBe(true)
     // Cancelada: sai uma nota nova para o pedido.
     expect(canRequestIssue(invoice({ status: 'cancelled' }), true)).toBe(true)
+    // Denegada: depois de regularizar, sai outra nota (outro número).
+    expect(canRequestIssue(invoice({ status: 'denied' }), true)).toBe(true)
     expect(canRequestIssue(invoice({ status: 'processing' }), true)).toBe(false)
     expect(canRequestIssue(invoice(), true)).toBe(false)
   })

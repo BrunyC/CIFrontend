@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { canBatchIssue, hasProcessing, invoiceCell } from './order-invoice'
 
 const inv = (
-  status: 'processing' | 'authorized' | 'rejected' | 'cancelled',
+  status: 'processing' | 'authorized' | 'rejected' | 'cancelled' | 'denied',
   number: number | null = 12,
 ) => ({
   status,
@@ -23,6 +23,8 @@ describe('canBatchIssue', () => {
     expect(canBatchIssue({ status: 'cancelled', invoice: null })).toBe(false)
     expect(canBatchIssue({ status: 'paid', invoice: inv('authorized') })).toBe(false)
     expect(canBatchIssue({ status: 'paid', invoice: inv('processing') })).toBe(false)
+    // Denegada: emitir sem regularizar o cadastro gasta outro número.
+    expect(canBatchIssue({ status: 'paid', invoice: inv('denied') })).toBe(false)
   })
 })
 
@@ -33,6 +35,7 @@ describe('invoiceCell', () => {
     expect(invoiceCell(inv('processing')).label).toBe('Emitindo')
     expect(invoiceCell(inv('rejected')).tone).toBe('destructive')
     expect(invoiceCell(inv('cancelled'))).toEqual({ label: 'Cancelada nº 12', tone: 'muted' })
+    expect(invoiceCell(inv('denied'))).toEqual({ label: 'Denegada nº 12', tone: 'destructive' })
     expect(invoiceCell(null)).toEqual({ label: '—', tone: 'muted' })
   })
 })

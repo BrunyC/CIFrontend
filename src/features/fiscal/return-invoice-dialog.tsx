@@ -85,8 +85,8 @@ export function ReturnInvoiceDialog({
         <DialogHeader>
           <DialogTitle>Emitir nota de devolução</DialogTitle>
           <DialogDescription>
-            Nota de entrada que desfaz a venda da {saleTitle}, com os mesmos valores. Vai para a
-            SEFAZ e não pode ser desfeita. Marque o que voltou.
+            Nota de entrada que desfaz a venda da {saleTitle}, com os mesmos valores (CFOP de
+            devolução e CSOSN 900). Vai para a SEFAZ e não pode ser desfeita. Marque o que voltou.
           </DialogDescription>
         </DialogHeader>
         <ul className="divide-y rounded-md border text-sm">

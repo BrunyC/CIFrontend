@@ -9,7 +9,14 @@ import { ApiError } from '@/lib/api'
 import { formatMoney } from '@/lib/money'
 import { downloadBase64 } from '@/features/shipping/shipping'
 import { dateTime } from '@/lib/dates'
-import { finishedNow, formatAccessKey, INVOICE_STATUS_LABELS, invoiceTitle } from './invoice'
+import {
+  finishedNow,
+  formatAccessKey,
+  INVOICE_STATUS_LABELS,
+  invoiceFiles,
+  invoiceTitle,
+} from './invoice'
+import { InvoiceCorrectionSection } from './invoice-correction-section'
 import { nfeApi, type ReturnInvoiceView } from './nfe-api'
 import { canRequestReturn } from './return-invoice'
 import { ReturnInvoiceDialog } from './return-invoice-dialog'
@@ -94,6 +101,8 @@ export function ReturnInvoiceSection({
       {returns.map((r) => (
         <ReturnEntry
           key={r.sequence}
+          orderId={orderId}
+          canCorrect={canIssue}
           invoice={r}
           numbered={returns.length > 1}
           downloading={downloading}
@@ -137,12 +146,17 @@ export function ReturnInvoiceSection({
 
 /** Uma nota de devolução: situação, itens, valor e arquivos. */
 function ReturnEntry({
+  orderId,
+  canCorrect,
   invoice,
   numbered,
   downloading,
   onDownload,
   onRecheck,
 }: {
+  orderId: string
+  /** Pode pedir carta de correção (quem emite notas). */
+  canCorrect: boolean
   invoice: ReturnInvoiceView
   /** Mais de uma devolução: mostra a ordem (1ª, 2ª...). */
   numbered: boolean
@@ -155,7 +169,13 @@ function ReturnEntry({
     <div className="space-y-2 rounded-md border p-3">
       <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
         {numbered && <span>{invoice.sequence}ª devolução</span>}
-        <Badge variant={invoice.status === 'rejected' ? 'destructive' : 'secondary'}>
+        <Badge
+          variant={
+            invoice.status === 'rejected' || invoice.status === 'denied'
+              ? 'destructive'
+              : 'secondary'
+          }
+        >
           {INVOICE_STATUS_LABELS[invoice.status]}
         </Badge>
       </p>
@@ -180,6 +200,23 @@ function ReturnEntry({
               {invoice.rejection?.message ?? 'motivo não informado'}
             </p>
             <p>Corrija e emita de novo: o número continua o mesmo.</p>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {invoice.status === 'denied' && (
+        <Alert variant="destructive">
+          <TriangleAlert />
+          <AlertDescription>
+            <p>
+              {invoiceTitle(invoice)}: uso denegado pela SEFAZ
+              {invoice.rejection && <> (código {invoice.rejection.code})</>}:{' '}
+              {invoice.rejection?.message ?? 'motivo não informado'}
+            </p>
+            <p>
+              O número foi consumido e o XML fica guardado. Os itens não contam como devolvidos:
+              regularize o cadastro e emita outra nota de devolução.
+            </p>
           </AlertDescription>
         </Alert>
       )}
@@ -221,7 +258,7 @@ function ReturnEntry({
 
       {invoice.hasFiles && (
         <div className="flex flex-wrap gap-2">
-          {(['danfe', 'xml'] as const).map((kind) => (
+          {invoiceFiles(invoice).map((kind) => (
             <Button
               key={kind}
               variant="outline"
@@ -238,6 +275,15 @@ function ReturnEntry({
             </Button>
           ))}
         </div>
+      )}
+
+      {invoice.status === 'authorized' && (
+        <InvoiceCorrectionSection
+          orderId={orderId}
+          invoice={invoice}
+          canCorrect={canCorrect}
+          returnSequence={invoice.sequence}
+        />
       )}
     </div>
   )
