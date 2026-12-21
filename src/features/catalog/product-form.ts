@@ -682,6 +682,33 @@ export const SUGGESTED_ITEM_TAX = {
   csosn: '102',
 } as const
 
+/** Sugestão para revenda de produto com ICMS já retido por substituição (ST). */
+export const SUGGESTED_ST_ITEM_TAX = {
+  cfopInState: '5405',
+  cfopOutOfState: '6404',
+  csosn: '500',
+} as const
+
+/** CFOPs de venda mais usados, oferecidos como opções no campo (qualquer outro vale). */
+export const SALE_CFOPS: ReadonlyArray<{ code: string; label: string }> = [
+  { code: '5101', label: 'Venda de produção própria' },
+  { code: '5102', label: 'Venda de mercadoria de terceiros (revenda)' },
+  { code: '5403', label: 'Venda com ST, como substituto' },
+  { code: '5405', label: 'Venda com ST já retido (substituído)' },
+  { code: '6101', label: 'Venda de produção própria' },
+  { code: '6102', label: 'Venda de mercadoria de terceiros (revenda)' },
+  { code: '6107', label: 'Venda de produção própria a não contribuinte' },
+  { code: '6108', label: 'Venda de mercadoria de terceiros a não contribuinte' },
+  { code: '6403', label: 'Venda com ST, como substituto' },
+  { code: '6404', label: 'Venda com ST já retido (substituído)' },
+]
+
+/** CFOPs de venda do mesmo estado (5...) ou de outro estado (6...). */
+export function saleCfops(scope: 'in_state' | 'out_of_state') {
+  const prefix = scope === 'in_state' ? '5' : '6'
+  return SALE_CFOPS.filter((c) => c.code.startsWith(prefix))
+}
+
 /**
  * IBS/CBS (reforma tributária): obrigatório na NF-e do Simples a partir desta
  * data; até lá a falta é só aviso na prévia da nota.

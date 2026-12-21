@@ -27,6 +27,8 @@ export interface OrderDraft extends RecipientDraft {
   paid: boolean
   /** Como o cliente pagou (obrigatório com paid). */
   paymentMethod: PaymentMethod | null
+  /** Venda no balcão, com o cliente presente (NF-e com indPres 1). */
+  inPerson: boolean
 }
 
 export const EMPTY_DRAFT: OrderDraft = {
@@ -37,6 +39,7 @@ export const EMPTY_DRAFT: OrderDraft = {
   notes: '',
   paid: false,
   paymentMethod: null,
+  inPerson: false,
 }
 
 /** Erros por campo: `customer.name`, `shipping.number`, `items.0.quantity`, `discount`... */
@@ -114,6 +117,7 @@ export function buildOrderInput(
       ...(discount ? { discount } : {}),
       ...(notes && { notes }),
       paid: draft.paid,
+      ...(draft.inPerson && { inPerson: true }),
       ...(draft.paid && draft.paymentMethod && { paymentMethod: draft.paymentMethod }),
     },
   }

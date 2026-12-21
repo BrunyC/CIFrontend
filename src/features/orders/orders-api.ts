@@ -204,6 +204,8 @@ export interface OrderDetail {
   } | null
   /** Como o cliente pagou (pedido manual; null: não informado). */
   paymentMethod: PaymentMethod | null
+  /** Venda presencial (pedido manual). */
+  inPerson?: boolean
   version: number
   createdAt: string
   updatedAt: string
@@ -259,6 +261,8 @@ export interface CreateOrderInput extends RecipientInput {
   paid?: boolean
   /** Como o cliente pagou (com paid). */
   paymentMethod?: PaymentMethod
+  /** Venda presencial (no balcão): a NF-e sai com presença 1. */
+  inPerson?: boolean
 }
 
 /** Produto que pode entrar num pedido (busca do catálogo, com kits). */
