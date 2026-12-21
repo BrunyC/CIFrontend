@@ -379,6 +379,15 @@ function OrderView({ order }: { order: OrderDetail }) {
               )}
             </CardHeader>
             <CardContent className="space-y-4 text-sm">
+              {order.buyerDataRestricted && (
+                <Alert>
+                  <ShieldAlert />
+                  <AlertDescription>
+                    O comprador pediu a exclusão dos dados. Ficaram só os que a lei manda guardar,
+                    com acesso restrito ao dono e aos administradores.
+                  </AlertDescription>
+                </Alert>
+              )}
               <div className="space-y-1">
                 <p className="font-medium">{order.customer.name}</p>
                 {order.customer.document && (

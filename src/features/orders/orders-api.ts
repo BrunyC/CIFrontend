@@ -156,6 +156,11 @@ export interface OrderDetail {
   billingAddress: PostalAddress | null
   /** Cliente e endereços ainda podem ser corrigidos (não cancelado nem devolvido). */
   customerEditable: boolean
+  /**
+   * O comprador pediu a exclusão (LGPD): ficaram só os dados que a lei exige,
+   * e CPF/CNPJ e endereços aparecem só para o dono e os administradores.
+   */
+  buyerDataRestricted: boolean
   items: OrderItem[]
   /** Pedido de canal: tarifas (centavos) e comprador como o canal informou. */
   channelFees: { saleFee: number; shippingCost: number } | null

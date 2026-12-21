@@ -90,7 +90,7 @@ describe('PrivacyPage', () => {
           kind: 'erasure',
           status: 'done',
           buyer: { externalId: '5', email: null, phone: null, document: null },
-          erased: { orders: 2, fiscalKept: 1 },
+          erased: { orders: 3, fiscalKept: 1, purchaseKept: 1 },
           orders: [
             { id: 'o19', number: 19 },
             { id: 'o21', number: 21 },
@@ -103,7 +103,7 @@ describe('PrivacyPage', () => {
     expect(await screen.findByText('Dados apagados')).toBeInTheDocument()
     expect(
       screen.getByText(
-        /2 pedidos alterados \(1 com nota fiscal mantêm nome, CPF\/CNPJ e endereço\)/,
+        /3 pedidos alterados \(1 com nota fiscal mantêm nome, CPF\/CNPJ e endereço; 1 com compra concluída mantêm nome, CPF\/CNPJ e endereço de entrega\)/,
       ),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Baixar dados' })).not.toBeInTheDocument()

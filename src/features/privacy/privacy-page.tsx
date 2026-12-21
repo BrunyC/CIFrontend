@@ -42,8 +42,10 @@ export function PrivacyPage() {
           <CardDescription className="space-y-2">
             <span className="block">
               <strong>Apagar os dados:</strong> a plataforma apaga sozinha. Pedidos com nota fiscal
-              mantêm nome, CPF/CNPJ e endereço, que a lei fiscal exige guardar por 5 anos; saem
-              e-mail e telefone. Pedidos sem nota ficam sem nenhum dado do comprador.
+              mantêm nome, CPF/CNPJ e endereço, que a lei fiscal exige guardar por 5 anos. Compras
+              concluídas sem nota mantêm nome, CPF/CNPJ e endereço de entrega, para trocas e
+              disputas. Nos dois casos saem e-mail e telefone, e só o dono e os administradores veem
+              o que ficou. Pedidos não concluídos ficam sem nenhum dado do comprador.
             </span>
             <span className="block">
               <strong>Receber os dados:</strong> baixe o arquivo, envie ao comprador (pelo e-mail
@@ -156,15 +158,7 @@ function RequestCard({ request }: { request: PrivacyRequest }) {
                 {access && request.buyer.document && <> · CPF/CNPJ {request.buyer.document}</>}
               </p>
               {request.erased && (
-                <p className="text-sm text-muted-foreground">
-                  {request.erased.orders === 0
-                    ? 'Nenhum pedido deste comprador na plataforma.'
-                    : `${request.erased.orders === 1 ? '1 pedido alterado' : `${request.erased.orders} pedidos alterados`}${
-                        request.erased.fiscalKept > 0
-                          ? ` (${request.erased.fiscalKept} com nota fiscal mantêm nome, CPF/CNPJ e endereço)`
-                          : ''
-                      }.`}
-                </p>
+                <p className="text-sm text-muted-foreground">{erasedSummary(request.erased)}</p>
               )}
               {request.orders.length > 0 && (
                 <p className="text-sm">
@@ -226,4 +220,17 @@ function RequestCard({ request }: { request: PrivacyRequest }) {
       </Card>
     </li>
   )
+}
+
+/** Resumo do que a exclusão fez nos pedidos do comprador. */
+function erasedSummary(erased: NonNullable<PrivacyRequest['erased']>): string {
+  if (erased.orders === 0) return 'Nenhum pedido deste comprador na plataforma.'
+  const changed = erased.orders === 1 ? '1 pedido alterado' : `${erased.orders} pedidos alterados`
+  const kept = [
+    erased.fiscalKept > 0 &&
+      `${erased.fiscalKept} com nota fiscal mantêm nome, CPF/CNPJ e endereço`,
+    (erased.purchaseKept ?? 0) > 0 &&
+      `${erased.purchaseKept} com compra concluída mantêm nome, CPF/CNPJ e endereço de entrega`,
+  ].filter(Boolean)
+  return kept.length ? `${changed} (${kept.join('; ')}).` : `${changed}.`
 }
