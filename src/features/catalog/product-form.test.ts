@@ -14,6 +14,8 @@ import {
   toProductInput,
   type ProductFormValues,
   type VariantDraft,
+  saleCfops,
+  SUGGESTED_ST_ITEM_TAX,
 } from './product-form'
 
 describe('product-form', () => {
@@ -488,5 +490,21 @@ describe('missingFiscalFields', () => {
     expect(missingFiscalFields(noIbs, after)).toEqual(['ibsCbsCst', 'ibsCbsClassTrib'])
     expect(ibsCbsRequired(new Date('2027-01-01T02:59:59Z'))).toBe(false)
     expect(ibsCbsRequired(new Date('2027-01-01T03:00:00Z'))).toBe(true)
+  })
+})
+
+describe('CFOPs de venda', () => {
+  it('separa os do mesmo estado (5) e de outro estado (6)', () => {
+    expect(saleCfops('in_state').map((c) => c.code)).toEqual(['5101', '5102', '5403', '5405'])
+    expect(saleCfops('out_of_state').every((c) => c.code.startsWith('6'))).toBe(true)
+    expect(saleCfops('out_of_state').map((c) => c.code)).toContain('6404')
+  })
+
+  it('sugestão com ST usa 5405, 6404 e CSOSN 500', () => {
+    expect(SUGGESTED_ST_ITEM_TAX).toEqual({
+      cfopInState: '5405',
+      cfopOutOfState: '6404',
+      csosn: '500',
+    })
   })
 })

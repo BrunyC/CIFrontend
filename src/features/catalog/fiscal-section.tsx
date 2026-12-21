@@ -34,7 +34,9 @@ import {
   IBS_CBS_REQUIRED_FROM,
   ORIGINS,
   SUGGESTED_IBS_CBS,
+  saleCfops,
   SUGGESTED_ITEM_TAX,
+  SUGGESTED_ST_ITEM_TAX,
   type Csosn,
   type FiscalRequiredField,
   type ProductFormValues,
@@ -411,11 +413,11 @@ function SaleTaxFields({ form, missing }: FieldsProps) {
   })
   const complete = !!inState && !!outOfState && !!csosn
 
-  function applySuggestion() {
+  function applySuggestion(suggestion: typeof SUGGESTED_ITEM_TAX | typeof SUGGESTED_ST_ITEM_TAX) {
     const opts = { shouldDirty: true, shouldValidate: true }
-    if (!inState) form.setValue('cfopInState', SUGGESTED_ITEM_TAX.cfopInState, opts)
-    if (!outOfState) form.setValue('cfopOutOfState', SUGGESTED_ITEM_TAX.cfopOutOfState, opts)
-    if (!csosn) form.setValue('csosn', SUGGESTED_ITEM_TAX.csosn, opts)
+    if (!inState) form.setValue('cfopInState', suggestion.cfopInState, opts)
+    if (!outOfState) form.setValue('cfopOutOfState', suggestion.cfopOutOfState, opts)
+    if (!csosn) form.setValue('csosn', suggestion.csosn, opts)
   }
 
   const cfopField = (name: 'cfopInState' | 'cfopOutOfState', label: string, hint: string) => (
@@ -432,8 +434,16 @@ function SaleTaxFields({ form, missing }: FieldsProps) {
             autoComplete="off"
             maxLength={5}
             placeholder={hint}
+            list={`${name}-options`}
             aria-invalid={fieldState.invalid || missing(name)}
           />
+          <datalist id={`${name}-options`}>
+            {saleCfops(name === 'cfopInState' ? 'in_state' : 'out_of_state').map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.label}
+              </option>
+            ))}
+          </datalist>
           <FieldError errors={[fieldState.error]} />
         </Field>
       )}
@@ -448,9 +458,24 @@ function SaleTaxFields({ form, missing }: FieldsProps) {
           produto com ICMS por substituição tributária usa outros (ex.: 5405, 6404 e 500).
         </p>
         {!complete && (
-          <Button type="button" variant="outline" size="sm" onClick={applySuggestion}>
-            Usar 5102, 6102 e 102
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => applySuggestion(SUGGESTED_ITEM_TAX)}
+            >
+              Usar 5102, 6102 e 102
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => applySuggestion(SUGGESTED_ST_ITEM_TAX)}
+            >
+              Usar 5405, 6404 e 500 (com ST)
+            </Button>
+          </div>
         )}
       </div>
       <FieldGroup className="grid gap-4 sm:grid-cols-3">

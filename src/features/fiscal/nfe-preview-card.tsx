@@ -42,6 +42,7 @@ import { useCan } from '@/features/auth/permissions'
 import { downloadBase64 } from '@/features/shipping/shipping'
 import { dateTime } from '@/lib/dates'
 import { CancelInvoiceDialog } from './cancel-invoice-dialog'
+import { saleInfo } from './sale-info'
 import {
   cancelFinishedNow,
   cancelState,
@@ -494,9 +495,9 @@ function NfePreviewDialog({
               }
               wide
             />
-            {preview.saleIntermediary === 'none' && (
-              <Info label="Intermediador" value="Sem intermediador (venda na loja própria)" wide />
-            )}
+            {saleInfo(preview).map((line) => (
+              <Info key={line.label} label={line.label} value={line.value} wide />
+            ))}
           </dl>
 
           <div className="grid gap-6 sm:grid-cols-2">

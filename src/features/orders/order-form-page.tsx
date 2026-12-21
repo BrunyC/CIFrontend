@@ -246,6 +246,25 @@ export function OrderFormPage() {
             <Separator />
 
             <label
+              htmlFor="order-in-person"
+              className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm has-data-[state=checked]:border-primary/50 has-data-[state=checked]:bg-primary/5"
+            >
+              <Checkbox
+                id="order-in-person"
+                checked={draft.inPerson}
+                onCheckedChange={(c) => update({ inPerson: c === true })}
+                className="mt-0.5"
+              />
+              <span className="space-y-0.5">
+                <span className="block font-medium">Venda presencial</span>
+                <span className="block text-muted-foreground">
+                  O cliente comprou no balcão. A NF-e sai como operação presencial; sem frete, a
+                  modalidade é "sem transporte".
+                </span>
+              </span>
+            </label>
+
+            <label
               htmlFor="order-paid"
               className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm has-data-[state=checked]:border-primary/50 has-data-[state=checked]:bg-primary/5"
             >

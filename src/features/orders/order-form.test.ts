@@ -162,4 +162,11 @@ describe('forma de pagamento no pedido já pago', () => {
     const unpaid = buildOrderInput({ ...ready, paymentMethod: 'pix' })
     expect(unpaid.ok && unpaid.input.paymentMethod).toBeUndefined()
   })
+
+  it('venda presencial só vai marcada', () => {
+    const counter = buildOrderInput({ ...ready, inPerson: true })
+    expect(counter.ok && counter.input.inPerson).toBe(true)
+    const remote = buildOrderInput(ready)
+    expect(remote.ok && 'inPerson' in remote.input).toBe(false)
+  })
 })

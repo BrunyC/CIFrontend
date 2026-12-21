@@ -67,8 +67,17 @@ export interface NfePreview {
   items: NfePreviewItem[]
   totals: { products: number; shipping: number; discount: number; total: number }
   additionalInfo: string | null
-  /** Venda na loja própria (Nuvemshop): a nota diz "sem intermediador". */
-  saleIntermediary?: 'none' | null
+  /**
+   * Intermediador da venda: 'none' na loja própria (Nuvemshop), o CNPJ do
+   * marketplace e o id do vendedor nele, ou null (venda presencial).
+   */
+  saleIntermediary?: 'none' | { document: string; sellerId: string } | null
+  /** Presença do comprador (indPres): no balcão ou pela internet. */
+  presence?: 'in_person' | 'internet'
+  /** Forma de pagamento da nota (tPag: 01, 03, 04, 15, 17, 18, 99...). */
+  paymentType?: string
+  /** Modalidade do frete (modFrete): 0 vendedor, 1 comprador, 9 sem transporte. */
+  shippingMode?: 0 | 1 | 9
 }
 
 export interface NfePendingOrder {
