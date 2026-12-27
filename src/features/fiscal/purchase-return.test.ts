@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest'
+import {
+  choiceErrors,
+  hasProcessing,
+  initialChoices,
+  parseQuantity,
+  retryInput,
+  selectable,
+  toInput,
+  type ItemChoice,
+} from './purchase-return'
+import type { PurchaseReturnableItem, PurchaseReturnView } from './purchase-return-api'
+
+const item = (over: Partial<PurchaseReturnableItem> = {}): PurchaseReturnableItem => ({
+  position: 1,
+  code: 'F-1',
+  description: 'Caneca',
+  unit: 'UN',
+  bought: 10,
+  returned: 0,
+  quantity: 10,
+  unitPrice: 1000,
+  blockers: [],
+  suggestion: null,
+  ...over,
+})
+
+const product = { variantId: 'v1', sku: 'CANECA', name: 'Caneca' }
+
+describe('devolução de compra', () => {
+  it('quantidade com vírgula ou ponto, até 4 casas', () => {
+    expect(parseQuantity('2')).toBe(2)
+    expect(parseQuantity('1,5')).toBe(1.5)
+    expect(parseQuantity(' 1.25 ')).toBe(1.25)
+    expect(parseQuantity('0,0001')).toBe(0.0001)
+    expect(parseQuantity('1,23456')).toBeNull()
+    expect(parseQuantity('0')).toBeNull()
+    expect(parseQuantity('')).toBeNull()
+    expect(parseQuantity('abc')).toBeNull()
+  })
+
+  it('começa sem nada marcado, com o que falta voltar e a sugestão de produto', () => {
+    expect(initialChoices([item({ quantity: 2.5, suggestion: product })])).toEqual([
+      { position: 1, selected: false, quantity: '2,5', product },
+    ])
+  })
+
+  it('item bloqueado ou já devolvido não pode ser marcado', () => {
+    expect(selectable(item())).toBe(true)
+    expect(selectable(item({ quantity: 0 }))).toBe(false)
+    expect(selectable(item({ blockers: ['tem IPI'] }))).toBe(false)
+  })
+
+  it('erros: quantidade vazia, acima do que falta e fracionada com estoque', () => {
+    const choices: ItemChoice[] = [
+      { position: 1, selected: true, quantity: '', product: null },
+      { position: 2, selected: true, quantity: '11', product: null },
+      { position: 3, selected: true, quantity: '1,5', product },
+      { position: 4, selected: true, quantity: '1,5', product: null },
+      { position: 5, selected: false, quantity: '', product: null },
+    ]
+    const errors = choiceErrors(
+      [1, 2, 3, 4, 5].map((position) => item({ position })),
+      choices,
+    )
+    expect([...errors.keys()]).toEqual([1, 2, 3])
+    expect(errors.get(2)).toBe('No máximo 10.')
+    expect(errors.get(3)).toContain('quantidade inteira')
+  })
+
+  it('pedido só com os marcados; emitir de novo repete as escolhas', () => {
+    expect(
+      toInput('resale', 0, [
+        { position: 1, selected: true, quantity: '2', product },
+        { position: 2, selected: false, quantity: '1', product: null },
+      ]),
+    ).toEqual({
+      purpose: 'resale',
+      shippingMode: 0,
+      items: [{ position: 1, quantity: 2, variantId: 'v1' }],
+    })
+    const view = {
+      purpose: 'consumption',
+      shippingMode: 9,
+      items: [
+        { position: 3, quantity: 1, variantId: null, sku: null, description: 'X', unit: 'UN' },
+      ],
+    } as unknown as PurchaseReturnView
+    expect(retryInput(view)).toEqual({
+      purpose: 'consumption',
+      shippingMode: 9,
+      items: [{ position: 3, quantity: 1, variantId: null }],
+    })
+  })
+
+  it('confere de novo enquanto alguma está emitindo', () => {
+    expect(hasProcessing(undefined)).toBe(false)
+    expect(hasProcessing([{ status: 'authorized' } as PurchaseReturnView])).toBe(false)
+    expect(hasProcessing([{ status: 'processing' } as PurchaseReturnView])).toBe(true)
+  })
+})

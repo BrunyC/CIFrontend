@@ -13,6 +13,7 @@ export const HISTORY_LABELS: Record<HistoryMovementType, string> = {
   ...MOVEMENT_LABELS,
   sale: 'Venda',
   sale_reverted: 'Venda desfeita',
+  purchase_return: 'Devolução ao fornecedor',
 }
 
 export type MovementPreview =
