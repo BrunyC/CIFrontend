@@ -615,6 +615,14 @@ function NfePreviewDialog({
             </Table>
           </div>
 
+          {(preview.shippingOutside ?? 0) > 0 && (
+            <p className="text-muted-foreground">
+              O frete de {formatMoney(preview.shippingOutside ?? 0)} pago pelo comprador ao Mercado
+              Livre fica fora da nota: no Mercado Envios, o ML contrata o transporte e fica com o
+              valor.
+            </p>
+          )}
+
           {preview.additionalInfo && (
             <div className="space-y-1">
               <p className="text-xs font-medium text-muted-foreground uppercase">

@@ -78,6 +78,11 @@ export interface NfePreview {
   paymentType?: string
   /** Modalidade do frete (modFrete): 0 vendedor, 1 comprador, 9 sem transporte. */
   shippingMode?: 0 | 1 | 9
+  /**
+   * Frete do pedido fora da nota (centavos): pago pelo comprador ao Mercado
+   * Livre no Mercado Envios, que contrata o transporte e fica com o valor.
+   */
+  shippingOutside?: number
 }
 
 export interface NfePendingOrder {
