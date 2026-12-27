@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleCheck, Download, LoaderCircle } from 'lucide-react'
+import { CircleCheck, Download, LoaderCircle, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -29,11 +29,14 @@ import {
   CANCEL_REASON_MIN,
   nfeApi,
   type NfeVoidView,
+  type NumberGap,
   type NumberRange,
 } from './nfe-api'
 import {
   formatRange,
+  gapDeadline,
   hasPendingVoid,
+  overdueGaps,
   rangeProblem,
   rangeSize,
   VOID_STATUS_LABELS,
@@ -72,6 +75,7 @@ export function NumbersTab() {
   }
   const { series, voids } = numbers.data
   const withGaps = series.filter((s) => s.gapCount > 0)
+  const overdue = overdueGaps(withGaps)
 
   return (
     <div className="space-y-6">
@@ -79,12 +83,25 @@ export function NumbersTab() {
         <CardHeader>
           <CardTitle>Números sem nota</CardTitle>
           <CardDescription>
-            Todo número reservado precisa virar nota ou ser inutilizado na SEFAZ. Sobra número
-            quando a nota é rejeitada e o pedido é cancelado, quando a emissão falha no meio ou
-            quando o próximo número é pulado nos padrões da nota.
+            Todo número reservado precisa virar nota ou ser inutilizado na SEFAZ, até o dia 10 do
+            mês seguinte ao da quebra da sequência (quando um número depois dele vira nota). Sobra
+            número quando a nota é rejeitada e o pedido é cancelado, quando a emissão falha no meio
+            ou quando o próximo número é pulado nos padrões da nota. Nota denegada não entra aqui: o
+            número dela fica usado.
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-3">
+          {overdue > 0 && (
+            <Alert variant="destructive">
+              <TriangleAlert />
+              <AlertDescription>
+                {overdue === 1
+                  ? 'Uma faixa passou do prazo de inutilização.'
+                  : `${overdue} faixas passaram do prazo de inutilização.`}{' '}
+                Inutilize o quanto antes e confira com o contador se há multa no seu estado.
+              </AlertDescription>
+            </Alert>
+          )}
           {withGaps.length === 0 ? (
             <p className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
               <CircleCheck className="size-4" aria-hidden />
@@ -106,6 +123,7 @@ export function NumbersTab() {
                     {rangeSize(gap) > 1 && (
                       <span className="text-muted-foreground">{rangeSize(gap)} números</span>
                     )}
+                    <DeadlineBadge gap={gap} />
                     {canVoid && (
                       <Button
                         variant="outline"
@@ -349,5 +367,26 @@ function VoidNumbersDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** Prazo para inutilizar a faixa (dia 10 do mês seguinte à quebra). */
+function DeadlineBadge({ gap }: { gap: NumberGap }) {
+  const state = gapDeadline(gap)
+  if (state.kind === 'none') {
+    return (
+      <span className="text-muted-foreground" title="Nenhum número depois desta faixa virou nota">
+        Sem prazo ainda
+      </span>
+    )
+  }
+  return (
+    <Badge
+      variant={
+        state.kind === 'overdue' ? 'destructive' : state.kind === 'soon' ? 'secondary' : 'outline'
+      }
+    >
+      {state.label}
+    </Badge>
   )
 }

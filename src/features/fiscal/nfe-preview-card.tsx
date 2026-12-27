@@ -50,6 +50,7 @@ import {
   finishedNow,
   formatAccessKey,
   INVOICE_STATUS_LABELS,
+  invoiceFiles,
   invoiceTitle,
   type CancelState,
 } from './invoice'
@@ -141,7 +142,7 @@ export function NfePreviewCard({ order }: { order: OrderDetail }) {
       {issuing ? <LoaderCircle className="animate-spin" /> : <Send />}
       {invoice?.status === 'rejected'
         ? 'Emitir de novo'
-        : invoice?.status === 'cancelled'
+        : invoice?.status === 'cancelled' || invoice?.status === 'denied'
           ? 'Emitir nova NF-e'
           : 'Emitir NF-e'}
     </Button>
@@ -158,7 +159,7 @@ export function NfePreviewCard({ order }: { order: OrderDetail }) {
           {invoice && (
             <Badge
               variant={
-                invoice.status === 'rejected'
+                invoice.status === 'rejected' || invoice.status === 'denied'
                   ? 'destructive'
                   : invoice.status === 'cancelled'
                     ? 'outline'
@@ -324,11 +325,28 @@ function InvoiceStatusBlock({
     )
   }
   const files: InvoiceFileKind[] = [
-    ...(invoice.hasFiles ? (['danfe', 'xml'] as const) : []),
+    ...invoiceFiles(invoice),
     ...(cancellation?.hasXml ? (['cancelamento'] as const) : []),
   ]
   return (
     <div className="space-y-3">
+      {invoice.status === 'denied' && (
+        <Alert variant="destructive">
+          <TriangleAlert />
+          <AlertDescription>
+            <p>
+              {invoiceTitle(invoice)}: uso denegado pela SEFAZ
+              {invoice.rejection && <> (código {invoice.rejection.code})</>}:{' '}
+              {invoice.rejection?.message ?? 'motivo não informado'}
+            </p>
+            <p>
+              Há irregularidade no cadastro da empresa ou do cliente na SEFAZ. O número foi
+              consumido (não se reaproveita nem se inutiliza) e o XML fica guardado. Regularize o
+              cadastro e emita uma nova NF-e, que sai com outro número.
+            </p>
+          </AlertDescription>
+        </Alert>
+      )}
       {invoice.status === 'cancelled' && (
         <Alert>
           <Ban />
@@ -372,7 +390,9 @@ function InvoiceStatusBlock({
           <dd className="font-medium">{invoiceTitle(invoice)}</dd>
         </div>
         <div>
-          <dt className="text-xs text-muted-foreground">Autorizada em</dt>
+          <dt className="text-xs text-muted-foreground">
+            {invoice.status === 'denied' ? 'Denegada em' : 'Autorizada em'}
+          </dt>
           <dd className="font-medium">
             {invoice.authorizedAt ? dateTime.format(new Date(invoice.authorizedAt)) : '—'}
             {invoice.protocol && (

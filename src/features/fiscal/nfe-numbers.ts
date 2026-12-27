@@ -1,4 +1,4 @@
-import type { NfeVoidView, NumberRange } from './nfe-api'
+import type { NfeVoidView, NumberGap, NumberRange } from './nfe-api'
 
 /** "nº 7" ou "nº 11 a 24". */
 export function formatRange({ from, to }: NumberRange): string {
@@ -33,4 +33,38 @@ export const VOID_STATUS_LABELS: Record<NfeVoidView['status'], string> = {
 /** Alguma inutilização ainda esperando a SEFAZ (a tela acompanha). */
 export function hasPendingVoid(voids: readonly Pick<NfeVoidView, 'status'>[] | undefined) {
   return !!voids?.some((v) => v.status === 'processing')
+}
+
+/** Dia do prazo no horário de Brasília (o prazo é o fim do dia 10 lá). */
+const brazilDay = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'short',
+  timeZone: 'America/Sao_Paulo',
+})
+
+/** Dias antes do prazo em que o aviso fica amarelo. */
+export const VOID_DEADLINE_WARNING_DAYS = 5
+
+export type GapDeadline =
+  { kind: 'none' } | { kind: 'open' | 'soon' | 'overdue'; deadline: Date; label: string }
+
+/** Situação do prazo para inutilizar a faixa. */
+export function gapDeadline(gap: Pick<NumberGap, 'deadline'>, now: Date = new Date()): GapDeadline {
+  if (!gap.deadline) return { kind: 'none' }
+  const deadline = new Date(gap.deadline)
+  const day = brazilDay.format(deadline)
+  const left = deadline.getTime() - now.getTime()
+  if (left < 0) return { kind: 'overdue', deadline, label: `Prazo venceu em ${day}` }
+  const soon = left <= VOID_DEADLINE_WARNING_DAYS * 24 * 60 * 60_000
+  return { kind: soon ? 'soon' : 'open', deadline, label: `Inutilizar até ${day}` }
+}
+
+/** Faixas com o prazo vencido. */
+export function overdueGaps(
+  series: readonly { gaps: readonly Pick<NumberGap, 'deadline'>[] }[],
+  now: Date = new Date(),
+): number {
+  return series.reduce(
+    (sum, s) => sum + s.gaps.filter((g) => gapDeadline(g, now).kind === 'overdue').length,
+    0,
+  )
 }

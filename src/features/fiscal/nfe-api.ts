@@ -127,7 +127,11 @@ export interface NfePending {
   unusedNumbers: number
 }
 
-export type InvoiceStatus = 'processing' | 'authorized' | 'rejected' | 'cancelled'
+/**
+ * denied: uso denegado pela SEFAZ (irregularidade do emitente ou do
+ * destinatário). O número fica usado; só o XML fica guardado, sem DANFE.
+ */
+export type InvoiceStatus = 'processing' | 'authorized' | 'rejected' | 'cancelled' | 'denied'
 
 /** Mínimo e máximo do motivo do cancelamento (exigência da SEFAZ). */
 export const CANCEL_REASON_MIN = 15
@@ -165,6 +169,8 @@ export interface InvoiceView {
   rejection: { code: string; message: string } | null
   /** XML e DANFE disponíveis para baixar. */
   hasFiles: boolean
+  /** DANFE disponível (a nota denegada só tem o XML). */
+  hasDanfe?: boolean
   requestedAt: string
   finishedAt: string | null
   /** Emitindo há mais tempo que o normal (dá para consultar de novo). */
@@ -187,6 +193,8 @@ export interface InvoiceCorrection {
   registeredAt: string | null
   refusal: { code: string; message: string } | null
   hasXml: boolean
+  /** PDF da carta (as registradas antes do PDF existir só têm o XML). */
+  hasPdf?: boolean
   /** Indo para a SEFAZ há mais tempo que o normal. */
   stuck: boolean
 }
@@ -249,13 +257,22 @@ export interface NumberRange {
   to: number
 }
 
+/** Faixa sem nota com o prazo para inutilizar. */
+export interface NumberGap extends NumberRange {
+  /**
+   * Até quando inutilizar: dia 10 do mês seguinte à quebra da sequência
+   * (ISO). null: nenhum número depois da faixa virou nota ainda.
+   */
+  deadline?: string | null
+}
+
 /** Numeração de uma série: números reservados que não viraram nota. */
 export interface NfeSeriesGaps {
   series: number
   first: number | null
   last: number
   /** As primeiras faixas sem nota. */
-  gaps: NumberRange[]
+  gaps: NumberGap[]
   /** Quantos números sem nota ao todo. */
   gapCount: number
 }
@@ -326,8 +343,24 @@ export const nfeApi = {
     api<{ resent: number }>(`/orders/${encodeURIComponent(orderId)}/nfe/recheck`, {
       method: 'POST',
     }),
-  correctionFile: (orderId: string, sequence: number) =>
-    api<InvoiceFile>(`/orders/${encodeURIComponent(orderId)}/nfe/correction/${sequence}`),
+  /** Carta de correção de uma nota de devolução (pela ordem no pedido). */
+  correctReturn: (orderId: string, returnSequence: number, text: string) =>
+    api<{ invoice: ReturnInvoiceView }>(
+      `/orders/${encodeURIComponent(orderId)}/nfe/return/${returnSequence}/correction`,
+      { method: 'POST', body: { text } },
+    ),
+  /** XML ou PDF da carta (returnSequence: carta de uma nota de devolução). */
+  correctionFile: (
+    orderId: string,
+    sequence: number,
+    format: 'xml' | 'pdf' = 'xml',
+    returnSequence?: number,
+  ) =>
+    api<InvoiceFile>(
+      `/orders/${encodeURIComponent(orderId)}/nfe/${
+        returnSequence === undefined ? '' : `return/${returnSequence}/`
+      }correction/${sequence}?format=${format}`,
+    ),
   returnOverview: (orderId: string, signal?: AbortSignal) =>
     api<ReturnOverview>(`/orders/${encodeURIComponent(orderId)}/nfe/return`, { signal }),
   /** Pede a nota de devolução (sem itens: tudo); volta "emitindo". */

@@ -24,14 +24,13 @@ export function useOrderInvoice(orderId: string) {
 
 export const returnKey = (orderId: string) => ['nfe-return', orderId] as const
 
-/** Nota de devolução do pedido; consulta de novo enquanto emite. */
+/** Notas de devolução do pedido; consulta de novo enquanto emite ou corrige. */
 export function useOrderReturn(orderId: string, enabled: boolean) {
   return useQuery({
     queryKey: returnKey(orderId),
     queryFn: ({ signal }) => nfeApi.returnOverview(orderId, signal),
     enabled,
-    refetchInterval: (q) =>
-      q.state.data?.invoice?.status === 'processing' ? INVOICE_POLL_MS : false,
+    refetchInterval: (q) => (q.state.data?.returns.some(invoiceBusy) ? INVOICE_POLL_MS : false),
   })
 }
 

@@ -6,6 +6,7 @@ export const INVOICE_FILTER_LABELS: Record<OrderInvoiceFilter, string> = {
   rejected: 'Rejeitada',
   processing: 'Emitindo',
   cancelled: 'Cancelada',
+  denied: 'Denegada',
   none: 'Sem nota',
 }
 export const INVOICE_FILTERS = Object.keys(INVOICE_FILTER_LABELS) as OrderInvoiceFilter[]
@@ -23,8 +24,9 @@ const INVOICEABLE = new Set<OrderSummary['status']>([
 
 /**
  * Pode entrar na emissão em lote: pago (ou depois) e sem nota, com a nota
- * rejeitada (emite de novo) ou cancelada (sai uma nova). Pendências do
- * pedido só o backend sabe: voltam no resultado.
+ * rejeitada (emite de novo) ou cancelada (sai uma nova). Denegada fica de
+ * fora: emitir de novo sem regularizar o cadastro gasta outro número.
+ * Pendências do pedido só o backend sabe: voltam no resultado.
  */
 export function canBatchIssue(order: Pick<OrderSummary, 'status' | 'invoice'>): boolean {
   if (!INVOICEABLE.has(order.status)) return false
@@ -57,6 +59,11 @@ export function invoiceCell(invoice: OrderInvoiceSummary | null): {
       return {
         label: invoice.number ? `Cancelada nº ${invoice.number}` : 'Cancelada',
         tone: 'muted',
+      }
+    case 'denied':
+      return {
+        label: invoice.number ? `Denegada nº ${invoice.number}` : 'Denegada',
+        tone: 'destructive',
       }
   }
 }

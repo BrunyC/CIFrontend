@@ -9,6 +9,7 @@ export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = {
   authorized: 'Autorizada',
   rejected: 'Rejeitada',
   cancelled: 'Cancelada',
+  denied: 'Denegada',
 }
 
 /** Chave de acesso em grupos de 4 dígitos, como no DANFE. */
@@ -22,10 +23,27 @@ export function invoiceTitle(invoice: Pick<InvoiceView, 'series' | 'number'>): s
   return `NF-e nº ${invoice.number}, série ${invoice.series}`
 }
 
-/** Sem nota, rejeitada ou cancelada: dá para (re)emitir se a prévia não tiver pendências. */
+/**
+ * Sem nota, rejeitada, cancelada ou denegada: dá para (re)emitir se a prévia
+ * não tiver pendências (a denegada sai com outro número, depois de
+ * regularizar o cadastro).
+ */
 export function canRequestIssue(invoice: InvoiceView | null, previewReady: boolean): boolean {
   if (!previewReady) return false
-  return invoice === null || invoice.status === 'rejected' || invoice.status === 'cancelled'
+  return (
+    invoice === null ||
+    invoice.status === 'rejected' ||
+    invoice.status === 'cancelled' ||
+    invoice.status === 'denied'
+  )
+}
+
+/** Arquivos da nota para baixar (a denegada só tem o XML). */
+export function invoiceFiles(
+  invoice: Pick<InvoiceView, 'hasFiles' | 'hasDanfe'>,
+): Array<'danfe' | 'xml'> {
+  if (!invoice.hasFiles) return []
+  return invoice.hasDanfe === false ? ['xml'] : ['danfe', 'xml']
 }
 
 /** Motivo do cancelamento como a SEFAZ recebe: sem espaços sobrando. */
