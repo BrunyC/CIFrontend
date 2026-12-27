@@ -152,6 +152,17 @@ export function PrivacyPage() {
             meses, como exige o Marco Civil da Internet, mesmo após o encerramento da conta. Depois
             disso são apagados.
           </li>
+          <li>
+            Pedidos com nota fiscal: nome, CPF ou CNPJ, endereço, rastreio, comprovante de entrega e
+            identificação do pagamento do comprador ficam pelo prazo fiscal, mesmo após o
+            encerramento da conta ou um pedido de exclusão do comprador. Contato (e-mail e telefone)
+            é apagado.
+          </li>
+          <li>
+            Compras concluídas sem nota: nome, CPF ou CNPJ, endereço de entrega e comprovante de
+            envio ficam, com acesso restrito, para resolver trocas, devoluções e disputas. Contato é
+            apagado. Pedidos não concluídos são apagados por completo.
+          </li>
           <li>Fotos enviadas e não usadas em nenhum produto: apagadas em até 24 horas.</li>
         </ul>
         <p>

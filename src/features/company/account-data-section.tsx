@@ -223,7 +223,8 @@ function CloseAccountCard({ companyName }: { companyName: string }) {
         <CardTitle>Encerrar conta</CardTitle>
         <CardDescription>
           Corta o acesso de toda a equipe na hora e desconecta os canais. Depois de 30 dias, apaga
-          produtos, estoque, pedidos e clientes. Seus anúncios continuam no Mercado Livre.
+          produtos, estoque e clientes. Pedidos com nota fiscal ou compra concluída ficam guardados
+          só com os dados do comprador que a lei exige. Seus anúncios continuam no Mercado Livre.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -239,7 +240,8 @@ function CloseAccountCard({ companyName }: { companyName: string }) {
               <AlertDialogTitle>Encerrar a conta de {companyName}?</AlertDialogTitle>
               <AlertDialogDescription>
                 Ninguém da equipe consegue mais entrar. Em 30 dias os dados são apagados e não dá
-                para recuperar. Até lá, só o suporte consegue reabrir a conta.
+                para recuperar, exceto os que a lei manda guardar (notas fiscais e pedidos
+                concluídos). Até lá, só o suporte consegue reabrir a conta.
               </AlertDialogDescription>
             </AlertDialogHeader>
 

@@ -19,8 +19,11 @@ export interface PrivacyRequest {
   }
   orders: Array<{ id: string; number: number }>
   status: 'pending' | 'done'
-  /** Apagar: pedidos alterados e quantos mantiveram nome, CPF e endereço pela NF-e. */
-  erased: { orders: number; fiscalKept: number } | null
+  /**
+   * Apagar: pedidos alterados, quantos mantiveram os dados pela NF-e e quantos
+   * pela compra concluída (sem `purchaseKept` nos registros antigos).
+   */
+  erased: { orders: number; fiscalKept: number; purchaseKept?: number } | null
   createdAt: string
   doneAt: string | null
 }
