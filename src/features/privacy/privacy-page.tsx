@@ -45,7 +45,8 @@ export function PrivacyPage() {
               mantêm nome, CPF/CNPJ e endereço, que a lei fiscal exige guardar por 5 anos. Compras
               concluídas sem nota mantêm nome, CPF/CNPJ e endereço de entrega, para trocas e
               disputas. Nos dois casos saem e-mail e telefone, e só o dono e os administradores veem
-              o que ficou. Pedidos não concluídos ficam sem nenhum dado do comprador.
+              o que ficou, que sai sozinho quando o prazo de 5 anos termina. Pedidos não concluídos
+              ficam sem nenhum dado do comprador.
             </span>
             <span className="block">
               <strong>Receber os dados:</strong> baixe o arquivo, envie ao comprador (pelo e-mail
