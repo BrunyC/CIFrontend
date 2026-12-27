@@ -55,7 +55,7 @@ export interface PurchaseReturnableItem {
   quantity: number
   /** Centavos. */
   unitPrice: number
-  /** Impostos que a devolução repete ("IPI", "ICMS ST"). */
+  /** Impostos que a devolução repete ("IPI", "ICMS ST", "FCP", "II"). */
   taxes?: string[]
   /** O que impede devolver o item pela plataforma. */
   blockers: string[]

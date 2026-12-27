@@ -79,10 +79,14 @@ describe('devolução de compra', () => {
     expect(choiceErrors([item()], choices, 'consumption').size).toBe(0)
   })
 
-  it('explica como IPI e ST vão na devolução', () => {
+  it('explica como IPI, ST, FCP e II vão na devolução', () => {
     expect(taxNotes(item({ taxes: ['IPI', 'ICMS ST'] }))).toEqual([
       'IPI: vai como IPI devolvido, proporcional à quantidade.',
       'ICMS ST: CFOP 5411/6411 (só para revenda); base e valor vão nas informações complementares.',
+    ])
+    expect(taxNotes(item({ taxes: ['FCP', 'II'] }))).toEqual([
+      'FCP: percentual, base e valor da nota de origem, proporcionais, vão nas informações complementares.',
+      'Imposto de importação: vai no grupo próprio do item, proporcional à quantidade, e entra no total.',
     ])
     expect(taxNotes(item())).toEqual([])
   })
