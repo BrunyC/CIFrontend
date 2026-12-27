@@ -145,7 +145,8 @@ export function PrivacyPage() {
           <li>Sessões de login: até 30 dias sem uso ou até você sair.</li>
           <li>
             Notas fiscais e arquivos XML: pelo menos 5 anos, como exige a legislação fiscal, mesmo
-            após o encerramento da conta.
+            após o encerramento da conta. O prazo conta a partir de 1º de janeiro do ano seguinte ao
+            da nota; depois dele, as notas de contas encerradas são apagadas.
           </li>
           <li>
             Registros de acesso (data, hora e endereço IP ao entrar, durante o uso e ao sair): 6
@@ -162,6 +163,10 @@ export function PrivacyPage() {
             Compras concluídas sem nota: nome, CPF ou CNPJ, endereço de entrega e comprovante de
             envio ficam, com acesso restrito, para resolver trocas, devoluções e disputas. Contato é
             apagado. Pedidos não concluídos são apagados por completo.
+          </li>
+          <li>
+            Dados guardados só por exigência legal (de contas encerradas ou de compradores que
+            pediram a exclusão): apagados quando o prazo de 5 anos termina.
           </li>
           <li>Fotos enviadas e não usadas em nenhum produto: apagadas em até 24 horas.</li>
         </ul>
