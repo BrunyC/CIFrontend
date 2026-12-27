@@ -27,6 +27,7 @@ import { CERTIFICATE_PATH, nfeApi, NUMBERING_PATH, type NfeCancelPendingOrder } 
 import { NfeIssueList } from './nfe-issue-list'
 import { NumbersTab } from './nfe-numbers-tab'
 import { NfeSettingsForm } from './nfe-settings-form'
+import { PurchaseReturnsTab } from './purchase-returns-tab'
 
 /** Quantos produtos pendentes a tela lista (o total aparece no título). */
 const PRODUCTS_SHOWN = 50
@@ -34,12 +35,19 @@ const PRODUCTS_SHOWN = 50
 const PENDING_PRODUCTS = { fiscal: 'pending', sort: 'name', pageSize: PRODUCTS_SHOWN } as const
 
 /**
- * Abas da tela (na URL: ?aba=padroes, ?aba=numeracao, ?aba=certificado ou
- * ?aba=exportar abre direto).
+ * Abas da tela (na URL: ?aba=padroes, ?aba=numeracao, ?aba=devolucao-compra,
+ * ?aba=certificado ou ?aba=exportar abre direto).
  */
-type Tab = 'pendencias' | 'padroes' | 'numeracao' | 'certificado' | 'exportar'
+type Tab = 'pendencias' | 'padroes' | 'numeracao' | 'devolucao-compra' | 'certificado' | 'exportar'
 
-const TABS: Tab[] = ['pendencias', 'padroes', 'numeracao', 'certificado', 'exportar']
+const TABS: Tab[] = [
+  'pendencias',
+  'padroes',
+  'numeracao',
+  'devolucao-compra',
+  'certificado',
+  'exportar',
+]
 
 /** Tudo sobre a nota fiscal: o que falta para emitir e os padrões da nota. */
 export function NfePage() {
@@ -51,7 +59,7 @@ export function NfePage() {
     <div className="max-w-4xl space-y-6">
       <PageHeader
         title="Nota fiscal"
-        description="O que falta para emitir, os padrões da nota, a numeração, o certificado digital e os XML para o contador."
+        description="O que falta para emitir, os padrões da nota, a numeração, a devolução de compra, o certificado digital e os XML para o contador."
       />
       <Tabs
         value={tab}
@@ -61,6 +69,7 @@ export function NfePage() {
           <TabsTrigger value="pendencias">Pendências</TabsTrigger>
           <TabsTrigger value="padroes">Padrões da nota</TabsTrigger>
           <TabsTrigger value="numeracao">Numeração</TabsTrigger>
+          <TabsTrigger value="devolucao-compra">Devolução de compra</TabsTrigger>
           <TabsTrigger value="certificado">Certificado</TabsTrigger>
           <TabsTrigger value="exportar">Exportar XML</TabsTrigger>
         </TabsList>
@@ -72,6 +81,9 @@ export function NfePage() {
         </TabsContent>
         <TabsContent value="numeracao" className="mt-4">
           <NumbersTab />
+        </TabsContent>
+        <TabsContent value="devolucao-compra" className="mt-4">
+          <PurchaseReturnsTab />
         </TabsContent>
         <TabsContent value="certificado" className="mt-4">
           <CertificateCard />
