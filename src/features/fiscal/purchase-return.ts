@@ -100,15 +100,17 @@ export function hasSt(item: Pick<PurchaseReturnableItem, 'taxes'>): boolean {
   return item.taxes?.includes('ICMS ST') ?? false
 }
 
+const TAX_NOTES: Record<string, string> = {
+  IPI: 'IPI: vai como IPI devolvido, proporcional à quantidade.',
+  'ICMS ST':
+    'ICMS ST: CFOP 5411/6411 (só para revenda); base e valor vão nas informações complementares.',
+  FCP: 'FCP: percentual, base e valor da nota de origem, proporcionais, vão nas informações complementares.',
+  II: 'Imposto de importação: vai no grupo próprio do item, proporcional à quantidade, e entra no total.',
+}
+
 /** Como cada imposto do item vai na devolução (para a tela). */
 export function taxNotes(item: Pick<PurchaseReturnableItem, 'taxes'>): string[] {
-  return (item.taxes ?? []).map((tax) =>
-    tax === 'IPI'
-      ? 'IPI: vai como IPI devolvido, proporcional à quantidade.'
-      : tax === 'ICMS ST'
-        ? 'ICMS ST: CFOP 5411/6411 (só para revenda); base e valor vão nas informações complementares.'
-        : tax,
-  )
+  return (item.taxes ?? []).map((tax) => TAX_NOTES[tax] ?? tax)
 }
 
 /** O pedido de emissão (só os itens marcados). */
