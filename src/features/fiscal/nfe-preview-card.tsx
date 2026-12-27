@@ -62,6 +62,7 @@ import {
   type NfePreview,
 } from './nfe-api'
 import { NfeIssueList } from './nfe-issue-list'
+import { PaymentMethodLine } from './payment-method-line'
 import { InvoiceCorrectionSection } from './invoice-correction-section'
 import { ReturnInvoiceSection } from './return-invoice-section'
 import { StuckNotice } from './stuck-notice'
@@ -246,6 +247,10 @@ export function NfePreviewCard({ order }: { order: OrderDetail }) {
             )}
             <Warnings issues={preview.warnings} />
             <SummaryLine preview={preview} />
+            <PaymentMethodLine
+              order={order}
+              canChange={canIssue && invoice?.status !== 'processing'}
+            />
           </>
         )}
       </CardContent>

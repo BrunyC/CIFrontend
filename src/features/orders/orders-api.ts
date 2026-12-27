@@ -303,6 +303,13 @@ export const ordersApi = {
   updateCustomer: (id: string, input: RecipientInput & { version: number }) =>
     api<OrderDetail>(`/orders/${encodeURIComponent(id)}/customer`, { method: 'PUT', body: input }),
 
+  /** Troca a forma de pagamento antes de emitir a nota (vai para o tPag). */
+  updatePaymentMethod: (id: string, input: { paymentMethod: PaymentMethod; version: number }) =>
+    api<OrderDetail>(`/orders/${encodeURIComponent(id)}/payment-method`, {
+      method: 'PUT',
+      body: input,
+    }),
+
   /** Endereço pelo CEP (8 dígitos). */
   lookupPostalCode: (zipCode: string, signal?: AbortSignal) =>
     api<PostalCodeAddress>(`/orders/postal-codes/${zipCode}`, { signal }),
