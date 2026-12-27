@@ -68,6 +68,7 @@ export function selectable(item: PurchaseReturnableItem): boolean {
 export function choiceErrors(
   items: PurchaseReturnableItem[],
   choices: ItemChoice[],
+  purpose?: PurchasePurpose,
 ): Map<number, string> {
   const errors = new Map<number, string>()
   for (const choice of choices) {
@@ -79,6 +80,11 @@ export function choiceErrors(
       errors.set(choice.position, 'Informe a quantidade (até 4 casas decimais).')
     } else if (quantity > item.quantity) {
       errors.set(choice.position, `No máximo ${quantityText(item.quantity)}.`)
+    } else if (purpose && purpose !== 'resale' && hasSt(item)) {
+      errors.set(
+        choice.position,
+        'Item com ICMS ST: a plataforma só devolve com ST mercadoria comprada para revenda.',
+      )
     } else if (choice.product && !Number.isInteger(quantity)) {
       errors.set(
         choice.position,
@@ -87,6 +93,22 @@ export function choiceErrors(
     }
   }
   return errors
+}
+
+/** O item tem ICMS por substituição tributária na nota do fornecedor. */
+export function hasSt(item: Pick<PurchaseReturnableItem, 'taxes'>): boolean {
+  return item.taxes?.includes('ICMS ST') ?? false
+}
+
+/** Como cada imposto do item vai na devolução (para a tela). */
+export function taxNotes(item: Pick<PurchaseReturnableItem, 'taxes'>): string[] {
+  return (item.taxes ?? []).map((tax) =>
+    tax === 'IPI'
+      ? 'IPI: vai como IPI devolvido, proporcional à quantidade.'
+      : tax === 'ICMS ST'
+        ? 'ICMS ST: CFOP 5411/6411 (só para revenda); base e valor vão nas informações complementares.'
+        : tax,
+  )
 }
 
 /** O pedido de emissão (só os itens marcados). */

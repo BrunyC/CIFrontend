@@ -6,6 +6,7 @@ import {
   parseQuantity,
   retryInput,
   selectable,
+  taxNotes,
   toInput,
   type ItemChoice,
 } from './purchase-return'
@@ -66,6 +67,24 @@ describe('devolução de compra', () => {
     expect([...errors.keys()]).toEqual([1, 2, 3])
     expect(errors.get(2)).toBe('No máximo 10.')
     expect(errors.get(3)).toContain('quantidade inteira')
+  })
+
+  it('item com ICMS ST só volta com a finalidade revenda', () => {
+    const items = [item({ taxes: ['ICMS ST'] })]
+    const choices: ItemChoice[] = [{ position: 1, selected: true, quantity: '1', product: null }]
+    expect(choiceErrors(items, choices, 'resale').size).toBe(0)
+    expect(choiceErrors(items, choices, 'consumption').get(1)).toContain(
+      'só devolve com ST mercadoria comprada para revenda',
+    )
+    expect(choiceErrors([item()], choices, 'consumption').size).toBe(0)
+  })
+
+  it('explica como IPI e ST vão na devolução', () => {
+    expect(taxNotes(item({ taxes: ['IPI', 'ICMS ST'] }))).toEqual([
+      'IPI: vai como IPI devolvido, proporcional à quantidade.',
+      'ICMS ST: CFOP 5411/6411 (só para revenda); base e valor vão nas informações complementares.',
+    ])
+    expect(taxNotes(item())).toEqual([])
   })
 
   it('pedido só com os marcados; emitir de novo repete as escolhas', () => {

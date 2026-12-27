@@ -63,6 +63,7 @@ import {
   initialChoices,
   PURPOSE_LABELS,
   PURPOSES,
+  taxNotes,
   quantityText,
   retryInput,
   selectable,
@@ -331,7 +332,7 @@ function NewPurchaseReturnDialog({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const errors = preview ? choiceErrors(preview.items, choices) : new Map<number, string>()
+  const errors = preview ? choiceErrors(preview.items, choices, purpose) : new Map<number, string>()
   const selected = choices.filter((c) => c.selected)
   const blocked = !preview || preview.issues.length > 0
   const canSend = !blocked && selected.length > 0 && errors.size === 0 && !sending
@@ -514,6 +515,12 @@ function NewPurchaseReturnDialog({ onClose }: { onClose: () => void }) {
                           Este item {b}.
                         </p>
                       ))}
+                      {item.blockers.length === 0 &&
+                        taxNotes(item).map((note) => (
+                          <p key={note} className="pl-7 text-muted-foreground">
+                            {note}
+                          </p>
+                        ))}
                       {item.quantity === 0 && item.blockers.length === 0 && (
                         <p className="pl-7 text-muted-foreground">Já voltou inteiro.</p>
                       )}
