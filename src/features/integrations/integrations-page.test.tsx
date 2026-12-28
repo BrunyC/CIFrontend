@@ -282,7 +282,7 @@ describe('IntegrationsPage (Bling)', () => {
           productId: 'p1',
           productName: 'Kit Verão',
           status: 'skipped',
-          message: 'Kits ainda não são enviados ao Bling',
+          message: 'Kit com variações ainda não vai ao Bling (só o kit de um SKU)',
         },
         {
           productId: 'p2',

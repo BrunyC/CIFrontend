@@ -68,7 +68,7 @@ export interface BlingProductSync {
   counts: { pending: number; synced: number; error: number; skipped: number }
   /** Na fila esperando nova tentativa (o Bling falhou ou a conta caiu). */
   retrying: number
-  /** Recusados pelo Bling, que não vão para lá (ex.: kits) ou esperando nova tentativa. */
+  /** Recusados pelo Bling, que não vão para lá (ex.: kit com variações) ou esperando nova tentativa. */
   problems: Array<{
     productId: string
     productName: string
