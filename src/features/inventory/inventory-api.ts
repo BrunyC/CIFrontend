@@ -5,7 +5,8 @@ export type StockKind = 'standard' | 'kit'
 /** Entrada soma, saída subtrai, contagem define o saldo. */
 export type MovementType = 'entry' | 'exit' | 'count'
 /** No histórico também aparecem as movimentações geradas pelos pedidos. */
-export type HistoryMovementType = MovementType | 'sale' | 'sale_reverted' | 'purchase_return'
+export type HistoryMovementType =
+  MovementType | 'sale' | 'sale_reverted' | 'purchase_return' | 'purchase_return_reverted'
 
 /** Componente de um kit com o disponível dele (explica o disponível do kit). */
 export interface KitComponentStock {

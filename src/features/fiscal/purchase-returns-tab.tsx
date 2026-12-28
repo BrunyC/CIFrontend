@@ -6,6 +6,7 @@ import {
   LoaderCircle,
   Plus,
   RotateCw,
+  Undo2,
   TriangleAlert,
   X,
 } from 'lucide-react'
@@ -48,7 +49,9 @@ import { formatMoney } from '@/lib/money'
 import { useCan } from '@/features/auth/permissions'
 import { ProductPicker } from '@/features/orders/product-picker'
 import { downloadBase64 } from '@/features/shipping/shipping'
+import { CancelInvoiceDialog } from './cancel-invoice-dialog'
 import { INVOICE_POLL_MS, INVOICE_STATUS_LABELS, invoiceTitle } from './invoice'
+import { InvoiceCorrectionSection, type CorrectionActions } from './invoice-correction-section'
 import {
   purchaseReturnApi,
   type PurchasePurpose,
@@ -61,6 +64,7 @@ import {
   choiceErrors,
   hasProcessing,
   initialChoices,
+  purchaseCancelState,
   PURPOSE_LABELS,
   PURPOSES,
   taxNotes,
@@ -164,6 +168,20 @@ function useRefreshList() {
 function PurchaseReturnRow({ item, canIssue }: { item: PurchaseReturnView; canIssue: boolean }) {
   const refresh = useRefreshList()
   const [busy, setBusy] = useState<PurchaseReturnFileKind | 'retry' | null>(null)
+  const [cancelling, setCancelling] = useState(false)
+  const cancel = purchaseCancelState(item)
+  const cancellation = item.cancellation
+  const corrections: CorrectionActions = {
+    correct: async (text) => {
+      try {
+        await purchaseReturnApi.correct(item.id, text)
+      } finally {
+        void refresh()
+      }
+    },
+    file: (sequence, format) => purchaseReturnApi.correctionFile(item.id, sequence, format),
+    recheck: () => purchaseReturnApi.recheck(item.id).finally(refresh),
+  }
 
   async function download(kind: PurchaseReturnFileKind) {
     setBusy(kind)
@@ -231,7 +249,32 @@ function PurchaseReturnRow({ item, canIssue }: { item: PurchaseReturnView; canIs
           .join('; ')}
       </p>
       {item.stockRequested && (
-        <p className="text-muted-foreground">Itens ligados a produtos saíram do estoque.</p>
+        <p className="text-muted-foreground">
+          {item.status === 'cancelled'
+            ? 'Cancelada: os itens ligados a produtos voltaram ao estoque.'
+            : 'Itens ligados a produtos saíram do estoque.'}
+        </p>
+      )}
+      {cancel.kind === 'processing' && (
+        <p className="flex items-center gap-2 text-muted-foreground">
+          <LoaderCircle className="size-3.5 animate-spin" aria-hidden />
+          Cancelando na SEFAZ…
+        </p>
+      )}
+      {cancellation?.status === 'processing' && cancellation.stuck && (
+        <StuckNotice what="O cancelamento" onRecheck={canIssue ? corrections.recheck : undefined} />
+      )}
+      {cancellation?.status === 'refused' && cancellation.refusal && (
+        <p className="text-destructive">
+          Cancelamento recusado (código {cancellation.refusal.code}): {cancellation.refusal.message}
+        </p>
+      )}
+      {cancellation?.status === 'done' && cancellation.cancelledAt && (
+        <p className="text-muted-foreground">
+          Cancelada em {dateTime.format(new Date(cancellation.cancelledAt))}
+          {cancellation.protocol && <> · protocolo {cancellation.protocol}</>} · motivo:{' '}
+          {cancellation.reason}
+        </p>
       )}
       {item.status === 'processing' && item.stuck && (
         <StuckNotice
@@ -278,6 +321,17 @@ function PurchaseReturnRow({ item, canIssue }: { item: PurchaseReturnView; canIs
             DANFE
           </Button>
         )}
+        {cancellation?.hasXml && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!!busy}
+            onClick={() => void download('cancelamento')}
+          >
+            {busy === 'cancelamento' ? <LoaderCircle className="animate-spin" /> : <Download />}
+            XML do cancelamento
+          </Button>
+        )}
         <Button
           size="sm"
           variant="ghost"
@@ -287,7 +341,62 @@ function PurchaseReturnRow({ item, canIssue }: { item: PurchaseReturnView; canIs
           {busy === 'fornecedor' ? <LoaderCircle className="animate-spin" /> : <Download />}
           XML do fornecedor
         </Button>
+        {canIssue && cancel.kind === 'available' && (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="ml-auto text-destructive"
+            disabled={!!busy}
+            onClick={() => setCancelling(true)}
+          >
+            <Undo2 />
+            Cancelar
+          </Button>
+        )}
       </div>
+      {cancel.kind === 'available' && (
+        <p className="text-xs text-muted-foreground">
+          Dá para cancelar até {dateTime.format(cancel.deadline)}, só se a mercadoria não saiu para
+          o fornecedor.
+        </p>
+      )}
+      {cancel.kind === 'busy' && (
+        <p className="text-xs text-muted-foreground">
+          Uma carta de correção está indo para a SEFAZ: o cancelamento fica disponível quando ela
+          terminar.
+        </p>
+      )}
+      {item.status === 'authorized' && (
+        <InvoiceCorrectionSection
+          orderId=""
+          invoice={item}
+          canCorrect={canIssue}
+          actions={corrections}
+          hint="Corrige erro que não mexe em valores, impostos, quantidades, fornecedor nem datas (ex.: endereço, descrição do produto, transportadora)."
+        />
+      )}
+      {cancel.kind === 'available' && cancelling && (
+        <CancelInvoiceDialog
+          orderId=""
+          invoice={item}
+          open={cancelling}
+          onOpenChange={setCancelling}
+          placeholder="Ex.: mercadoria não saiu, o fornecedor recusou a devolução"
+          notice={
+            <p className="rounded-md bg-muted p-2 text-xs text-muted-foreground">
+              Cancele só se a mercadoria não saiu para o fornecedor. Cancelada, os itens ligados a
+              produtos voltam ao estoque e as quantidades podem ser devolvidas de novo.
+            </p>
+          }
+          onSubmit={async (reason) => {
+            try {
+              await purchaseReturnApi.cancel(item.id, reason)
+            } finally {
+              void refresh()
+            }
+          }}
+        />
+      )}
     </li>
   )
 }
