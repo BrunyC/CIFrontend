@@ -100,7 +100,7 @@ export interface PurchaseReturnInput {
   items: PurchaseReturnItemInput[]
 }
 
-export type PurchaseReturnFileKind = 'xml' | 'danfe' | 'fornecedor'
+export type PurchaseReturnFileKind = 'xml' | 'danfe' | 'fornecedor' | 'cancelamento'
 
 const base = '/orders/purchase-returns'
 
@@ -121,6 +121,20 @@ export const purchaseReturnApi = {
       method: 'POST',
       body: input,
     }),
+  /** Pede o cancelamento; volta "cancelando" e o resultado chega depois. */
+  cancel: (id: string, reason: string) =>
+    api<{ purchaseReturn: PurchaseReturnView }>(`${base}/${encodeURIComponent(id)}/cancel`, {
+      method: 'POST',
+      body: { reason },
+    }),
+  /** Pede a carta de correção; volta com a carta "enviando". */
+  correct: (id: string, text: string) =>
+    api<{ purchaseReturn: PurchaseReturnView }>(`${base}/${encodeURIComponent(id)}/correction`, {
+      method: 'POST',
+      body: { text },
+    }),
+  correctionFile: (id: string, sequence: number, format: 'xml' | 'pdf') =>
+    api<InvoiceFile>(`${base}/${encodeURIComponent(id)}/correction/${sequence}?format=${format}`),
   recheck: (id: string) =>
     api<{ resent: number }>(`${base}/${encodeURIComponent(id)}/recheck`, { method: 'POST' }),
   file: (id: string, kind: PurchaseReturnFileKind) =>

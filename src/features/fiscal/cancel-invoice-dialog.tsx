@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { LoaderCircle } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -22,7 +22,8 @@ import { invoiceKey } from './use-invoice'
 
 /**
  * Pede o cancelamento da NF-e autorizada, com o motivo exigido pela SEFAZ.
- * O resultado chega depois (a nota fica "cancelando" até lá).
+ * O resultado chega depois (a nota fica "cancelando" até lá). Sem
+ * `onSubmit`, cancela a nota do pedido `orderId`.
  */
 export function CancelInvoiceDialog({
   orderId,
@@ -30,12 +31,20 @@ export function CancelInvoiceDialog({
   open,
   onOpenChange,
   defaultReason = '',
+  onSubmit,
+  notice,
+  placeholder = 'Ex.: venda cancelada a pedido do comprador',
 }: {
   orderId: string
   invoice: Pick<InvoiceView, 'series' | 'number' | 'cancelDeadline'>
   open: boolean
   onOpenChange: (open: boolean) => void
   defaultReason?: string
+  /** Outra nota (ex.: devolução de compra): pede o cancelamento por aqui. */
+  onSubmit?: (reason: string) => Promise<void>
+  /** Aviso a mais abaixo do título. */
+  notice?: ReactNode
+  placeholder?: string
 }) {
   const queryClient = useQueryClient()
   const [reason, setReason] = useState(defaultReason)
@@ -46,14 +55,18 @@ export function CancelInvoiceDialog({
   async function submit() {
     setSending(true)
     try {
-      const res = await nfeApi.cancel(orderId, normalizeReason(reason))
-      queryClient.setQueryData(invoiceKey(orderId), res)
-      void queryClient.invalidateQueries({ queryKey: ['nfe-pending'] })
-      void queryClient.invalidateQueries({ queryKey: orderKeys.lists() })
+      if (onSubmit) {
+        await onSubmit(normalizeReason(reason))
+      } else {
+        const res = await nfeApi.cancel(orderId, normalizeReason(reason))
+        queryClient.setQueryData(invoiceKey(orderId), res)
+        void queryClient.invalidateQueries({ queryKey: ['nfe-pending'] })
+        void queryClient.invalidateQueries({ queryKey: orderKeys.lists() })
+      }
       onOpenChange(false)
     } catch (err) {
       // 409 (prazo, pedido enviado, já cancelada): mostra o estado atual.
-      void queryClient.invalidateQueries({ queryKey: invoiceKey(orderId) })
+      if (!onSubmit) void queryClient.invalidateQueries({ queryKey: invoiceKey(orderId) })
       toast.error(err instanceof ApiError ? err.message : 'Não foi possível cancelar a nota.')
     } finally {
       setSending(false)
@@ -72,13 +85,14 @@ export function CancelInvoiceDialog({
             )}
           </DialogDescription>
         </DialogHeader>
+        {notice}
         <Field>
           <FieldLabel htmlFor="cancel-reason">Motivo</FieldLabel>
           <Textarea
             id="cancel-reason"
             rows={3}
             maxLength={CANCEL_REASON_MAX}
-            placeholder="Ex.: venda cancelada a pedido do comprador"
+            placeholder={placeholder}
             value={reason}
             aria-invalid={length > 0 && !valid}
             onChange={(e) => setReason(e.target.value)}

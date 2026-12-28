@@ -25,6 +25,7 @@ import {
   MAX_CORRECTIONS,
   nfeApi,
   type InvoiceCorrection,
+  type InvoiceFile,
   type InvoiceView,
 } from './nfe-api'
 import { StuckNotice } from './stuck-notice'
@@ -37,6 +38,16 @@ const STATUS: Record<InvoiceCorrection['status'], string> = {
 }
 
 /**
+ * Nota sem pedido (ex.: devolução de compra): como pedir a carta, baixar os
+ * arquivos e consultar de novo a demorada.
+ */
+export interface CorrectionActions {
+  correct: (text: string) => Promise<void>
+  file: (sequence: number, format: 'xml' | 'pdf') => Promise<InvoiceFile>
+  recheck?: () => Promise<unknown>
+}
+
+/**
  * Carta de correção (CC-e) da nota autorizada: botão, histórico das cartas e
  * aviso quando a SEFAZ responde. Vale a última carta registrada.
  */
@@ -45,12 +56,18 @@ export function InvoiceCorrectionSection({
   invoice,
   canCorrect,
   returnSequence,
+  actions,
+  hint = 'Corrige erro da nota que não mexe em valores, impostos, quantidades, cliente nem datas (ex.: endereço, descrição do produto, transportadora).',
 }: {
   orderId: string
   invoice: InvoiceView
   canCorrect: boolean
   /** Carta de uma nota de devolução (ordem no pedido); sem ela, a da venda. */
   returnSequence?: number
+  /** Nota sem pedido: as ações vêm daqui. */
+  actions?: CorrectionActions
+  /** Texto antes da primeira carta. */
+  hint?: string
 }) {
   const [open, setOpen] = useState(false)
   const state = correctionState(invoice)
@@ -82,10 +99,7 @@ export function InvoiceCorrectionSection({
         )}
       </div>
       {corrections.length === 0 ? (
-        <p className="text-xs text-muted-foreground">
-          Corrige erro da nota que não mexe em valores, impostos, quantidades, cliente nem datas
-          (ex.: endereço, descrição do produto, transportadora).
-        </p>
+        <p className="text-xs text-muted-foreground">{hint}</p>
       ) : (
         <ul className="divide-y">
           {corrections.map((c) => (
@@ -95,6 +109,7 @@ export function InvoiceCorrectionSection({
               item={c}
               canRecheck={canCorrect}
               returnSequence={returnSequence}
+              actions={actions}
             />
           ))}
         </ul>
@@ -111,6 +126,7 @@ export function InvoiceCorrectionSection({
           orderId={orderId}
           invoice={invoice}
           returnSequence={returnSequence}
+          actions={actions}
           sequence={state.sequence}
           open={open}
           onOpenChange={setOpen}
@@ -125,19 +141,24 @@ function CorrectionRow({
   item,
   canRecheck,
   returnSequence,
+  actions,
 }: {
   orderId: string
   item: InvoiceCorrection
   canRecheck: boolean
   returnSequence?: number
+  actions?: CorrectionActions
 }) {
-  const recheck = useOrderRecheck(orderId)
+  const orderRecheck = useOrderRecheck(orderId)
+  const recheck = actions ? actions.recheck : orderRecheck
   const [downloading, setDownloading] = useState<'xml' | 'pdf' | null>(null)
 
   async function download(format: 'xml' | 'pdf') {
     setDownloading(format)
     try {
-      const file = await nfeApi.correctionFile(orderId, item.sequence, format, returnSequence)
+      const file = actions
+        ? await actions.file(item.sequence, format)
+        : await nfeApi.correctionFile(orderId, item.sequence, format, returnSequence)
       downloadBase64({
         filename: file.fileName,
         contentType: file.contentType,
@@ -197,7 +218,10 @@ function CorrectionRow({
       </div>
       <p className="whitespace-pre-line text-muted-foreground">{item.text}</p>
       {item.status === 'processing' && item.stuck && (
-        <StuckNotice what="A carta de correção" onRecheck={canRecheck ? recheck : undefined} />
+        <StuckNotice
+          what="A carta de correção"
+          onRecheck={canRecheck && recheck ? recheck : undefined}
+        />
       )}
       {item.refusal && (
         <p className="text-destructive">
@@ -216,6 +240,7 @@ function CorrectionDialog({
   orderId,
   invoice,
   returnSequence,
+  actions,
   sequence,
   open,
   onOpenChange,
@@ -223,6 +248,7 @@ function CorrectionDialog({
   orderId: string
   invoice: InvoiceView
   returnSequence?: number
+  actions?: CorrectionActions
   sequence: number
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -237,7 +263,9 @@ function CorrectionDialog({
   async function submit() {
     setSending(true)
     try {
-      if (returnSequence === undefined) {
+      if (actions) {
+        await actions.correct(normalizeReason(text))
+      } else if (returnSequence === undefined) {
         const res = await nfeApi.correct(orderId, normalizeReason(text))
         queryClient.setQueryData(invoiceKey(orderId), res)
       } else {
@@ -246,9 +274,11 @@ function CorrectionDialog({
       }
       onOpenChange(false)
     } catch (err) {
-      void queryClient.invalidateQueries({
-        queryKey: returnSequence === undefined ? invoiceKey(orderId) : returnKey(orderId),
-      })
+      if (!actions) {
+        void queryClient.invalidateQueries({
+          queryKey: returnSequence === undefined ? invoiceKey(orderId) : returnKey(orderId),
+        })
+      }
       toast.error(
         err instanceof ApiError ? err.message : 'Não foi possível enviar a carta de correção.',
       )

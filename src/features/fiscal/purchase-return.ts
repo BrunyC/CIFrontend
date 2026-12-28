@@ -146,6 +146,36 @@ export function retryInput(view: PurchaseReturnView): PurchaseReturnInput {
 }
 
 /** Alguma emitindo: a lista confere de novo até sair o resultado. */
+/** Algo indo para a SEFAZ (emissão, cancelamento ou carta): a lista se atualiza. */
 export function hasProcessing(list: PurchaseReturnView[] | undefined): boolean {
-  return !!list?.some((r) => r.status === 'processing')
+  return !!list?.some(
+    (r) =>
+      r.status === 'processing' ||
+      r.cancellation?.status === 'processing' ||
+      (r.corrections ?? []).some((c) => c.status === 'processing'),
+  )
+}
+
+export type PurchaseCancelState =
+  /** Sem nota autorizada (ou já cancelada). */
+  | { kind: 'none' }
+  /** Pode pedir o cancelamento até `deadline`. */
+  | { kind: 'available'; deadline: Date }
+  | { kind: 'processing' }
+  /** Uma carta de correção está indo para a SEFAZ: espere. */
+  | { kind: 'busy' }
+  /** O prazo de 24 h terminou. */
+  | { kind: 'expired'; deadline: Date | null }
+
+/** O que a devolução autorizada permite quanto ao cancelamento (o backend confere de novo). */
+export function purchaseCancelState(
+  item: Pick<PurchaseReturnView, 'status' | 'cancellation' | 'cancelDeadline' | 'corrections'>,
+  now: Date = new Date(),
+): PurchaseCancelState {
+  if (item.status !== 'authorized') return { kind: 'none' }
+  if (item.cancellation?.status === 'processing') return { kind: 'processing' }
+  const deadline = item.cancelDeadline ? new Date(item.cancelDeadline) : null
+  if (!deadline || now.getTime() > deadline.getTime()) return { kind: 'expired', deadline }
+  if ((item.corrections ?? []).some((c) => c.status === 'processing')) return { kind: 'busy' }
+  return { kind: 'available', deadline }
 }

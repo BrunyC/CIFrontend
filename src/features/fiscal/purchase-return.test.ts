@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   choiceErrors,
   hasProcessing,
+  purchaseCancelState,
   initialChoices,
   parseQuantity,
   retryInput,
@@ -120,5 +121,40 @@ describe('devolução de compra', () => {
     expect(hasProcessing(undefined)).toBe(false)
     expect(hasProcessing([{ status: 'authorized' } as PurchaseReturnView])).toBe(false)
     expect(hasProcessing([{ status: 'processing' } as PurchaseReturnView])).toBe(true)
+    // Cancelamento ou carta indo para a SEFAZ também.
+    expect(
+      hasProcessing([
+        { status: 'authorized', cancellation: { status: 'processing' } } as PurchaseReturnView,
+      ]),
+    ).toBe(true)
+    expect(
+      hasProcessing([
+        { status: 'authorized', corrections: [{ status: 'processing' }] } as PurchaseReturnView,
+      ]),
+    ).toBe(true)
+  })
+
+  it('cancelar: até o prazo, sem cancelamento ou carta indo para a SEFAZ', () => {
+    const now = new Date('2026-12-27T12:00:00Z')
+    const view = (over: Partial<PurchaseReturnView> = {}) =>
+      ({
+        status: 'authorized',
+        cancellation: null,
+        cancelDeadline: '2026-12-28T10:00:00.000Z',
+        corrections: [],
+        ...over,
+      }) as PurchaseReturnView
+    expect(purchaseCancelState(view(), now)).toEqual({
+      kind: 'available',
+      deadline: new Date('2026-12-28T10:00:00.000Z'),
+    })
+    expect(purchaseCancelState(view(), new Date('2026-12-28T10:01:00Z')).kind).toBe('expired')
+    expect(
+      purchaseCancelState(view({ cancellation: { status: 'processing' } as never }), now).kind,
+    ).toBe('processing')
+    expect(
+      purchaseCancelState(view({ corrections: [{ status: 'processing' }] as never }), now).kind,
+    ).toBe('busy')
+    expect(purchaseCancelState(view({ status: 'cancelled' }), now).kind).toBe('none')
   })
 })
