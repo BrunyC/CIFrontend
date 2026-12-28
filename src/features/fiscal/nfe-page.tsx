@@ -28,6 +28,7 @@ import { NfeIssueList } from './nfe-issue-list'
 import { NumbersTab } from './nfe-numbers-tab'
 import { NfeSettingsForm } from './nfe-settings-form'
 import { PurchaseReturnsTab } from './purchase-returns-tab'
+import { RetentionHoldsTab } from './retention-holds-tab'
 
 /** Quantos produtos pendentes a tela lista (o total aparece no título). */
 const PRODUCTS_SHOWN = 50
@@ -36,9 +37,16 @@ const PENDING_PRODUCTS = { fiscal: 'pending', sort: 'name', pageSize: PRODUCTS_S
 
 /**
  * Abas da tela (na URL: ?aba=padroes, ?aba=numeracao, ?aba=devolucao-compra,
- * ?aba=certificado ou ?aba=exportar abre direto).
+ * ?aba=certificado, ?aba=exportar ou ?aba=bloqueios abre direto).
  */
-type Tab = 'pendencias' | 'padroes' | 'numeracao' | 'devolucao-compra' | 'certificado' | 'exportar'
+type Tab =
+  | 'pendencias'
+  | 'padroes'
+  | 'numeracao'
+  | 'devolucao-compra'
+  | 'certificado'
+  | 'exportar'
+  | 'bloqueios'
 
 const TABS: Tab[] = [
   'pendencias',
@@ -47,6 +55,7 @@ const TABS: Tab[] = [
   'devolucao-compra',
   'certificado',
   'exportar',
+  'bloqueios',
 ]
 
 /** Tudo sobre a nota fiscal: o que falta para emitir e os padrões da nota. */
@@ -59,7 +68,7 @@ export function NfePage() {
     <div className="max-w-4xl space-y-6">
       <PageHeader
         title="Nota fiscal"
-        description="O que falta para emitir, os padrões da nota, a numeração, a devolução de compra, o certificado digital e os XML para o contador."
+        description="O que falta para emitir, os padrões da nota, a numeração, a devolução de compra, o certificado digital, os XML para o contador e os bloqueios de exclusão."
       />
       <Tabs
         value={tab}
@@ -72,6 +81,7 @@ export function NfePage() {
           <TabsTrigger value="devolucao-compra">Devolução de compra</TabsTrigger>
           <TabsTrigger value="certificado">Certificado</TabsTrigger>
           <TabsTrigger value="exportar">Exportar XML</TabsTrigger>
+          <TabsTrigger value="bloqueios">Bloqueios</TabsTrigger>
         </TabsList>
         <TabsContent value="pendencias" className="mt-4">
           <PendingTab />
@@ -90,6 +100,9 @@ export function NfePage() {
         </TabsContent>
         <TabsContent value="exportar" className="mt-4">
           <FiscalExportTab />
+        </TabsContent>
+        <TabsContent value="bloqueios" className="mt-4">
+          <RetentionHoldsTab />
         </TabsContent>
       </Tabs>
     </div>
