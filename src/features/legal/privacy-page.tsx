@@ -166,13 +166,16 @@ export function PrivacyPage() {
           </li>
           <li>
             Dados guardados só por exigência legal (de contas encerradas ou de compradores que
-            pediram a exclusão): apagados quando o prazo de 5 anos termina.
+            pediram a exclusão): apagados quando o prazo de 5 anos termina. Da conta encerrada fica
+            também o cadastro mínimo da empresa (razão social, CNPJ e inscrição estadual), que
+            identifica quem emitiu as notas guardadas; ele é apagado depois da última nota.
           </li>
           <li>Fotos enviadas e não usadas em nenhum produto: apagadas em até 24 horas.</li>
         </ul>
         <p>
-          Quando a conta é encerrada, o acesso é cortado na hora e, depois de 30 dias, apagamos ou
-          anonimizamos os dados, exceto os que a lei manda guardar.
+          Quando a conta é encerrada, o acesso é cortado na hora, o proprietário recebe por e-mail o
+          resumo do que será apagado e, depois de 30 dias, apagamos ou anonimizamos os dados, exceto
+          os que a lei manda guardar. Quando o prazo legal termina, esses também são apagados.
         </p>
       </LegalSection>
 
