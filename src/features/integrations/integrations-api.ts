@@ -108,6 +108,12 @@ export interface BlingOrderSync {
     status: 'error' | 'retrying'
     message: string
   }>
+  /** Compradores apagados (LGPD) anonimizados também no Bling. */
+  privacy: {
+    done: number
+    pending: number
+    problems: Array<{ orderNumbers: number[]; status: 'error' | 'retrying'; message: string }>
+  }
 }
 
 export const integrationsApi = {

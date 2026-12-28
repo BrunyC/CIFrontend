@@ -97,6 +97,7 @@ beforeEach(() => {
     counts: { pending: 0, waiting: 0, synced: 0, error: 0, skipped: 0 },
     retrying: 0,
     problems: [],
+    privacy: { done: 0, pending: 0, problems: [] },
   })
   vi.spyOn(integrationsApi, 'setBlingOrderSync').mockResolvedValue({
     enabled: true,
@@ -104,6 +105,7 @@ beforeEach(() => {
     counts: { pending: 0, waiting: 0, synced: 0, error: 0, skipped: 0 },
     retrying: 0,
     problems: [],
+    privacy: { done: 2, pending: 1, problems: [] },
   })
   vi.spyOn(integrationsApi, 'startBlingProductSync').mockResolvedValue({ queued: 4 })
   vi.spyOn(integrationsApi, 'authorizeBling').mockResolvedValue({
@@ -357,10 +359,17 @@ describe('IntegrationsPage (Bling)', () => {
     vi.mocked(integrationsApi.blingAccounts).mockResolvedValue([blingAccount({})])
     const { user } = renderPage()
 
-    expect(await screen.findByText(/Os pedidos não vão ao Bling/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/Os pedidos não vão ao Bling.*no Bling também são alterados\./),
+    ).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Enviar pedidos ao Bling' }))
     expect(integrationsApi.setBlingOrderSync).toHaveBeenCalledWith('555', true)
     expect(await screen.findByText(/Pedidos vão ao Bling desde/)).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /LGPD: quando um comprador pede a exclusão dos dados.*2 contatos anonimizados · 1 na fila\./,
+      ),
+    ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Parar envio de pedidos' })).toBeInTheDocument()
   })
 
@@ -379,6 +388,11 @@ describe('IntegrationsPage (Bling)', () => {
           message: 'Bling respondeu 400: contato inválido',
         },
       ],
+      privacy: {
+        done: 0,
+        pending: 0,
+        problems: [{ orderNumbers: [19, 22], status: 'error', message: 'Nome inválido' }],
+      },
     })
     renderPage()
 
@@ -388,6 +402,9 @@ describe('IntegrationsPage (Bling)', () => {
     expect(screen.getByText('Ver 1 pedido com pendência')).toBeInTheDocument()
     expect(screen.getByText('Pedido #21')).toBeInTheDocument()
     expect(screen.getByText(/contato inválido/)).toBeInTheDocument()
+    expect(screen.getByText('Ver 1 exclusão (LGPD) com pendência no Bling')).toBeInTheDocument()
+    expect(screen.getByText('#19, #22')).toBeInTheDocument()
+    expect(screen.getByText(/Nome inválido/)).toBeInTheDocument()
   })
 
   it('envio em andamento: barra com X de Y, aviso de nova tentativa e botão travado', async () => {

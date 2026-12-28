@@ -49,6 +49,13 @@ export function PrivacyPage() {
               ficam sem nenhum dado do comprador.
             </span>
             <span className="block">
+              <strong>No Bling:</strong> se os pedidos vão ao Bling, os dados desse comprador lá
+              também são alterados, pela mesma regra: o contato perde e-mail e telefones e, quando
+              nenhum pedido guarda os dados, também nome, CPF/CNPJ e endereço, e a etiqueta de
+              entrega do pedido de venda fica em branco. O resultado aparece no cartão do Bling, em
+              Integrações.
+            </span>
+            <span className="block">
               <strong>Receber os dados:</strong> baixe o arquivo, envie ao comprador (pelo e-mail
               informado) e marque como entregue.
             </span>
