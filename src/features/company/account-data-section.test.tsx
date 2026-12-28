@@ -127,6 +127,15 @@ describe('AccountDataSection', () => {
     expect(auth.logout).toHaveBeenCalled()
   })
 
+  it('o diálogo diz o que é apagado, o que fica e quando sai tudo', async () => {
+    const { user } = renderAs('owner')
+    await user.click(screen.getByRole('button', { name: 'Encerrar conta' }))
+    expect(screen.getByText(/apagamos usuários, produtos/)).toBeInTheDocument()
+    expect(screen.getByText(/razão social, CNPJ\s+e inscrição estadual/)).toBeInTheDocument()
+    expect(screen.getByText(/esses dados também são apagados/)).toBeInTheDocument()
+    expect(screen.getByText('Você recebe um e-mail com este resumo.')).toBeInTheDocument()
+  })
+
   it('senha errada mostra o erro e não sai da conta', async () => {
     const { ApiError } = await import('@/lib/api')
     vi.spyOn(companyApi, 'close').mockRejectedValue(new ApiError(400, 'Senha incorreta'))

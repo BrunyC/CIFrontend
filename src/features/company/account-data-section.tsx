@@ -223,8 +223,10 @@ function CloseAccountCard({ companyName }: { companyName: string }) {
         <CardTitle>Encerrar conta</CardTitle>
         <CardDescription>
           Corta o acesso de toda a equipe na hora e desconecta os canais. Depois de 30 dias, apaga
-          produtos, estoque e clientes. Pedidos com nota fiscal ou compra concluída ficam guardados
-          só com os dados do comprador que a lei exige. Seus anúncios continuam no Mercado Livre.
+          usuários, produtos, estoque, clientes e conexões. Ficam só os dados que a lei manda
+          guardar (notas fiscais, pedidos com nota ou compra concluída e o cadastro mínimo da
+          empresa), que são apagados quando o prazo fiscal de 5 anos termina. Seus anúncios
+          continuam no Mercado Livre.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -239,11 +241,31 @@ function CloseAccountCard({ companyName }: { companyName: string }) {
             <AlertDialogHeader>
               <AlertDialogTitle>Encerrar a conta de {companyName}?</AlertDialogTitle>
               <AlertDialogDescription>
-                Ninguém da equipe consegue mais entrar. Em 30 dias os dados são apagados e não dá
-                para recuperar, exceto os que a lei manda guardar (notas fiscais e pedidos
-                concluídos). Até lá, só o suporte consegue reabrir a conta.
+                Ninguém da equipe consegue mais entrar. Até lá, só o suporte consegue reabrir a
+                conta.
               </AlertDialogDescription>
             </AlertDialogHeader>
+
+            <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+              <li>
+                <strong className="text-foreground">Em 30 dias</strong> apagamos usuários, produtos,
+                estoque, clientes, conexões com os canais e com o Bling e as configurações. Depois
+                disso não dá para recuperar.
+              </li>
+              <li>
+                <strong className="text-foreground">Ficam guardados</strong> só os dados que a lei
+                manda: notas fiscais e seus arquivos, pedidos com nota ou compra concluída (com os
+                dados do comprador que a lei exige) e o cadastro mínimo da empresa (razão social,
+                CNPJ e inscrição estadual).
+              </li>
+              <li>
+                <strong className="text-foreground">Depois de 5 anos</strong> (prazo fiscal, contado
+                de 1º de janeiro do ano seguinte ao de cada nota) esses dados também são apagados,
+                por último o cadastro da empresa. Documento com bloqueio de exclusão fica até a
+                situação ser resolvida.
+              </li>
+              <li>Você recebe um e-mail com este resumo.</li>
+            </ul>
 
             <Alert>
               <TriangleAlert />
