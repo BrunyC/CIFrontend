@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   broadcastLogout,
+  isTemporaryFailure,
   onSessionExpired,
   onSessionRenewed,
   refreshAccessToken,
@@ -15,6 +16,11 @@ import {
   type RegisterInput,
 } from './auth-api'
 import { forgetReturn, rememberReturn } from './return-path'
+
+/** Tentativas de restaurar a sessão quando o servidor está no limite ou fora do ar. */
+const RESTORE_ATTEMPTS = 8
+/** Espera antes da próxima tentativa: 2 s, 4 s, 8 s... até 30 s. */
+const restoreDelay = (attempt: number) => Math.min(2000 * 2 ** attempt, 30_000)
 
 export type AuthStatus = 'loading' | 'authenticated' | 'anonymous'
 
@@ -51,18 +57,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('authenticated')
   }, [])
 
-  // Ao abrir o app, tenta restaurar a sessão pelo cookie de refresh.
+  // Ao abrir o app, tenta restaurar a sessão pelo cookie de refresh. Servidor
+  // no limite de requisições ou fora do ar não manda ninguém para o login:
+  // a tela continua carregando e tenta de novo em alguns segundos.
   useEffect(() => {
     let active = true
-    refreshAccessToken()
-      .then(async (token) => {
-        if (!active) return
-        if (token) await startSession(token)
-        else setStatus('anonymous')
-      })
-      .catch(() => active && clearSession())
+    let retry: ReturnType<typeof setTimeout> | undefined
+    const restore = (attempt: number) => {
+      refreshAccessToken()
+        .then(async (token) => {
+          if (!active) return
+          if (token) await startSession(token)
+          else setStatus('anonymous')
+        })
+        .catch((err: unknown) => {
+          if (!active) return
+          if (isTemporaryFailure(err) && attempt + 1 < RESTORE_ATTEMPTS) {
+            retry = setTimeout(() => restore(attempt + 1), restoreDelay(attempt))
+          } else {
+            clearSession()
+          }
+        })
+    }
+    restore(0)
     return () => {
       active = false
+      clearTimeout(retry)
     }
   }, [startSession, clearSession])
 

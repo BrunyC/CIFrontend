@@ -74,7 +74,8 @@ export function NfePage() {
         value={tab}
         onValueChange={(v) => setParams(v === 'pendencias' ? {} : { aba: v }, { replace: true })}
       >
-        <TabsList>
+        {/* No celular as abas não cabem: a linha rola de lado, sem alargar a página. */}
+        <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="pendencias">Pendências</TabsTrigger>
           <TabsTrigger value="padroes">Padrões da nota</TabsTrigger>
           <TabsTrigger value="numeracao">Numeração</TabsTrigger>
@@ -211,7 +212,7 @@ function PendingTab() {
         query={pending}
         count={pending.data && pending.data.company.length + pending.data.companyWarnings.length}
         action={
-          <div className="flex flex-wrap justify-end gap-x-4 gap-y-1">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 sm:justify-end">
             <GoTo to="/empresa">Dados da empresa</GoTo>
             <GoTo to={CERTIFICATE_PATH}>Certificado</GoTo>
           </div>
@@ -328,8 +329,13 @@ function Section({
           {title}
           {!!count && <Badge variant="secondary">{count}</Badge>}
         </CardTitle>
-        <CardDescription>{description}</CardDescription>
-        {action && <CardAction>{action}</CardAction>}
+        <CardDescription className="col-start-1">{description}</CardDescription>
+        {/* No celular a ação vai para baixo da descrição, sem espremer o texto. */}
+        {action && (
+          <CardAction className="max-sm:col-span-2 max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-3 max-sm:justify-self-start">
+            {action}
+          </CardAction>
+        )}
       </CardHeader>
       <CardContent>
         {query.isError ? (

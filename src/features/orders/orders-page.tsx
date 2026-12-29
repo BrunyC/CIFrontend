@@ -224,6 +224,7 @@ export function OrdersPage() {
       <TableHead className="hidden md:table-cell">Itens</TableHead>
       <ColumnHeader
         label="Status"
+        className="max-sm:hidden"
         filter={{
           options: STATUS_TABS.map((s) => ({ value: s, label: STATUS_LABELS[s] })),
           value: status ?? null,
@@ -232,6 +233,7 @@ export function OrdersPage() {
       />
       <ColumnHeader
         label="Nota"
+        className="max-sm:hidden"
         filter={{
           options: INVOICE_FILTERS.map((v) => ({ value: v, label: INVOICE_FILTER_LABELS[v] })),
           value: invoice ?? null,
@@ -241,7 +243,7 @@ export function OrdersPage() {
       />
       <ColumnHeader
         label="Total"
-        className="pr-6 text-right"
+        className="pr-6 text-right max-sm:hidden"
         align="end"
         sort={{ field: 'total', ascLabel: 'Menor total', descLabel: 'Maior total' }}
         currentSort={sort}
@@ -494,7 +496,17 @@ function OrdersTable({
                   {CHANNEL_LABELS[o.channel]}
                   <AccountName name={accounts.name(o.channel, o.channelAccountId)} />
                 </TableCell>
-                <TableCell className="max-w-48 truncate">{o.customerName}</TableCell>
+                <TableCell className="max-w-48 sm:truncate max-sm:w-full max-sm:max-w-0 max-sm:pr-6">
+                  <p className="truncate">{o.customerName}</p>
+                  {/* No celular não cabem as colunas de status, nota e total: vão aqui. */}
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 sm:hidden">
+                    <OrderStatusBadge status={o.status} />
+                    {o.invoice && <InvoiceBadge order={o} />}
+                    <span className="ml-auto font-medium whitespace-nowrap tabular-nums">
+                      {formatMoney(o.total)}
+                    </span>
+                  </div>
+                </TableCell>
                 <TableCell className="hidden max-w-80 md:table-cell">
                   <div className="flex items-center gap-3">
                     <ProductThumbnail
@@ -517,13 +529,13 @@ function OrdersTable({
                     </div>
                   </div>
                 </TableCell>
-                <TableCell>
+                <TableCell className="max-sm:hidden">
                   <OrderStatusBadge status={o.status} />
                 </TableCell>
-                <TableCell>
+                <TableCell className="max-sm:hidden">
                   <InvoiceBadge order={o} />
                 </TableCell>
-                <TableCell className="pr-6 text-right font-medium whitespace-nowrap tabular-nums">
+                <TableCell className="pr-6 text-right font-medium whitespace-nowrap tabular-nums max-sm:hidden">
                   {formatMoney(o.total)}
                 </TableCell>
               </TableRow>
