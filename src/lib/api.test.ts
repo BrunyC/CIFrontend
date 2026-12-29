@@ -3,8 +3,10 @@ import {
   api,
   ApiError,
   getAccessToken,
+  isTemporaryFailure,
   onSessionExpired,
   refreshAccessToken,
+  SessionRenewUnavailableError,
   setAccessToken,
 } from './api'
 
@@ -51,6 +53,22 @@ describe('refreshAccessToken', () => {
 
     expect(await refreshAccessToken()).toBeNull()
     expect(getAccessToken()).toBeNull()
+  })
+
+  it('limite de requisições, servidor fora ou sem rede não encerram a sessão', async () => {
+    setAccessToken('atual')
+    fetchMock
+      .mockResolvedValueOnce(json(429, { message: 'ThrottlerException: Too Many Requests' }))
+      .mockResolvedValueOnce(json(503))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+
+    for (const status of [429, 503, 0]) {
+      const err: unknown = await refreshAccessToken().catch((e: unknown) => e)
+      expect(err).toBeInstanceOf(SessionRenewUnavailableError)
+      expect((err as ApiError).status).toBe(status)
+      expect(isTemporaryFailure(err)).toBe(true)
+    }
+    expect(getAccessToken()).toBe('atual')
   })
 })
 
@@ -100,6 +118,23 @@ describe('api', () => {
 
     await expect(api('/auth/me')).rejects.toBeInstanceOf(ApiError)
     expect(listener).toHaveBeenCalledTimes(1)
+    unsubscribe()
+  })
+
+  it('renovação barrada pelo limite: mostra o erro sem derrubar a sessão', async () => {
+    const listener = vi.fn()
+    const unsubscribe = onSessionExpired(listener)
+    setAccessToken('vencido')
+    fetchMock.mockResolvedValueOnce(json(401)).mockResolvedValueOnce(json(429))
+
+    const err: unknown = await api('/auth/me').catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect((err as ApiError).status).toBe(429)
+    expect((err as ApiError).message).toBe(
+      'Muitas tentativas. Aguarde um minuto e tente novamente.',
+    )
+    expect(listener).not.toHaveBeenCalled()
+    expect(getAccessToken()).toBe('vencido')
     unsubscribe()
   })
 

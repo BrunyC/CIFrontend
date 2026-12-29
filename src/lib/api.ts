@@ -5,6 +5,9 @@
  * - O refresh token fica num cookie httpOnly que o navegador envia sozinho
  *   para /api/auth/*. O JavaScript não tem acesso a ele.
  * - Ao receber 401, tenta renovar a sessão UMA vez e repete a requisição.
+ * - Só a recusa do refresh (400/401/403) encerra a sessão. Limite de
+ *   requisições (429), servidor fora do ar ou falha de rede não derrubam
+ *   ninguém: viram `SessionRenewUnavailableError` e dá para tentar de novo.
  * - Várias abas: só uma renova por vez e compartilha o token (ver tab-sync).
  */
 
@@ -31,6 +34,26 @@ export class ApiError extends Error {
     return [this.message]
   }
 }
+
+/**
+ * A sessão não pôde ser renovada AGORA (limite de requisições, servidor fora
+ * do ar, sem conexão), mas o cookie de refresh continua valendo: a pessoa
+ * segue logada e pode tentar de novo.
+ */
+export class SessionRenewUnavailableError extends ApiError {
+  constructor(status: number, message: string, body?: unknown, requestId: string | null = null) {
+    super(status, message, body, requestId)
+    this.name = 'SessionRenewUnavailableError'
+  }
+}
+
+/** Falha passageira (sem conexão, limite de requisições, servidor fora): vale tentar de novo. */
+export function isTemporaryFailure(err: unknown): boolean {
+  return err instanceof ApiError && (err.status === 0 || err.status === 429 || err.status >= 500)
+}
+
+/** Respostas do refresh que encerram a sessão (cookie ausente, inválido ou revogado). */
+const SESSION_ENDED = new Set([400, 401, 403])
 
 const API_PREFIX = '/api'
 
@@ -96,21 +119,33 @@ export function refreshAccessToken(): Promise<string | null> {
 }
 
 async function renewFromServer(): Promise<string | null> {
+  let res: Response
   try {
-    const res = await fetch(`${API_PREFIX}/auth/refresh`, {
+    res = await fetch(`${API_PREFIX}/auth/refresh`, {
       method: 'POST',
       credentials: 'same-origin',
     })
-    if (!res.ok) {
-      setAccessToken(null)
-      return null
-    }
-    const data = (await res.json()) as { accessToken: string }
-    return data.accessToken
   } catch {
     // Falha de rede: não derruba a sessão, só não renova agora.
+    throw new SessionRenewUnavailableError(0, OFFLINE_MESSAGE)
+  }
+  if (res.ok) {
+    const data = (await res.json()) as { accessToken: string }
+    return data.accessToken
+  }
+  if (SESSION_ENDED.has(res.status)) {
+    setAccessToken(null)
     return null
   }
+  // Limite de requisições ou servidor fora: a sessão continua, só não renovou agora.
+  const data: unknown = await res.json().catch(() => undefined)
+  const requestId = res.headers.get('x-request-id')
+  throw new SessionRenewUnavailableError(
+    res.status,
+    errorMessage(res.status, data, requestId),
+    data,
+    requestId,
+  )
 }
 
 /** Avisa as outras abas que a pessoa saiu (elas voltam para o login). */
@@ -180,9 +215,12 @@ async function authedFetch(path: string, opts: ApiRequestOptions): Promise<Respo
     return res
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err
-    throw new ApiError(0, 'Não foi possível conectar ao servidor. Verifique sua conexão.')
+    if (err instanceof ApiError) throw err
+    throw new ApiError(0, OFFLINE_MESSAGE)
   }
 }
+
+const OFFLINE_MESSAGE = 'Não foi possível conectar ao servidor. Verifique sua conexão.'
 
 function toApiError(res: Response, data: unknown): ApiError {
   const requestId = res.headers.get('x-request-id')
