@@ -76,6 +76,8 @@ export interface AttentionItem {
   count: number
   to: string
   tone: AttentionTone
+  /** Texto do selo no lugar da contagem (ex.: "85%"). */
+  badge?: string
 }
 
 export interface AttentionSources {
