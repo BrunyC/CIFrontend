@@ -20,7 +20,14 @@ export interface Me {
     /** Permissões extras do operador (dono e admin podem tudo). */
     permissions?: OperatorPermission[]
   }
-  tenant: { id: string; name: string }
+  tenant: {
+    id: string
+    name: string
+    /** Fim do teste grátis; null depois de assinar (ausente em backends antigos). */
+    trialEndsAt?: string | null
+    /** Recursos personalizados em vigor (plano com personalização). */
+    features?: string[]
+  }
 }
 
 export interface AccessTokenResponse {

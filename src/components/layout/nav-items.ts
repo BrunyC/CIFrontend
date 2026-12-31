@@ -24,6 +24,11 @@ export interface NavItem {
   soon?: boolean
   /** Só aparece para quem tem a permissão (dono e administradores sempre). */
   permission?: OperatorPermission
+  /**
+   * Item personalizado: só aparece para a empresa que tem o recurso ligado
+   * (plano Avançado; ver `features/plan/features.ts`).
+   */
+  feature?: string
 }
 
 export interface NavGroup {

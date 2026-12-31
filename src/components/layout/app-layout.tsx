@@ -6,6 +6,8 @@ import { APP_NAME, Logo } from '@/components/brand/logo'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { EmailConfirmationBanner } from '@/features/auth/email-confirmation-banner'
+import { TrialEndedNav, TrialGate, TrialReminderDialog } from '@/features/plan/trial-gate'
+import { useTrialStatus } from '@/features/plan/use-trial-status'
 import { cn } from '@/lib/utils'
 import { BreadcrumbProvider, Breadcrumbs } from './breadcrumbs'
 import { CommandMenu } from './command-menu'
@@ -18,6 +20,8 @@ import { UserMenu } from './user-menu'
 export function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const { collapsed, toggle } = useSidebarCollapsed()
+  // Teste encerrado sem assinatura: sem menu e sem busca, só o menu do usuário.
+  const { expired } = useTrialStatus()
 
   return (
     <BreadcrumbProvider>
@@ -46,7 +50,11 @@ export function AppLayout() {
               collapsed ? 'px-2' : 'px-3',
             )}
           >
-            <SidebarNav collapsed={collapsed} />
+            {expired ? (
+              <TrialEndedNav collapsed={collapsed} />
+            ) : (
+              <SidebarNav collapsed={collapsed} />
+            )}
           </div>
           <SidebarFooter collapsed={collapsed} onToggle={toggle} />
         </aside>
@@ -59,7 +67,11 @@ export function AppLayout() {
               <Logo />
             </div>
             <div className="px-3 py-4">
-              <SidebarNav onNavigate={() => setMobileOpen(false)} />
+              {expired ? (
+                <TrialEndedNav onNavigate={() => setMobileOpen(false)} />
+              ) : (
+                <SidebarNav onNavigate={() => setMobileOpen(false)} />
+              )}
             </div>
           </SheetContent>
         </Sheet>
@@ -80,14 +92,17 @@ export function AppLayout() {
             <Logo className="lg:hidden" />
             <Breadcrumbs className="hidden lg:block" />
             <div className="ml-auto flex items-center gap-2">
-              <CommandMenu className="lg:w-80" />
+              {!expired && <CommandMenu className="lg:w-80" />}
               <UserMenu />
             </div>
           </header>
 
           <main className="w-full p-4 sm:p-6 lg:p-8">
             <EmailConfirmationBanner />
-            <Outlet />
+            <TrialGate>
+              <Outlet />
+            </TrialGate>
+            <TrialReminderDialog />
           </main>
         </div>
       </div>

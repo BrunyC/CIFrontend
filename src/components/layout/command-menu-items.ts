@@ -69,9 +69,16 @@ const SUBPAGES: Array<{
  */
 export function menuShortcuts(
   allowed: (permission: OperatorPermission) => boolean = () => true,
+  /** Recursos personalizados da empresa (itens com `feature`). */
+  enabled: (feature: string) => boolean = () => false,
 ): MenuShortcut[] {
   const pages: MenuShortcut[] = [...NAV_ITEMS, ...ACCOUNT_ITEMS]
-    .filter((item) => !item.soon && (!item.permission || allowed(item.permission)))
+    .filter(
+      (item) =>
+        !item.soon &&
+        (!item.permission || allowed(item.permission)) &&
+        (!item.feature || enabled(item.feature)),
+    )
     .map((item) => ({
       kind: 'page',
       label: item.label,

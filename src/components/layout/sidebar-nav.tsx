@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router'
 import { can } from '@/features/auth/permissions'
 import { useAuth } from '@/features/auth/use-auth'
+import { hasFeature } from '@/features/plan/features'
 import { cn } from '@/lib/utils'
 import { NAV_GROUPS, type NavItem } from './nav-items'
 import { useNavCounters, type NavCounter } from './use-nav-counters'
@@ -17,7 +18,11 @@ export function SidebarNav({ onNavigate, collapsed = false }: SidebarNavProps) {
   const { me } = useAuth()
   const groups = NAV_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter((item) => !item.permission || can(me, item.permission)),
+    items: group.items.filter(
+      (item) =>
+        (!item.permission || can(me, item.permission)) &&
+        (!item.feature || hasFeature(me, item.feature)),
+    ),
   })).filter((group) => group.items.length > 0)
   return (
     <nav className={cn('flex flex-col', collapsed ? 'gap-3' : 'gap-5')} aria-label="Menu principal">

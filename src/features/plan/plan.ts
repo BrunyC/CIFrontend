@@ -1,6 +1,12 @@
 import type { AttentionItem } from '@/features/dashboard/dashboard-api'
 import { formatMoney } from '@/lib/money'
-import type { CompanyPlan, UsageMeter, UsageMeterId } from './plan-api'
+import type {
+  BillingCycleDefinition,
+  CompanyPlan,
+  PlanDefinition,
+  UsageMeter,
+  UsageMeterId,
+} from './plan-api'
 
 export const PLAN_PATH = '/plano'
 
@@ -107,4 +113,67 @@ export function planAttentionItems(plan: CompanyPlan | undefined): AttentionItem
     })
   }
   return items
+}
+
+/** Preço de um plano num período, em centavos (mesma conta do backend). */
+export function cyclePrice(
+  plan: Pick<PlanDefinition, 'monthlyPrice'>,
+  cycle: Pick<BillingCycleDefinition, 'months' | 'discountPercent'>,
+): { monthly: number; total: number } {
+  const monthly = Math.round((plan.monthlyPrice * (100 - cycle.discountPercent)) / 100)
+  return { monthly, total: monthly * cycle.months }
+}
+
+/** "por mês", "a cada 3 meses", "por ano". */
+export function cyclePeriodText(cycle: Pick<BillingCycleDefinition, 'months'>): string {
+  if (cycle.months === 1) return 'por mês'
+  if (cycle.months === 12) return 'por ano'
+  return `a cada ${cycle.months} meses`
+}
+
+const DAY_MS = 24 * 60 * 60_000
+
+/** Dias antes do fim do teste em que o aviso aparece a cada entrada. */
+export const TRIAL_REMINDER_DAYS = 5
+
+export interface TrialStatus {
+  /** Ainda em teste (não assinou). */
+  inTrial: boolean
+  /** Teste encerrado sem assinatura: só o menu do usuário fica liberado. */
+  expired: boolean
+  /** Dias que faltam (0 no último dia; null fora do teste). */
+  daysLeft: number | null
+  endsAt: Date | null
+}
+
+/** Situação do teste a partir de `me.tenant.trialEndsAt` (null: já assinou). */
+export function trialStatus(trialEndsAt: string | null | undefined, now = Date.now()): TrialStatus {
+  if (!trialEndsAt) return { inTrial: false, expired: false, daysLeft: null, endsAt: null }
+  const endsAt = new Date(trialEndsAt)
+  const left = endsAt.getTime() - now
+  if (left <= 0) return { inTrial: true, expired: true, daysLeft: 0, endsAt }
+  return { inTrial: true, expired: false, daysLeft: Math.floor(left / DAY_MS), endsAt }
+}
+
+/** O aviso do fim do teste aparece nos últimos 5 dias, a cada entrada. */
+export function showTrialReminder(status: TrialStatus): boolean {
+  return (
+    status.inTrial &&
+    !status.expired &&
+    status.daysLeft !== null &&
+    status.daysLeft <= TRIAL_REMINDER_DAYS
+  )
+}
+
+/** Telas do menu do usuário: as únicas abertas depois que o teste acaba. */
+export const PATHS_AFTER_TRIAL = [
+  PLAN_PATH,
+  '/conta',
+  '/empresa',
+  '/privacidade-dos-compradores',
+  '/usuarios',
+] as const
+
+export function allowedAfterTrial(pathname: string): boolean {
+  return PATHS_AFTER_TRIAL.some((p) => pathname === p || pathname.startsWith(`${p}/`))
 }
