@@ -179,6 +179,10 @@ const router = createBrowserRouter(
               lazy={page(() => import('@/features/company/company-page'), 'CompanyPage')}
             />
             <Route
+              path="/plano"
+              lazy={page(() => import('@/features/plan/plan-page'), 'PlanPage')}
+            />
+            <Route
               path="/privacidade-dos-compradores"
               lazy={page(() => import('@/features/privacy/privacy-page'), 'PrivacyPage')}
             />

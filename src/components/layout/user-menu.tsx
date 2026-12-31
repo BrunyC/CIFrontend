@@ -1,4 +1,4 @@
-import { Building2, ChevronsUpDown, LogOut, ShieldCheck, UserPen, Users } from 'lucide-react'
+import { Building2, Gauge, ChevronsUpDown, LogOut, ShieldCheck, UserPen, Users } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
@@ -52,6 +52,10 @@ export function UserMenu() {
         <DropdownMenuItem onSelect={() => navigate('/empresa')}>
           <Building2 />
           Dados da empresa
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => navigate('/plano')}>
+          <Gauge />
+          Plano e uso
         </DropdownMenuItem>
         {can(me, 'company.edit') && (
           <DropdownMenuItem onSelect={() => navigate('/privacidade-dos-compradores')}>

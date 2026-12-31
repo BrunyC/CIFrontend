@@ -41,6 +41,8 @@ import { cancellableCount } from '@/features/fiscal/invoice'
 import { inventoryApi } from '@/features/inventory/inventory-api'
 import { listingsApi } from '@/features/listings/listings-api'
 import { CHANNEL_LABELS } from '@/features/orders/order-status'
+import { planAttentionItems } from '@/features/plan/plan'
+import { planApi, planKeys } from '@/features/plan/plan-api'
 import { privacyApi, privacyKeys } from '@/features/privacy/privacy-api'
 import { formatMoney } from '@/lib/money'
 import { cn } from '@/lib/utils'
@@ -254,25 +256,34 @@ function AttentionCard({ dashboard }: { dashboard?: OrdersDashboard }) {
     enabled: canEditCompany,
   })
 
-  const loading = !dashboard
-  const items = attentionItems({
-    dashboard: dashboard?.attention,
-    invoiceOrders: nfe.data?.orders.length,
-    invoicesToCancel: cancellableCount(nfe.data?.cancelPending),
-    returnsWithoutInvoice: nfe.data?.returnPending.length,
-    unusedInvoiceNumbers: nfe.data?.unusedNumbers,
-    companyIssues: nfe.data?.company.filter((i) => i.scope === 'company').length,
-    certificateIssues: nfe.data
-      ? [...nfe.data.company, ...nfe.data.companyWarnings].filter((i) => i.scope === 'certificate')
-          .length
-      : undefined,
-    productsFiscalPending: fiscal.data?.total,
-    outOfStock: stock.data?.counts.outOfStock,
-    listingsReady: listings.data?.counts.ready,
-    listingsRejected: listings.data?.scopeCounts.rejected,
-    listingsChanged: listings.data?.scopeCounts.changed,
-    privacyPending: privacy.data?.pending,
+  const plan = useQuery({
+    queryKey: planKeys.current,
+    queryFn: ({ signal }) => planApi.get(signal),
   })
+  const loading = !dashboard
+  const items = [
+    ...attentionItems({
+      dashboard: dashboard?.attention,
+      invoiceOrders: nfe.data?.orders.length,
+      invoicesToCancel: cancellableCount(nfe.data?.cancelPending),
+      returnsWithoutInvoice: nfe.data?.returnPending.length,
+      unusedInvoiceNumbers: nfe.data?.unusedNumbers,
+      companyIssues: nfe.data?.company.filter((i) => i.scope === 'company').length,
+      certificateIssues: nfe.data
+        ? [...nfe.data.company, ...nfe.data.companyWarnings].filter(
+            (i) => i.scope === 'certificate',
+          ).length
+        : undefined,
+      productsFiscalPending: fiscal.data?.total,
+      outOfStock: stock.data?.counts.outOfStock,
+      listingsReady: listings.data?.counts.ready,
+      listingsRejected: listings.data?.scopeCounts.rejected,
+      listingsChanged: listings.data?.scopeCounts.changed,
+      privacyPending: privacy.data?.pending,
+    }),
+    // Plano: cota perto do fim e teste acabando (por último: informativo).
+    ...planAttentionItems(plan.data),
+  ]
 
   return (
     <Card>
@@ -311,7 +322,7 @@ function AttentionCard({ dashboard }: { dashboard?: OrdersDashboard }) {
                     </span>
                     <span className="min-w-0 flex-1 text-sm">{item.label}</span>
                     <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums">
-                      {item.count}
+                      {item.badge ?? item.count}
                     </span>
                     <ArrowRight
                       className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5"
