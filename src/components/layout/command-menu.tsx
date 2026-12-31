@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/command'
 import { can } from '@/features/auth/permissions'
 import { useAuth } from '@/features/auth/use-auth'
+import { hasFeature } from '@/features/plan/features'
 import { catalogApi } from '@/features/catalog/catalog-api'
 import { OrderStatusBadge } from '@/features/orders/order-status-badge'
 import { CHANNEL_LABELS } from '@/features/orders/order-status'
@@ -99,7 +100,10 @@ function MenuContent({ onDone }: { onDone: () => void }) {
     onDone()
     navigate(to)
   }
-  const shortcuts = menuShortcuts((p) => can(me, p)).filter((s) => matchesQuery(s.keywords, search))
+  const shortcuts = menuShortcuts(
+    (p) => can(me, p),
+    (f) => hasFeature(me, f),
+  ).filter((s) => matchesQuery(s.keywords, search))
   const pages = shortcuts.filter((s) => s.kind === 'page')
   const actions = shortcuts.filter((s) => s.kind === 'action')
   const loading = searching && (orders.isFetching || products.isFetching)

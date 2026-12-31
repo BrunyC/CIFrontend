@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { bytesLabel, meterText, planAttentionItems, trialText } from './plan'
+import {
+  allowedAfterTrial,
+  bytesLabel,
+  cyclePeriodText,
+  cyclePrice,
+  meterText,
+  planAttentionItems,
+  showTrialReminder,
+  trialStatus,
+  trialText,
+} from './plan'
 import type { CompanyPlan, UsageMeter } from './plan-api'
 
 const meter = (over: Partial<UsageMeter>): UsageMeter => ({
@@ -14,10 +24,10 @@ const meter = (over: Partial<UsageMeter>): UsageMeter => ({
 const plan = (over: Partial<CompanyPlan> = {}): CompanyPlan => ({
   plan: {
     id: 'iniciante',
-    name: 'Iniciante',
+    name: 'Básico',
     monthlyPrice: 6900,
     invoiceOveragePrice: 25,
-    support: 'E-mail',
+    support: 'E-mail e WhatsApp',
     limits: {
       orders: 300,
       invoices: 100,
@@ -25,13 +35,16 @@ const plan = (over: Partial<CompanyPlan> = {}): CompanyPlan => ({
       users: 2,
       accountsPerChannel: 1,
       bling: false,
+      customization: false,
     },
   },
   trial: { active: false, endsAt: null, daysLeft: null },
+  subscription: null,
   period: { from: '2026-12-01T03:00:00.000Z', to: '2027-01-01T03:00:00.000Z' },
   meters: [],
   invoiceOverage: { count: 0, amount: 0 },
   plans: [],
+  cycles: [],
   ...over,
 })
 
@@ -107,5 +120,55 @@ describe('planAttentionItems', () => {
     expect(trial(8)).toEqual([])
     expect(trial(3)[0]).toMatchObject({ id: 'plan-trial', badge: '3 dias' })
     expect(trial(0)[0]).toMatchObject({ badge: 'hoje' })
+  })
+})
+
+describe('assinatura e teste grátis', () => {
+  const now = Date.UTC(2027, 0, 10, 12)
+
+  it('preço do período com desconto', () => {
+    const plan = { monthlyPrice: 16900 }
+    expect(cyclePrice(plan, { months: 1, discountPercent: 0 })).toEqual({
+      monthly: 16900,
+      total: 16900,
+    })
+    expect(cyclePrice(plan, { months: 12, discountPercent: 15 })).toEqual({
+      monthly: 14365,
+      total: 172380,
+    })
+  })
+
+  it('texto do período', () => {
+    expect(cyclePeriodText({ months: 1 })).toBe('por mês')
+    expect(cyclePeriodText({ months: 3 })).toBe('a cada 3 meses')
+    expect(cyclePeriodText({ months: 12 })).toBe('por ano')
+  })
+
+  it('situação do teste', () => {
+    expect(trialStatus(null, now)).toMatchObject({ inTrial: false, expired: false })
+    expect(trialStatus(new Date(now + 5.5 * 86_400_000).toISOString(), now)).toMatchObject({
+      expired: false,
+      daysLeft: 5,
+    })
+    expect(trialStatus(new Date(now).toISOString(), now)).toMatchObject({ expired: true })
+  })
+
+  it('aviso só nos últimos 5 dias, até o último', () => {
+    const at = (days: number) => trialStatus(new Date(now + days * 86_400_000).toISOString(), now)
+    expect(showTrialReminder(at(6.5))).toBe(false)
+    expect(showTrialReminder(at(5.5))).toBe(true)
+    expect(showTrialReminder(at(1.2))).toBe(true)
+    expect(showTrialReminder(at(0.3))).toBe(true)
+    expect(showTrialReminder(at(-1))).toBe(false)
+    expect(showTrialReminder(trialStatus(null, now))).toBe(false)
+  })
+
+  it('depois do teste, só as telas do menu do usuário', () => {
+    expect(allowedAfterTrial('/plano')).toBe(true)
+    expect(allowedAfterTrial('/empresa')).toBe(true)
+    expect(allowedAfterTrial('/usuarios')).toBe(true)
+    expect(allowedAfterTrial('/')).toBe(false)
+    expect(allowedAfterTrial('/pedidos')).toBe(false)
+    expect(allowedAfterTrial('/planos')).toBe(false)
   })
 })

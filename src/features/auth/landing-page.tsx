@@ -6,6 +6,7 @@ import {
   CircleCheck,
   FileText,
   Megaphone,
+  Minus,
   Package,
   Plug,
   ShieldCheck,
@@ -21,6 +22,11 @@ import { BrandStripe } from '@/components/brand/brand-stripe'
 import { APP_NAME, Logo } from '@/components/brand/logo'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { CYCLE_CATALOG, PLAN_CATALOG, TRIAL_DAYS } from '@/features/plan/catalog'
+import { CycleSelector } from '@/features/plan/cycle-selector'
+import { bytesLabel, cyclePeriodText, cyclePrice } from '@/features/plan/plan'
+import type { BillingCycle, PlanDefinition } from '@/features/plan/plan-api'
+import { formatMoney } from '@/lib/money'
 import { cn } from '@/lib/utils'
 import { AcceptInvitationPage } from './accept-invitation-page'
 import { ConfirmEmailPage } from './confirm-email-page'
@@ -188,6 +194,15 @@ const PAINS = [
 
 const FAQ = [
   {
+    question: 'Como funciona o teste grátis?',
+    answer: `São ${TRIAL_DAYS} dias com tudo do plano Avançado, sem cartão. Você pode assinar qualquer plano durante o teste; se ele terminar sem assinatura, os dados ficam guardados e o painel volta assim que você assinar.`,
+  },
+  {
+    question: 'E se eu passar da cota de notas fiscais?',
+    answer:
+      'A emissão nunca é bloqueada. Cada NF-e além da cota do plano custa R$ 0,25 e entra na mensalidade seguinte.',
+  },
+  {
     question: 'Quais canais de venda estão disponíveis?',
     answer:
       'O Mercado Livre já está disponível: pedidos, anúncios e estoque. A Shopee é a próxima. Pedidos de balcão, WhatsApp ou loja física podem ser cadastrados na mão.',
@@ -217,6 +232,7 @@ const NAV_LINKS = [
   { label: 'Recursos', href: '#recursos' },
   { label: 'Como funciona', href: '#como-funciona' },
   { label: 'Canais', href: '#canais' },
+  { label: 'Planos', href: '#planos' },
   { label: 'Dúvidas', href: '#duvidas' },
 ]
 
@@ -323,6 +339,7 @@ export function LandingPage({ panel: initialPanel }: { panel?: AuthPanel }) {
         <Features />
         <HowItWorks />
         <Channels />
+        <Pricing onRegister={openRegister} />
         <Faq />
         <CallToAction onRegister={openRegister} />
       </main>
@@ -678,6 +695,109 @@ function Channels() {
               <p className="mt-1 text-sm text-white/70">{description}</p>
             </div>
           ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/** Itens de cada plano na página inicial. */
+function planPoints(p: PlanDefinition): Array<{ text: string; included: boolean }> {
+  const { limits } = p
+  const n = (v: number) => v.toLocaleString('pt-BR')
+  return [
+    { text: `${n(limits.orders)} pedidos por mês`, included: true },
+    { text: `${n(limits.invoices)} NF-e inclusas por mês`, included: true },
+    {
+      text:
+        limits.accountsPerChannel === null
+          ? 'Contas ilimitadas por canal'
+          : `${limits.accountsPerChannel} ${limits.accountsPerChannel === 1 ? 'conta' : 'contas'} por canal`,
+      included: true,
+    },
+    { text: `${limits.users} usuários`, included: true },
+    { text: `${bytesLabel(limits.storageBytes)} para fotos e anexos`, included: true },
+    { text: 'Integração com o Bling', included: limits.bling },
+    { text: `Suporte: ${p.support}`, included: true },
+    { text: 'Treinamento para emissão de notas e configuração', included: true },
+    { text: 'Personalização sob medida (menus, telas e recursos)', included: limits.customization },
+  ]
+}
+
+function Pricing({ onRegister }: { onRegister: () => void }) {
+  const [cycleId, setCycleId] = useState<BillingCycle>('mensal')
+  const cycle = CYCLE_CATALOG.find((c) => c.id === cycleId) ?? CYCLE_CATALOG[0]
+  return (
+    <section id="planos" className="scroll-mt-20 border-b border-white/10">
+      <div className="mx-auto max-w-6xl space-y-10 px-4 py-16 sm:px-6">
+        <SectionHeading
+          eyebrow="Planos"
+          eyebrowClass="text-purple-soft"
+          title="Um plano para cada tamanho de loja"
+          description={`Todos com catálogo, estoque, anúncios, pedidos, nota fiscal, financeiro e mensagens. Comece com ${TRIAL_DAYS} dias grátis do plano Avançado.`}
+        />
+        <div className="flex justify-center">
+          <CycleSelector
+            cycles={CYCLE_CATALOG}
+            value={cycle.id}
+            onChange={setCycleId}
+            variant="landing"
+          />
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          {PLAN_CATALOG.map((p, i) => {
+            const { monthly, total } = cyclePrice(p, cycle)
+            const featured = i === 1
+            return (
+              <div
+                key={p.id}
+                className={cn(GLASS, 'flex flex-col p-6', featured && 'bg-white/10 ring-mark/40')}
+              >
+                <h3 className="text-lg font-semibold">{p.name}</h3>
+                <p className="mt-4 flex items-baseline gap-2">
+                  <span className="text-3xl font-semibold tracking-tight">
+                    {formatMoney(monthly)}
+                  </span>
+                  <span className="text-sm text-white/70">por mês</span>
+                </p>
+                <p className="mt-1 min-h-5 text-sm text-white/60">
+                  {cycle.months > 1 ? (
+                    <>
+                      <span className="line-through">{formatMoney(p.monthlyPrice)}</span>{' '}
+                      {formatMoney(total)} {cyclePeriodText(cycle)}
+                    </>
+                  ) : (
+                    'Cobrança mensal'
+                  )}
+                </p>
+                <ul className="mt-6 flex-1 space-y-2 text-sm">
+                  {planPoints(p).map((point) => (
+                    <li
+                      key={point.text}
+                      className={cn('flex items-start gap-2', !point.included && 'text-white/45')}
+                    >
+                      {point.included ? (
+                        <CircleCheck className="mt-0.5 size-4 shrink-0 text-mark" aria-hidden />
+                      ) : (
+                        <Minus className="mt-0.5 size-4 shrink-0" aria-hidden />
+                      )}
+                      <span>
+                        {!point.included && <span className="sr-only">Não inclui: </span>}
+                        {point.text}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <Button
+                  className={cn('mt-6', !featured && 'bg-white/10 text-white hover:bg-white/20')}
+                  onClick={onRegister}
+                  disabled={!REGISTRATION_ENABLED}
+                >
+                  Começar teste grátis
+                </Button>
+              </div>
+            )
+          })}
         </div>
       </div>
     </section>

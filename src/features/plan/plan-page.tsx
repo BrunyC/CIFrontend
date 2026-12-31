@@ -1,22 +1,48 @@
-import { useQuery } from '@tanstack/react-query'
-import { Check, CircleAlert, Clock, Minus, TriangleAlert } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Check, CircleAlert, Clock, LoaderCircle, Minus, Repeat, TriangleAlert } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
+import { toast } from 'sonner'
 import { PageHeader } from '@/components/page-header'
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { ApiError } from '@/lib/api'
+import { authApi } from '@/features/auth/auth-api'
+import { useAuth } from '@/features/auth/use-auth'
+import { ApiError, refreshAccessToken } from '@/lib/api'
 import { formatMoney } from '@/lib/money'
 import { cn } from '@/lib/utils'
-import { bytesLabel, METER_LABELS, meterText, trialText } from './plan'
+import { CycleSelector } from './cycle-selector'
+import { bytesLabel, cyclePeriodText, cyclePrice, METER_LABELS, meterText, trialText } from './plan'
 import {
   planApi,
   planKeys,
+  type BillingCycle,
+  type BillingCycleDefinition,
   type CompanyPlan,
   type PlanDefinition,
   type UsageLevel,
   type UsageMeter,
 } from './plan-api'
+
+const DATE = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' })
+
+/** Plano escolhido na tabela, à espera da confirmação. */
+interface PlanChoice {
+  plan: PlanDefinition
+  cycle: BillingCycleDefinition
+}
 
 const MONTH = new Intl.DateTimeFormat('pt-BR', {
   month: 'long',
@@ -30,7 +56,7 @@ const BAR: Record<UsageLevel, string> = {
   over: 'bg-destructive',
 }
 
-/** /plano: plano da empresa, teste grátis, uso do mês e comparação dos planos. */
+/** /plano: plano da empresa, teste grátis, uso do mês, comparação e troca de plano. */
 export function PlanPage() {
   const query = useQuery({
     queryKey: planKeys.current,
@@ -71,18 +97,50 @@ export function PlanPage() {
 
 function CurrentPlanCard({ data }: { data: CompanyPlan }) {
   const trial = trialText(data.trial)
+  const sub = data.subscription
+  const cycle = sub ? data.cycles.find((c) => c.id === sub.cycle) : undefined
+  const expired = !sub && !data.trial.active
+  if (expired) {
+    return (
+      <Alert variant="destructive">
+        <TriangleAlert />
+        <AlertTitle>O teste grátis terminou</AlertTitle>
+        <AlertDescription>
+          <p>
+            Para voltar a usar a plataforma, escolha um plano abaixo: ele vale na hora. Seus dados
+            continuam guardados.
+          </p>
+          <p>
+            Se preferir não continuar, encerre a conta em{' '}
+            <Link to="/empresa" className="font-medium underline underline-offset-4">
+              Dados da empresa
+            </Link>
+            .
+          </p>
+        </AlertDescription>
+      </Alert>
+    )
+  }
   return (
     <Card>
       <CardHeader>
-        <CardDescription>Seu plano</CardDescription>
+        <CardDescription>{sub ? 'Seu plano' : 'Teste grátis do plano'}</CardDescription>
         <CardTitle className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-2xl">
           {data.plan.name}
           <span className="text-base font-normal text-muted-foreground">
-            {formatMoney(data.plan.monthlyPrice)} por mês
+            {sub && cycle
+              ? `${formatMoney(sub.amount)} ${cyclePeriodText(cycle)}`
+              : `${formatMoney(data.plan.monthlyPrice)} por mês`}
           </span>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
+        {sub && cycle && (
+          <p className="flex items-center gap-2 text-sm">
+            <Repeat className="size-4 shrink-0" aria-hidden />
+            Assinatura {cycle.name.toLowerCase()}, renova em {DATE.format(new Date(sub.renewsAt))}.
+          </p>
+        )}
         {trial && (
           <p
             className={cn(
@@ -95,7 +153,9 @@ function CurrentPlanCard({ data }: { data: CompanyPlan }) {
           </p>
         )}
         <p className="text-sm text-muted-foreground">
-          A contratação e a troca de plano pelo sistema chegam em breve.
+          {sub
+            ? 'Você pode trocar de plano ou de período quando quiser, na tabela abaixo. Por enquanto a assinatura vale sem cobrança; o pagamento pelo sistema chega em breve.'
+            : 'Assine qualquer plano na tabela abaixo: o teste termina na hora e passa a valer o plano escolhido. Por enquanto a assinatura vale sem cobrança.'}
         </p>
       </CardContent>
     </Card>
@@ -175,8 +235,35 @@ function MeterRow({ meter }: { meter: UsageMeter }) {
   )
 }
 
-const ROWS: Array<{ label: string; value: (p: PlanDefinition) => ReactNode }> = [
-  { label: 'Mensalidade', value: (p) => formatMoney(p.monthlyPrice) },
+type Row = {
+  label: string
+  value: (p: PlanDefinition, cycle: BillingCycleDefinition) => ReactNode
+  /** Só nos períodos de mais de um mês. */
+  multiMonth?: boolean
+}
+
+const ROWS: Row[] = [
+  {
+    label: 'Por mês',
+    value: (p, c) => {
+      const { monthly } = cyclePrice(p, c)
+      return (
+        <span className="font-medium text-foreground">
+          {formatMoney(monthly)}
+          {monthly < p.monthlyPrice && (
+            <span className="block text-xs font-normal text-muted-foreground line-through">
+              {formatMoney(p.monthlyPrice)}
+            </span>
+          )}
+        </span>
+      )
+    },
+  },
+  {
+    label: 'Total do período',
+    multiMonth: true,
+    value: (p, c) => `${formatMoney(cyclePrice(p, c).total)} ${cyclePeriodText(c)}`,
+  },
   { label: 'Pedidos por mês', value: (p) => p.limits.orders.toLocaleString('pt-BR') },
   { label: 'NF-e inclusas por mês', value: (p) => p.limits.invoices.toLocaleString('pt-BR') },
   { label: 'NF-e além da cota', value: (p) => formatMoney(p.invoiceOveragePrice) },
@@ -197,17 +284,56 @@ const ROWS: Array<{ label: string; value: (p: PlanDefinition) => ReactNode }> = 
   },
   { label: 'Fotos e anexos', value: (p) => bytesLabel(p.limits.storageBytes) },
   { label: 'Suporte', value: (p) => p.support },
+  {
+    label: 'Personalização sob medida',
+    value: (p) =>
+      p.limits.customization ? (
+        <Check className="mx-auto size-4 text-success" aria-label="Sim" />
+      ) : (
+        <Minus className="mx-auto size-4 text-muted-foreground" aria-label="Não" />
+      ),
+  },
 ]
 
 function PlansCard({ data }: { data: CompanyPlan }) {
+  const { me, updateMe } = useAuth()
+  const queryClient = useQueryClient()
+  const sub = data.subscription
+  const [cycleId, setCycleId] = useState<BillingCycle>(sub?.cycle ?? 'mensal')
+  const cycle = data.cycles.find((c) => c.id === cycleId) ?? data.cycles[0]
+  const [choice, setChoice] = useState<PlanChoice | null>(null)
+  const canChange = me?.user.role === 'owner' || me?.user.role === 'admin'
+
+  const change = useMutation({
+    mutationFn: (c: PlanChoice) => planApi.change({ plan: c.plan.id, cycle: c.cycle.id }),
+    onSuccess: async (updated, c) => {
+      queryClient.setQueryData(planKeys.current, updated)
+      // O token novo vem sem a data do teste (o gateway libera tudo de novo).
+      await refreshAccessToken().catch(() => null)
+      updateMe(await authApi.me())
+      void queryClient.invalidateQueries()
+      setChoice(null)
+      toast.success(`Plano ${c.plan.name} (${c.cycle.name.toLowerCase()}) ativado.`)
+    },
+    onError: (err) =>
+      toast.error(err instanceof ApiError ? err.message : 'Não foi possível mudar o plano.'),
+  })
+
+  if (!cycle) return null
+  const rows = ROWS.filter((r) => !r.multiMonth || cycle.months > 1)
+  const isCurrent = (p: PlanDefinition) => !!sub && p.id === data.plan.id && sub.cycle === cycle.id
+
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="gap-3">
         <CardTitle>Planos</CardTitle>
         <CardDescription>
-          Todos os planos têm catálogo, estoque, anúncios, pedidos, nota fiscal, financeiro e
-          mensagens.
+          Todos os planos têm catálogo, estoque, anúncios, pedidos, nota fiscal, financeiro,
+          mensagens e treinamento para emissão de notas e configuração. No Avançado, a plataforma
+          ganha recursos feitos sob medida para a sua operação. Nos períodos trimestral, semestral e
+          anual o valor é pago de uma vez, com desconto.
         </CardDescription>
+        <CycleSelector cycles={data.cycles} value={cycle.id} onChange={setCycleId} />
       </CardHeader>
       <CardContent className="overflow-x-auto">
         <table className="w-full min-w-[32rem] text-sm">
@@ -227,14 +353,16 @@ function PlansCard({ data }: { data: CompanyPlan }) {
                 >
                   {p.name}
                   {p.id === data.plan.id && (
-                    <span className="block text-xs font-normal">Seu plano</span>
+                    <span className="block text-xs font-normal">
+                      {sub ? 'Seu plano' : 'Plano do teste'}
+                    </span>
                   )}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody className="divide-y divide-border/60">
-            {ROWS.map((row) => (
+            {rows.map((row) => (
               <tr key={row.label}>
                 <th scope="row" className="py-2 pr-4 text-left font-normal text-muted-foreground">
                   {row.label}
@@ -247,14 +375,117 @@ function PlansCard({ data }: { data: CompanyPlan }) {
                       p.id === data.plan.id && 'bg-mark/5',
                     )}
                   >
-                    {row.value(p)}
+                    {row.value(p, cycle)}
                   </td>
                 ))}
               </tr>
             ))}
           </tbody>
+          {canChange && (
+            <tfoot>
+              <tr className="border-t">
+                <td />
+                {data.plans.map((p) => (
+                  <td
+                    key={p.id}
+                    className={cn('px-3 pt-4 text-center', p.id === data.plan.id && 'bg-mark/5')}
+                  >
+                    {isCurrent(p) ? (
+                      <Button variant="outline" size="sm" disabled>
+                        <Check />
+                        Plano atual
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant={sub ? 'outline' : 'default'}
+                        onClick={() => setChoice({ plan: p, cycle })}
+                      >
+                        {sub ? 'Mudar para este' : 'Assinar'}
+                      </Button>
+                    )}
+                  </td>
+                ))}
+              </tr>
+            </tfoot>
+          )}
         </table>
+        {!canChange && (
+          <p className="mt-4 text-sm text-muted-foreground">
+            Só o proprietário e os administradores assinam ou trocam o plano.
+          </p>
+        )}
       </CardContent>
+
+      <AlertDialog
+        open={!!choice}
+        onOpenChange={(open) => !open && !change.isPending && setChoice(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {sub ? 'Mudar para o plano' : 'Assinar o plano'} {choice?.plan.name}?
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2">
+                {choice && <ChoiceSummary choice={choice} data={data} />}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={change.isPending}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={change.isPending}
+              onClick={(e) => {
+                e.preventDefault()
+                if (choice) change.mutate(choice)
+              }}
+            >
+              {change.isPending && <LoaderCircle className="animate-spin" />}
+              {sub ? 'Mudar de plano' : 'Assinar'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
+  )
+}
+
+/** Resumo da escolha na confirmação: valor, o que muda e o que passa do limite. */
+function ChoiceSummary({ choice, data }: { choice: PlanChoice; data: CompanyPlan }) {
+  const { plan, cycle } = choice
+  const { monthly, total } = cyclePrice(plan, cycle)
+  const users = data.meters.find((m) => m.id === 'users')?.used ?? null
+  return (
+    <>
+      <p>
+        <strong className="text-foreground">
+          {formatMoney(total)} {cyclePeriodText(cycle)}
+        </strong>
+        {cycle.months > 1 &&
+          ` (${formatMoney(monthly)} por mês, ${cycle.discountPercent}% de desconto)`}
+        .
+      </p>
+      <p>
+        {data.subscription
+          ? 'O plano novo vale na hora e o período recomeça hoje.'
+          : 'O teste grátis termina agora e passa a valer o plano escolhido.'}{' '}
+        Por enquanto não há cobrança: o pagamento pelo sistema chega em breve.
+      </p>
+      {users !== null && users > plan.limits.users && (
+        <p>
+          A empresa tem {users} usuários ativos e o plano {plan.name} permite {plan.limits.users}.
+          Quem já tem acesso continua entrando, mas não dá para convidar mais ninguém.
+        </p>
+      )}
+      {!plan.limits.bling && <p>O plano {plan.name} não tem a integração com o Bling.</p>}
+      {plan.limits.accountsPerChannel !== null && (
+        <p>
+          Permite {plan.limits.accountsPerChannel}{' '}
+          {plan.limits.accountsPerChannel === 1 ? 'conta' : 'contas'} por canal de venda. As que já
+          estão conectadas continuam funcionando.
+        </p>
+      )}
+    </>
   )
 }
