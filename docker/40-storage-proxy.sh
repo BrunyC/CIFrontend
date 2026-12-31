@@ -1,7 +1,12 @@
 #!/bin/sh
-# Repassa /storage ao armazenamento S3 (como o proxy do Vite em dev) quando
-# STORAGE_UPSTREAM está definido, ex.: http://seaweedfs:8333. Em produção com
-# CDN (MEDIA_PUBLIC_URL/MEDIA_UPLOAD_URL do catalog apontando para ela), deixe vazio.
+# Repassa /storage/<bucket das fotos> ao armazenamento S3 (como o proxy do Vite
+# em dev) quando STORAGE_UPSTREAM está definido, ex.: http://seaweedfs:8333. Em
+# produção com CDN (MEDIA_PUBLIC_URL/MEDIA_UPLOAD_URL do catalog apontando para
+# ela), deixe vazio.
+#
+# SÓ o bucket das fotos (STORAGE_BUCKET, padrão cardoso-media) passa, e só para
+# ver (GET/HEAD) e enviar (POST pré-assinado). Os outros buckets do mesmo
+# armazenamento (XML fiscais, anexos, exportações da conta) não têm rota.
 set -eu
 
 out=/etc/nginx/app/locations/storage.conf
@@ -10,12 +15,29 @@ if [ -z "${STORAGE_UPSTREAM:-}" ]; then
   exit 0
 fi
 
+bucket="${STORAGE_BUCKET:-cardoso-media}"
+upstream="${STORAGE_UPSTREAM%/}"
+
 cat > "$out" <<EOF
-location /storage/ {
-  proxy_pass ${STORAGE_UPSTREAM%/}/;
+# Envio direto do navegador: POST pré-assinado na raiz do bucket.
+location = /storage/${bucket} {
+  limit_except POST { deny all; }
+  proxy_pass ${upstream}/${bucket};
   proxy_http_version 1.1;
-  # Envio direto do navegador (presigned POST, limite de 5 MB na política).
+  # Limite de 5 MB na política do envio; aqui só um teto.
   client_max_body_size 6m;
 }
+
+# Fotos: só leitura (GET inclui HEAD).
+location /storage/${bucket}/ {
+  limit_except GET { deny all; }
+  proxy_pass ${upstream}/${bucket}/;
+  proxy_http_version 1.1;
+}
+
+# Qualquer outro bucket: 404 (e não a página do app).
+location /storage/ {
+  return 404;
+}
 EOF
-echo "$0: /storage -> ${STORAGE_UPSTREAM}"
+echo "$0: /storage/${bucket} -> ${upstream}/${bucket}"

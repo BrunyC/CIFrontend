@@ -5,7 +5,8 @@
 #   docker run -p 8080:8080 -e API_UPSTREAM=http://api-gateway:3000 cardoso/frontend
 #
 # API_UPSTREAM: endereço do api-gateway (sem caminho no final).
-# STORAGE_UPSTREAM (opcional): armazenamento S3 para servir /storage.
+# STORAGE_UPSTREAM (opcional): armazenamento S3 para servir as fotos em /storage.
+# STORAGE_BUCKET (opcional): o único bucket repassado (padrão cardoso-media).
 
 ARG NODE_VERSION=24
 
@@ -22,6 +23,7 @@ RUN npm run build \
 FROM nginxinc/nginx-unprivileged:stable-alpine AS runtime
 ENV API_UPSTREAM=http://api-gateway:3000 \
   STORAGE_UPSTREAM= \
+  STORAGE_BUCKET=cardoso-media \
   NGINX_ENVSUBST_FILTER=_UPSTREAM
 USER root
 RUN mkdir -p /etc/nginx/app/locations && chown -R nginx:nginx /etc/nginx/app
