@@ -231,12 +231,8 @@ function OrderView({ order }: { order: OrderDetail }) {
     <div className="space-y-6">
       <PageHeader
         eyebrow={backLink}
-        title={
-          <span className="flex flex-wrap items-center gap-3">
-            Pedido #{order.number}
-            <OrderStatusBadge status={order.status} className="text-sm" />
-          </span>
-        }
+        title={`Pedido #${order.number}`}
+        badges={<OrderStatusBadge status={order.status} className="text-sm" />}
         description={[
           dateTime.format(new Date(order.createdAt)),
           CHANNEL_LABELS[order.channel],

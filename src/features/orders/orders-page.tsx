@@ -281,7 +281,7 @@ export function OrdersPage() {
           />
         </InputGroup>
         <div className="flex flex-wrap items-end gap-2 lg:ml-auto">
-          <div className="grid gap-1">
+          <div className="grid gap-1 max-sm:basis-full">
             <Label htmlFor="orders-status" className="text-xs text-muted-foreground">
               Status
             </Label>
@@ -289,7 +289,7 @@ export function OrdersPage() {
               value={status ?? 'todos'}
               onValueChange={(v) => updateParams({ status: v === 'todos' ? null : v })}
             >
-              <SelectTrigger id="orders-status" className="w-60">
+              <SelectTrigger id="orders-status" className="w-60 max-sm:w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -304,27 +304,77 @@ export function OrdersPage() {
               </SelectContent>
             </Select>
           </div>
-          <div className="grid gap-1">
+          {/* No celular as colunas Canal e Nota somem: os filtros delas vêm para cá. */}
+          <div className="grid gap-1 sm:hidden max-sm:min-w-0 max-sm:basis-[calc(50%-0.25rem)] max-sm:grow">
+            <Label htmlFor="orders-channel" className="text-xs text-muted-foreground">
+              Canal
+            </Label>
+            <Select
+              value={account ? MELI_ACCOUNT_PREFIX + account : (channel ?? 'todos')}
+              onValueChange={(v) =>
+                v.startsWith(MELI_ACCOUNT_PREFIX)
+                  ? updateParams({
+                      canal: 'mercadolivre',
+                      conta: v.slice(MELI_ACCOUNT_PREFIX.length),
+                    })
+                  : updateParams({ canal: v === 'todos' ? null : v, conta: null })
+              }
+            >
+              <SelectTrigger id="orders-channel" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todos os canais</SelectItem>
+                {channelFilterOptions(accounts).map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-1 sm:hidden max-sm:min-w-0 max-sm:basis-[calc(50%-0.25rem)] max-sm:grow">
+            <Label htmlFor="orders-invoice" className="text-xs text-muted-foreground">
+              Nota
+            </Label>
+            <Select
+              value={invoice ?? 'todas'}
+              onValueChange={(v) => updateParams({ nota: v === 'todas' ? null : v })}
+            >
+              <SelectTrigger id="orders-invoice" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todas">Todas</SelectItem>
+                {INVOICE_FILTERS.map((v) => (
+                  <SelectItem key={v} value={v}>
+                    {INVOICE_FILTER_LABELS[v]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="grid gap-1 max-sm:min-w-0 max-sm:basis-[calc(50%-0.25rem)] max-sm:grow">
             <Label htmlFor="orders-from" className="text-xs text-muted-foreground">
               De
             </Label>
             <Input
               id="orders-from"
               type="date"
-              className="w-40"
+              className="w-40 max-sm:w-full"
               value={from}
               max={to || undefined}
               onChange={(e) => updateParams({ de: e.target.value || null })}
             />
           </div>
-          <div className="grid gap-1">
+          <div className="grid gap-1 max-sm:min-w-0 max-sm:basis-[calc(50%-0.25rem)] max-sm:grow">
             <Label htmlFor="orders-to" className="text-xs text-muted-foreground">
               Até
             </Label>
             <Input
               id="orders-to"
               type="date"
-              className="w-40"
+              className="w-40 max-sm:w-full"
               value={to}
               min={from || undefined}
               onChange={(e) => updateParams({ ate: e.target.value || null })}
@@ -474,7 +524,7 @@ function OrdersTable({
                 <TableCell className={selection ? undefined : 'pl-6'}>
                   <Link
                     to={`/pedidos/${o.id}`}
-                    className="font-medium hover:underline"
+                    className="inline-flex min-h-6 min-w-6 items-center font-medium hover:underline"
                     onClick={(e) => e.stopPropagation()}
                   >
                     #{o.number}

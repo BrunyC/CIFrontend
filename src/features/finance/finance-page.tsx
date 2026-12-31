@@ -789,7 +789,7 @@ function Statement({
                   <TableCell className="pl-6">
                     <Link
                       to={`/pedidos/${e.id}`}
-                      className="font-semibold tabular-nums"
+                      className="inline-flex min-h-6 min-w-6 items-center font-semibold tabular-nums"
                       onClick={(ev) => ev.stopPropagation()}
                     >
                       #{e.number}

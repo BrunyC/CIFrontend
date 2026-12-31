@@ -11,10 +11,15 @@ function channelListingsPath(channel: SalesChannel): string {
 export function ChannelTabs({ value }: { value: SalesChannel }) {
   const navigate = useNavigate()
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex min-w-0 items-center gap-2">
       <span className="text-sm text-muted-foreground">Canal</span>
-      <Tabs value={value} onValueChange={(v) => navigate(channelListingsPath(v as SalesChannel))}>
-        <TabsList aria-label="Canal">
+      <Tabs
+        className="min-w-0"
+        value={value}
+        onValueChange={(v) => navigate(channelListingsPath(v as SalesChannel))}
+      >
+        {/* No celular os canais rolam para o lado em vez de cortar o último. */}
+        <TabsList aria-label="Canal" className="max-w-full justify-start overflow-x-auto">
           {SALES_CHANNEL_ORDER.map((id) => {
             const info = SALES_CHANNELS[id]
             return (
