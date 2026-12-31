@@ -185,7 +185,27 @@ export async function apiDownload(path: string): Promise<{ blob: Blob; fileName:
   return { blob: await res.blob(), fileName }
 }
 
-/** Faz a chamada com o access token; no 401, renova a sessão e tenta de novo. */
+/**
+ * Token que já foi renovado por causa de um TRIAL_EXPIRED: se o novo também vier
+ * recusado, o teste acabou de fato e não adianta renovar de novo a cada chamada.
+ */
+let trialRenewedToken: string | null = null
+
+/** 403 do gateway porque o token diz que o teste grátis acabou. */
+async function isTrialExpired(res: Response): Promise<boolean> {
+  if (res.status !== 403) return false
+  const data: unknown = await res
+    .clone()
+    .json()
+    .catch(() => null)
+  return (data as { code?: unknown } | null)?.code === 'TRIAL_EXPIRED'
+}
+
+/**
+ * Faz a chamada com o access token; no 401, renova a sessão e tenta de novo.
+ * No 403 TRIAL_EXPIRED também renova uma vez: o token pode ser de antes da
+ * assinatura (feita em outra aba ou outro aparelho) e ainda levar o fim do teste.
+ */
 async function authedFetch(path: string, opts: ApiRequestOptions): Promise<Response> {
   const { method = 'GET', body, auth = true, signal } = opts
 
@@ -202,7 +222,16 @@ async function authedFetch(path: string, opts: ApiRequestOptions): Promise<Respo
     })
 
   try {
-    let res = await send(accessToken)
+    const sent = accessToken
+    let res = await send(sent)
+    if (auth && sent && sent !== trialRenewedToken && (await isTrialExpired(res))) {
+      const renewed = await refreshAccessToken()
+      if (renewed) {
+        trialRenewedToken = renewed
+        sessionRenewedListeners.forEach((listener) => listener())
+        res = await send(renewed)
+      }
+    }
     if (res.status === 401 && auth) {
       const renewed = await refreshAccessToken()
       if (renewed) {

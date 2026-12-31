@@ -5,6 +5,7 @@ import {
   getAccessToken,
   isTemporaryFailure,
   onSessionExpired,
+  onSessionRenewed,
   refreshAccessToken,
   SessionRenewUnavailableError,
   setAccessToken,
@@ -94,6 +95,45 @@ describe('api', () => {
     expect(fetchMock.mock.calls[1][0]).toBe('/api/auth/refresh')
     const retry = fetchMock.mock.calls[2][1]
     expect((retry?.headers as Record<string, string>).Authorization).toBe('Bearer renovado')
+  })
+
+  it('403 TRIAL_EXPIRED com token antigo: renova uma vez e repete (assinou em outra aba)', async () => {
+    const renewedListener = vi.fn()
+    const unsubscribe = onSessionRenewed(renewedListener)
+    setAccessToken('antes-de-assinar')
+    fetchMock
+      .mockResolvedValueOnce(json(403, { code: 'TRIAL_EXPIRED' }))
+      .mockResolvedValueOnce(json(200, { accessToken: 'assinado' }))
+      .mockResolvedValueOnce(json(200, { id: 1 }))
+
+    await expect(api('/orders')).resolves.toEqual({ id: 1 })
+    expect(fetchMock.mock.calls[1][0]).toBe('/api/auth/refresh')
+    const retry = fetchMock.mock.calls[2][1]
+    expect((retry?.headers as Record<string, string>).Authorization).toBe('Bearer assinado')
+    expect(renewedListener).toHaveBeenCalledTimes(1)
+    unsubscribe()
+  })
+
+  it('teste acabado de fato: o token renovado não é renovado de novo a cada chamada', async () => {
+    setAccessToken('sem-assinatura')
+    fetchMock
+      .mockResolvedValueOnce(json(403, { code: 'TRIAL_EXPIRED' }))
+      .mockResolvedValueOnce(json(200, { accessToken: 'ainda-sem-assinatura' }))
+      .mockResolvedValueOnce(json(403, { code: 'TRIAL_EXPIRED' }))
+      .mockResolvedValueOnce(json(403, { code: 'TRIAL_EXPIRED' }))
+
+    await expect(api('/orders')).rejects.toBeInstanceOf(ApiError)
+    await expect(api('/products')).rejects.toBeInstanceOf(ApiError)
+    const refreshes = fetchMock.mock.calls.filter(([url]) => url === '/api/auth/refresh')
+    expect(refreshes).toHaveLength(1)
+  })
+
+  it('outro 403 (sem permissão) não renova a sessão', async () => {
+    setAccessToken('operador')
+    fetchMock.mockResolvedValueOnce(json(403, { message: 'Sem permissão' }))
+
+    await expect(api('/finance')).rejects.toBeInstanceOf(ApiError)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('várias requisições com 401 ao mesmo tempo compartilham um único refresh', async () => {
