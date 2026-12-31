@@ -1,6 +1,7 @@
 import { LoaderCircle } from 'lucide-react'
 import { useEffect } from 'react'
-import { Navigate, Outlet } from 'react-router'
+import { Navigate, Outlet, useLocation } from 'react-router'
+import { LandingPage } from './landing-page'
 import { forgetReturn, returnPathFor } from './return-path'
 import { useAuth } from './use-auth'
 
@@ -18,12 +19,14 @@ export interface LoginRequiredState {
 }
 
 /**
- * Rotas que exigem login. Sem sessão, redireciona para /login com a caixa de
- * login aberta. Quem entra começa pela Visão geral; a exceção é a sessão que
+ * Rotas que exigem login. Sem sessão, o endereço raiz (`/`) mostra a página
+ * inicial com a caixa de login fechada (quem chega pelo site só quer conhecer);
+ * as demais telas redirecionam para /login com a caixa de login aberta. Quem entra começa pela Visão geral; a exceção é a sessão que
  * expirou no meio do uso (volta à mesma tela se a mesma pessoa entrar).
  */
 export function RequireAuth() {
   const { status } = useAuth()
+  const { pathname } = useLocation()
   // Já dentro do app: a tela guardada foi usada (ou não valia).
   useEffect(() => {
     if (status === 'authenticated') forgetReturn()
@@ -31,6 +34,7 @@ export function RequireAuth() {
 
   if (status === 'loading') return <FullScreenLoader />
   if (status === 'anonymous') {
+    if (pathname === '/') return <LandingPage />
     return (
       <Navigate to="/login" replace state={{ loginRequired: true } satisfies LoginRequiredState} />
     )

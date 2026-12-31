@@ -20,9 +20,13 @@ upstream="${STORAGE_UPSTREAM%/}"
 
 cat > "$out" <<EOF
 # Envio direto do navegador: POST pré-assinado na raiz do bucket.
+# Destino em variável para o nginx re-resolver o nome (ver o resolver do
+# default.conf); por isso o caminho é reescrito antes (/storage/x -> /x).
 location = /storage/${bucket} {
   limit_except POST { deny all; }
-  proxy_pass ${upstream}/${bucket};
+  set \$storage_upstream ${upstream};
+  rewrite ^/storage(/.*)\$ \$1 break;
+  proxy_pass \$storage_upstream;
   proxy_http_version 1.1;
   # Limite de 5 MB na política do envio; aqui só um teto.
   client_max_body_size 6m;
@@ -31,7 +35,9 @@ location = /storage/${bucket} {
 # Fotos: só leitura (GET inclui HEAD).
 location /storage/${bucket}/ {
   limit_except GET { deny all; }
-  proxy_pass ${upstream}/${bucket}/;
+  set \$storage_upstream ${upstream};
+  rewrite ^/storage(/.*)\$ \$1 break;
+  proxy_pass \$storage_upstream;
   proxy_http_version 1.1;
 }
 

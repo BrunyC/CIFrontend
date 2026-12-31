@@ -13,10 +13,18 @@ server {
   # blocos que acrescentam Cache-Control repetem o include.
   include /etc/nginx/app/security-headers.conf;
 
+  # Os destinos (gateway, armazenamento) são resolvidos a cada poucos segundos
+  # pelo DNS do Docker, e não só ao subir: recriar um serviço muda o IP dele, e
+  # o IP antigo guardado mandaria as chamadas para outro container. Para isso o
+  # proxy_pass usa variável (o nginx só re-resolve nomes em variáveis).
+  resolver ${NGINX_RESOLVER} valid=10s ipv6=off;
+
   # API na mesma origem: o cookie do refresh token funciona sem CORS. O gateway
   # precisa contar este proxy em TRUST_PROXY para ver o IP real do cliente.
   location /api/ {
-    proxy_pass ${API_UPSTREAM};
+    # Sem caminho no destino: vai o endereço pedido inteiro (/api/...).
+    set $api_upstream ${API_UPSTREAM};
+    proxy_pass $api_upstream;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
