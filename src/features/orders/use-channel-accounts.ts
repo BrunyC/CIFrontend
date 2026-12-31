@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useMeliAccounts } from '@/features/integrations/use-integrations'
 import type { OrderChannel } from './orders-api'
-import { CHANNEL_LABELS } from './order-status'
+import { CHANNEL_LABELS, FILTER_CHANNELS } from './order-status'
 
 /** Valor do filtro da coluna Canal para uma conta do ML (`ml:<user_id>`). */
 export const MELI_ACCOUNT_PREFIX = 'ml:'
@@ -35,7 +35,7 @@ export function useChannelAccounts(): ChannelAccounts {
  * vira uma opção logo abaixo de "Mercado Livre" (que continua valendo todas).
  */
 export function channelFilterOptions(accounts: Pick<ChannelAccounts, 'meli'>) {
-  return (Object.keys(CHANNEL_LABELS) as OrderChannel[]).flatMap((c) => {
+  return FILTER_CHANNELS.flatMap((c) => {
     const option = { value: c as string, label: CHANNEL_LABELS[c] }
     if (c !== 'mercadolivre' || accounts.meli.length < 2) return [option]
     return [

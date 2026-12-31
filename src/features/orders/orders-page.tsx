@@ -53,7 +53,7 @@ import type {
   OrderSummary,
 } from './orders-api'
 import { OrderStatusBadge } from './order-status-badge'
-import { CHANNEL_LABELS, STATUS_LABELS, STATUS_TABS } from './order-status'
+import { CHANNEL_LABELS, FILTER_CHANNELS, STATUS_LABELS, STATUS_TABS } from './order-status'
 import {
   channelFilterOptions,
   MELI_ACCOUNT_PREFIX,
@@ -76,7 +76,7 @@ const ORDER_SORTS: readonly string[] = [
   'total',
   '-total',
 ]
-const CHANNELS = Object.keys(CHANNEL_LABELS) as OrderChannel[]
+const CHANNELS = FILTER_CHANNELS
 
 const NO_SELECTION: ReadonlyMap<string, OrderSummary> = new Map()
 

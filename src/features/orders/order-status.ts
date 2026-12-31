@@ -39,8 +39,10 @@ export const CHANNEL_LABELS: Record<OrderChannel, string> = {
   mercadolivre: 'Mercado Livre',
   shopee: 'Shopee',
   nuvemshop: 'Nuvemshop',
-  erp: 'ERP',
 }
+
+/** Canais dos filtros de pedidos e financeiro: a Shopee entra quando tiver conector. */
+export const FILTER_CHANNELS: OrderChannel[] = ['manual', 'mercadolivre', 'nuvemshop']
 
 export interface StatusAction {
   to: OrderStatus
