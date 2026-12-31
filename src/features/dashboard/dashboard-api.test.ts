@@ -32,12 +32,10 @@ describe('attentionItems', () => {
         expensesOverdue: 0,
         expensesDueToday: 0,
       },
-      paid: 2,
-      readyToShip: 1,
       outOfStock: 0,
-      meliAccounts: [{ status: 'active' }],
+      listingsReady: 1,
     })
-    expect(items.map((i) => i.id)).toEqual(['stock-shortage', 'paid', 'ready', 'awaiting-payment'])
+    expect(items.map((i) => i.id)).toEqual(['stock-shortage', 'listings-ready', 'awaiting-payment'])
     expect(items[0].to).toBe('/pedidos?status=paid')
   })
 
@@ -69,45 +67,6 @@ describe('attentionItems', () => {
     ])
   })
 
-  it('sem nenhum canal ligado: pede para conectar um primeiro', () => {
-    expect(attentionItems({ meliAccounts: [], nuvemshopStores: [] })).toEqual([
-      expect.objectContaining({
-        id: 'channels',
-        label: 'Conecte um canal de venda (Mercado Livre ou Nuvemshop)',
-        to: '/integracoes',
-        tone: 'urgent',
-      }),
-    ])
-    // Só a Nuvemshop ligada: não cobra o Mercado Livre (e vice-versa).
-    expect(attentionItems({ meliAccounts: [], nuvemshopStores: [{ status: 'active' }] })).toEqual(
-      [],
-    )
-    expect(attentionItems({ meliAccounts: [{ status: 'active' }], nuvemshopStores: [] })).toEqual(
-      [],
-    )
-    // Enquanto um dos dois carrega, não pede.
-    expect(attentionItems({ meliAccounts: [] })).toEqual([])
-  })
-
-  it('canal sem nenhuma conta ativa avisa a desconexão', () => {
-    expect(
-      attentionItems({
-        meliAccounts: [{ status: 'disconnected' }],
-        nuvemshopStores: [{ status: 'disconnected' }, { status: 'disconnected' }],
-      }).map((i) => [i.id, i.label, i.count]),
-    ).toEqual([
-      ['meli', 'Conta do Mercado Livre desconectada', 1],
-      ['nuvemshop', 'Loja da Nuvemshop desconectada', 2],
-    ])
-    // Outra loja ativa: a desconectada não é urgente.
-    expect(
-      attentionItems({
-        meliAccounts: [{ status: 'active' }],
-        nuvemshopStores: [{ status: 'active' }, { status: 'disconnected' }],
-      }),
-    ).toEqual([])
-  })
-
   it('anúncios recusados pelo ML levam à lista filtrada dos publicados', () => {
     expect(attentionItems({ listingsRejected: 2 })).toEqual([
       expect.objectContaining({
@@ -126,7 +85,7 @@ describe('attentionItems', () => {
     })
   })
 
-  it('enquanto as contas carregam não acusa desconexão', () => {
+  it('enquanto as contagens carregam não mostra nada', () => {
     expect(attentionItems({})).toEqual([])
   })
 })
