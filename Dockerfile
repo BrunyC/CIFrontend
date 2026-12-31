@@ -7,6 +7,8 @@
 # API_UPSTREAM: endereço do api-gateway (sem caminho no final).
 # STORAGE_UPSTREAM (opcional): armazenamento S3 para servir as fotos em /storage.
 # STORAGE_BUCKET (opcional): o único bucket repassado (padrão cardoso-media).
+# NGINX_RESOLVER (opcional): DNS que re-resolve esses nomes a cada 10 s (padrão
+# 127.0.0.11, o DNS interno das redes do Docker; fora do Docker, use o da rede).
 
 ARG NODE_VERSION=24
 
@@ -24,7 +26,8 @@ FROM nginxinc/nginx-unprivileged:stable-alpine AS runtime
 ENV API_UPSTREAM=http://api-gateway:3000 \
   STORAGE_UPSTREAM= \
   STORAGE_BUCKET=cardoso-media \
-  NGINX_ENVSUBST_FILTER=_UPSTREAM
+  NGINX_RESOLVER=127.0.0.11 \
+  NGINX_ENVSUBST_FILTER="_UPSTREAM|RESOLVER"
 USER root
 RUN mkdir -p /etc/nginx/app/locations && chown -R nginx:nginx /etc/nginx/app
 COPY --chmod=755 docker/40-storage-proxy.sh /docker-entrypoint.d/

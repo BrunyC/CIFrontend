@@ -250,8 +250,11 @@ const FLOW_COLORS = [
   'bg-sky/15 text-sky',
 ]
 
+/** Endereços em que a página inicial é ela mesma (fechar a caixa não muda o endereço). */
+const HOME_PATHS = new Set(['/', '/login'])
+
 /**
- * Tela inicial pública (`/login`): apresentação da plataforma. O login abre
+ * Tela inicial pública (`/` sem sessão, e `/login`): apresentação da plataforma. O login abre
  * numa caixa pelo botão "Entrar", e já aberto quando a pessoa chegou aqui
  * tentando acessar uma tela que exige login. A mesma caixa mostra o cadastro
  * ("Criar conta", e já aberto em `/cadastro`), "Esqueci minha senha" e, pelos
@@ -276,7 +279,7 @@ export function LandingPage({ panel: initialPanel }: { panel?: AuthPanel }) {
   const onOpenChange = (open: boolean) => {
     setLoginOpen(open)
     // Fechou a caixa aberta por um link: volta para o endereço da página inicial.
-    if (!open && location.pathname !== '/login') void navigate('/login', { replace: true })
+    if (!open && !HOME_PATHS.has(location.pathname)) void navigate('/login', { replace: true })
   }
 
   return (
