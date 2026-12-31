@@ -41,6 +41,14 @@ export interface OrdersDashboard {
     expensesOverdue: number
     expensesDueToday: number
   }
+  /** Despacho pelo prazo do canal (pagos e não enviados, sem os do Full). */
+  dispatch: {
+    /** Prazo de despacho já passou. */
+    overdue: number
+    /** Prazo vence ainda hoje. */
+    dueToday: number
+    shippedToday: number
+  }
 }
 
 export const dashboardKeys = {
@@ -72,9 +80,6 @@ export interface AttentionItem {
 
 export interface AttentionSources {
   dashboard?: OrdersDashboard['attention']
-  /** Pedidos pagos (a preparar) e prontos para enviar. */
-  paid?: number
-  readyToShip?: number
   /** Pedidos com algo a corrigir para a nota + pendências da empresa. */
   invoiceOrders?: number
   /** Pedidos cancelados com a NF-e ainda autorizada (e dentro do prazo). */
@@ -93,69 +98,14 @@ export interface AttentionSources {
   listingsRejected?: number
   /** Anúncios publicados alterados direto no ML (preço ou situação). */
   listingsChanged?: number
-  /** Contas do ML: undefined enquanto carrega. */
-  meliAccounts?: ChannelConnection[]
-  /** Lojas da Nuvemshop: undefined enquanto carrega. */
-  nuvemshopStores?: ChannelConnection[]
   /** Pedidos de dados de comprador (LGPD) a entregar (só quem altera a empresa vê). */
   privacyPending?: number
 }
 
-interface ChannelConnection {
-  status: 'active' | 'disconnected'
-}
-
-/** Desconectadas, quando o canal ficou sem nenhuma ativa (senão 0). */
-function droppedConnections(connections: ChannelConnection[]): number {
-  if (connections.some((c) => c.status === 'active')) return 0
-  return connections.length
-}
-
-/**
- * Canais de venda: sem nenhum ligado, pede para conectar um (só depois de
- * carregar os dois); canal que caiu (nenhuma conta ativa) avisa à parte.
- */
-function channelItems(s: AttentionSources): AttentionItem[] {
-  const meli = s.meliAccounts
-  const nuvemshop = s.nuvemshopStores
-  if (meli && nuvemshop && meli.length === 0 && nuvemshop.length === 0) {
-    return [
-      {
-        id: 'channels',
-        label: 'Conecte um canal de venda (Mercado Livre ou Nuvemshop)',
-        count: 1,
-        to: '/integracoes',
-        tone: 'urgent',
-      },
-    ]
-  }
-  const items: AttentionItem[] = []
-  const meliDropped = meli ? droppedConnections(meli) : 0
-  if (meliDropped > 0) {
-    items.push({
-      id: 'meli',
-      label: 'Conta do Mercado Livre desconectada',
-      count: meliDropped,
-      to: '/integracoes',
-      tone: 'urgent',
-    })
-  }
-  const nuvemshopDropped = nuvemshop ? droppedConnections(nuvemshop) : 0
-  if (nuvemshopDropped > 0) {
-    items.push({
-      id: 'nuvemshop',
-      label: 'Loja da Nuvemshop desconectada',
-      count: nuvemshopDropped,
-      to: '/integracoes',
-      tone: 'urgent',
-    })
-  }
-  return items
-}
-
 /**
  * O que precisa da atenção do vendedor, do mais urgente ao informativo.
- * Só entra o que tem algo a fazer (contagem acima de zero).
+ * Só entra o que tem algo a fazer (contagem acima de zero). Pedidos a
+ * despachar e canais desconectados têm bloco próprio na Visão geral.
  */
 export function attentionItems(s: AttentionSources): AttentionItem[] {
   const items: AttentionItem[] = [
@@ -171,20 +121,6 @@ export function attentionItems(s: AttentionSources): AttentionItem[] {
       label: 'Vendas sem estoque suficiente',
       count: s.dashboard?.stockShortage ?? 0,
       to: '/pedidos?status=paid',
-      tone: 'urgent',
-    },
-    {
-      id: 'paid',
-      label: 'Pedidos pagos para preparar',
-      count: s.paid ?? 0,
-      to: '/pedidos?status=paid',
-      tone: 'urgent',
-    },
-    {
-      id: 'ready',
-      label: 'Pedidos prontos para enviar',
-      count: s.readyToShip ?? 0,
-      to: '/pedidos?status=ready_to_ship',
       tone: 'urgent',
     },
     {
@@ -293,7 +229,7 @@ export function attentionItems(s: AttentionSources): AttentionItem[] {
       tone: 'info',
     },
   ]
-  return [...channelItems(s), ...items].filter((i) => i.count > 0)
+  return items.filter((i) => i.count > 0)
 }
 
 /** Teto "redondo" para a escala do gráfico (1, 2, 2,5, 5 × 10ⁿ). */

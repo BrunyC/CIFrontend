@@ -17,7 +17,6 @@ import {
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { ProductThumbnail } from '@/components/product-thumbnail'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -32,15 +31,16 @@ import {
   type AttentionTone,
   type OrdersDashboard,
 } from '@/features/dashboard/dashboard-api'
+import { GettingStartedCard } from '@/features/dashboard/getting-started-card'
+import { IntegrationsCard } from '@/features/dashboard/integrations-card'
+import { OrderQueueCard } from '@/features/dashboard/order-queue-card'
 import { SalesChart } from '@/features/dashboard/sales-chart'
+import { UpdatesCard } from '@/features/dashboard/updates-card'
 import { nfeApi } from '@/features/fiscal/nfe-api'
 import { cancellableCount } from '@/features/fiscal/invoice'
-import { useMeliAccounts, useNuvemshopStores } from '@/features/integrations/use-integrations'
 import { inventoryApi } from '@/features/inventory/inventory-api'
 import { listingsApi } from '@/features/listings/listings-api'
-import { OrderStatusBadge } from '@/features/orders/order-status-badge'
 import { CHANNEL_LABELS } from '@/features/orders/order-status'
-import { ordersApi } from '@/features/orders/orders-api'
 import { privacyApi, privacyKeys } from '@/features/privacy/privacy-api'
 import { formatMoney } from '@/lib/money'
 import { cn } from '@/lib/utils'
@@ -56,12 +56,6 @@ export function DashboardPage() {
     queryFn: ({ signal }) => dashboardApi.summary(signal),
     refetchInterval: REFRESH_MS,
   })
-  const recent = useQuery({
-    queryKey: ['orders', 'list', { pageSize: 6 }],
-    queryFn: ({ signal }) => ordersApi.list({ pageSize: 6 }, signal),
-    refetchInterval: REFRESH_MS,
-  })
-
   const today = new Date().toLocaleDateString('pt-BR', {
     weekday: 'long',
     day: 'numeric',
@@ -76,7 +70,7 @@ export function DashboardPage() {
           <h1 className="text-2xl font-semibold tracking-tight">
             Olá, <span className="text-mark">{firstName}</span>!
           </h1>
-          <p className="text-muted-foreground">Veja como estão as vendas da {me?.tenant.name}.</p>
+          <p className="text-muted-foreground">Veja como está a operação da {me?.tenant.name}.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" asChild>
@@ -94,154 +88,110 @@ export function DashboardPage() {
         </div>
       </div>
 
-      <StatTiles data={dashboard.data} />
+      <GettingStartedCard />
 
       <div className="grid gap-6 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
-          <CardHeader>
-            <CardTitle>Vendas nos últimos 30 dias</CardTitle>
-            <CardDescription>
-              Pedidos com pagamento confirmado, pelo dia do pagamento.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex-1">
-            {dashboard.data ? (
-              <SalesChart days={dashboard.data.daily} />
-            ) : (
-              <Skeleton className="h-56 w-full" />
-            )}
-          </CardContent>
-        </Card>
+        <OrderQueueCard dashboard={dashboard.data} className="xl:col-span-2" />
+        <IntegrationsCard />
+      </div>
 
+      <div className="grid gap-6 xl:grid-cols-3">
+        <SalesCard data={dashboard.data} className="xl:col-span-2" />
         <AttentionCard dashboard={dashboard.data} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
-        <ChannelsCard data={dashboard.data} />
-        <TopProductsCard data={dashboard.data} />
-        <Card className="lg:col-span-2 xl:col-span-1">
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div className="space-y-1">
-              <CardTitle>Últimos pedidos</CardTitle>
-              <CardDescription>Os mais recentes de todos os canais.</CardDescription>
-            </div>
-            <Button variant="ghost" size="sm" asChild>
-              <Link to="/pedidos">
-                Ver todos
-                <ArrowRight />
-              </Link>
-            </Button>
-          </CardHeader>
-          <CardContent>
-            {recent.data ? (
-              recent.data.items.length === 0 ? (
-                <EmptyLine>Nenhum pedido ainda.</EmptyLine>
-              ) : (
-                <ul className="-mx-2 divide-y divide-border/60">
-                  {recent.data.items.map((o) => (
-                    <li key={o.id}>
-                      <Link
-                        to={`/pedidos/${o.id}`}
-                        className="flex items-center gap-3 rounded-md px-2 py-2.5 transition-colors hover:bg-accent/50"
-                      >
-                        <span className="w-10 text-sm font-semibold tabular-nums">#{o.number}</span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm">{o.customerName}</span>
-                          <span className="block truncate text-xs text-muted-foreground">
-                            {CHANNEL_LABELS[o.channel]}
-                          </span>
-                        </span>
-                        <OrderStatusBadge status={o.status} className="hidden sm:inline-flex" />
-                        <span className="w-24 text-right text-sm font-medium tabular-nums">
-                          {formatMoney(o.total)}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )
-            ) : (
-              <ListSkeleton />
-            )}
-          </CardContent>
-        </Card>
-      </div>
+      <UpdatesCard />
     </div>
   )
 }
 
 /* ------------------------------------------------------------------ */
 
-function StatTiles({ data }: { data?: OrdersDashboard }) {
-  const tiles: Array<{
-    label: string
-    icon: LucideIcon
-    accent: string
-    value?: string
-    hint?: ReactNode
-  }> = [
+/**
+ * Vendas em um bloco só: os números do período, o gráfico dos 30 dias e a
+ * divisão por canal.
+ */
+function SalesCard({ data, className }: { data?: OrdersDashboard; className?: string }) {
+  const metrics: Array<{ label: string; icon: LucideIcon; value?: string; hint?: ReactNode }> = [
     {
       label: 'Vendas hoje',
       icon: Wallet,
-      accent: 'bg-mark/15 text-mark',
       value: data && formatMoney(data.today.revenue),
       hint: data && `${data.today.orders} ${data.today.orders === 1 ? 'pedido' : 'pedidos'}`,
     },
     {
-      label: 'Vendas em 30 dias',
+      label: 'Em 30 dias',
       icon: TrendingUp,
-      accent: 'bg-sky/15 text-sky',
       value: data && formatMoney(data.period.revenue),
       hint: data && <Change current={data.period.revenue} previous={data.previousPeriod.revenue} />,
     },
     {
       label: 'Pedidos em 30 dias',
       icon: ShoppingCart,
-      accent: 'bg-purple-soft/15 text-purple-soft',
       value: data && String(data.period.orders),
       hint: data && <Change current={data.period.orders} previous={data.previousPeriod.orders} />,
     },
     {
       label: 'Ticket médio',
       icon: Receipt,
-      accent: 'bg-warning/15 text-warning',
       value: data && formatMoney(data.period.averageTicket),
       hint: data && (
         <Change current={data.period.averageTicket} previous={data.previousPeriod.averageTicket} />
       ),
     },
   ]
+  const total = data?.period.revenue ?? 0
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {tiles.map(({ label, icon: Icon, accent, value, hint }, i) => (
-        <Card
-          key={label}
-          className="animate-in duration-500 fade-in slide-in-from-bottom-2 fill-mode-both"
-          style={{ animationDelay: `${i * 60}ms` }}
-        >
-          <CardContent className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-sm text-muted-foreground">{label}</p>
-              <span className={cn('flex size-9 items-center justify-center rounded-lg', accent)}>
-                <Icon className="size-4.5" aria-hidden />
-              </span>
+    <Card className={className}>
+      <CardHeader className="flex flex-row items-center justify-between gap-4">
+        <div className="space-y-1">
+          <CardTitle>Vendas</CardTitle>
+          <CardDescription>
+            Pedidos com pagamento confirmado, pelo dia do pagamento.
+          </CardDescription>
+        </div>
+        <Button variant="ghost" size="sm" asChild>
+          <Link to="/financeiro">
+            Financeiro
+            <ArrowRight />
+          </Link>
+        </Button>
+      </CardHeader>
+      <CardContent className="flex flex-1 flex-col gap-6">
+        <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {metrics.map(({ label, icon: Icon, value, hint }) => (
+            <div key={label} className="space-y-1">
+              <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Icon className="size-3.5" aria-hidden />
+                {label}
+              </dt>
+              {value === undefined ? (
+                <dd>
+                  <Skeleton className="h-6 w-24" />
+                </dd>
+              ) : (
+                <>
+                  <dd className="text-lg font-semibold tracking-tight tabular-nums">{value}</dd>
+                  <dd className="text-xs text-muted-foreground">{hint}</dd>
+                </>
+              )}
             </div>
-            {value === undefined ? (
-              <>
-                <Skeleton className="h-8 w-32" />
-                <Skeleton className="h-4 w-24" />
-              </>
-            ) : (
-              <>
-                <p className="text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
-                <div className="text-xs text-muted-foreground">{hint}</div>
-              </>
-            )}
-          </CardContent>
-        </Card>
-      ))}
-    </div>
+          ))}
+        </dl>
+        {data ? <SalesChart days={data.daily} /> : <Skeleton className="h-56 w-full" />}
+        {data && data.byChannel.length > 0 && (
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            {data.byChannel.map((c) => (
+              <li key={c.channel}>
+                <span className="font-medium text-foreground">{CHANNEL_LABELS[c.channel]}</span>{' '}
+                {formatMoney(c.revenue)} · {total > 0 ? Math.round((c.revenue / total) * 100) : 0}%
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
   )
 }
 
@@ -281,11 +231,6 @@ const TONE: Record<AttentionTone, { icon: LucideIcon; className: string }> = {
 
 /** Pendências de todas as áreas, com link para resolver. */
 function AttentionCard({ dashboard }: { dashboard?: OrdersDashboard }) {
-  const statusCounts = useQuery({
-    queryKey: ['orders', 'list', { pageSize: 1 }],
-    queryFn: ({ signal }) => ordersApi.list({ pageSize: 1 }, signal),
-    refetchInterval: REFRESH_MS,
-  })
   const nfe = useQuery({
     queryKey: ['nfe-pending'],
     queryFn: ({ signal }) => nfeApi.pending(signal),
@@ -302,8 +247,6 @@ function AttentionCard({ dashboard }: { dashboard?: OrdersDashboard }) {
     queryKey: ['meli-listings', 'counts'],
     queryFn: ({ signal }) => listingsApi.list({ pageSize: 1 }, signal),
   })
-  const accounts = useMeliAccounts()
-  const stores = useNuvemshopStores()
   const canEditCompany = useCan('company.edit')
   const privacy = useQuery({
     queryKey: privacyKeys.all,
@@ -311,11 +254,9 @@ function AttentionCard({ dashboard }: { dashboard?: OrdersDashboard }) {
     enabled: canEditCompany,
   })
 
-  const loading = !dashboard || statusCounts.isPending
+  const loading = !dashboard
   const items = attentionItems({
     dashboard: dashboard?.attention,
-    paid: statusCounts.data?.counts.paid,
-    readyToShip: statusCounts.data?.counts.ready_to_ship,
     invoiceOrders: nfe.data?.orders.length,
     invoicesToCancel: cancellableCount(nfe.data?.cancelPending),
     returnsWithoutInvoice: nfe.data?.returnPending.length,
@@ -330,8 +271,6 @@ function AttentionCard({ dashboard }: { dashboard?: OrdersDashboard }) {
     listingsReady: listings.data?.counts.ready,
     listingsRejected: listings.data?.scopeCounts.rejected,
     listingsChanged: listings.data?.scopeCounts.changed,
-    meliAccounts: accounts.data,
-    nuvemshopStores: stores.data,
     privacyPending: privacy.data?.pending,
   })
 
@@ -371,11 +310,9 @@ function AttentionCard({ dashboard }: { dashboard?: OrdersDashboard }) {
                       <Icon className="size-4" aria-hidden />
                     </span>
                     <span className="min-w-0 flex-1 text-sm">{item.label}</span>
-                    {item.id !== 'meli' && (
-                      <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums">
-                        {item.count}
-                      </span>
-                    )}
+                    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums">
+                      {item.count}
+                    </span>
                     <ArrowRight
                       className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5"
                       aria-hidden
@@ -389,103 +326,6 @@ function AttentionCard({ dashboard }: { dashboard?: OrdersDashboard }) {
       </CardContent>
     </Card>
   )
-}
-
-function ChannelsCard({ data }: { data?: OrdersDashboard }) {
-  const total = data?.period.revenue ?? 0
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Vendas por canal</CardTitle>
-        <CardDescription>Receita dos últimos 30 dias.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {!data ? (
-          <ListSkeleton rows={3} />
-        ) : data.byChannel.length === 0 ? (
-          <EmptyLine>Nenhuma venda nos últimos 30 dias.</EmptyLine>
-        ) : (
-          <ul className="space-y-4">
-            {data.byChannel.map((c) => {
-              const share = total > 0 ? Math.round((c.revenue / total) * 100) : 0
-              return (
-                <li key={c.channel} className="space-y-1.5">
-                  <div className="flex items-baseline justify-between gap-2 text-sm">
-                    <span className="font-medium">{CHANNEL_LABELS[c.channel]}</span>
-                    <span className="tabular-nums">
-                      {formatMoney(c.revenue)}{' '}
-                      <span className="text-xs text-muted-foreground">· {share}%</span>
-                    </span>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-muted">
-                    <div
-                      className="h-full rounded-full bg-primary transition-[width] duration-700"
-                      style={{ width: `${share}%` }}
-                    />
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    {c.orders} {c.orders === 1 ? 'pedido' : 'pedidos'}
-                  </p>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
-  )
-}
-
-function TopProductsCard({ data }: { data?: OrdersDashboard }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Mais vendidos</CardTitle>
-        <CardDescription>Unidades vendidas nos últimos 30 dias.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {!data ? (
-          <ListSkeleton />
-        ) : data.topProducts.length === 0 ? (
-          <EmptyLine>Nenhuma venda nos últimos 30 dias.</EmptyLine>
-        ) : (
-          <ol className="space-y-3">
-            {data.topProducts.map((p, i) => (
-              <li key={p.productId ?? p.name} className="flex items-center gap-3">
-                <span className="w-4 text-sm font-semibold text-muted-foreground tabular-nums">
-                  {i + 1}
-                </span>
-                <ProductThumbnail url={p.imageUrl} alt="" className="size-9" />
-                <span className="min-w-0 flex-1">
-                  {p.productId ? (
-                    <Link
-                      to={`/produtos/${p.productId}`}
-                      className="block truncate text-sm hover:underline"
-                    >
-                      {p.name}
-                    </Link>
-                  ) : (
-                    <span className="block truncate text-sm">{p.name}</span>
-                  )}
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {formatMoney(p.revenue)}
-                  </span>
-                </span>
-                <span className="text-sm font-semibold tabular-nums">
-                  {p.quantity}
-                  <span className="ml-0.5 text-xs font-normal text-muted-foreground">un.</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </CardContent>
-    </Card>
-  )
-}
-
-function EmptyLine({ children }: { children: ReactNode }) {
-  return <p className="py-6 text-center text-sm text-muted-foreground">{children}</p>
 }
 
 function ListSkeleton({ rows = 5 }: { rows?: number }) {
