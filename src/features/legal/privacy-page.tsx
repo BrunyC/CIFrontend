@@ -66,6 +66,10 @@ export function PrivacyPage() {
             entrega e de faturamento, vindos do canal de venda ou digitados pelo lojista.
           </li>
           <li>
+            <strong>Contato pela página inicial</strong> ("Quero conhecer"): nome, e-mail e, se você
+            informar, WhatsApp, nome da loja e a mensagem.
+          </li>
+          <li>
             <strong>Dados técnicos:</strong> endereço IP e identificação do navegador nas sessões de
             login, e registros de acesso e de erros, usados para segurança e para resolver
             problemas.
@@ -92,6 +96,10 @@ export function PrivacyPage() {
           <li>
             <strong>Avisos sobre a conta</strong> (confirmação de e-mail, redefinição de senha,
             alertas de segurança): execução de contrato.
+          </li>
+          <li>
+            <strong>Responder quem pediu contato</strong> pela página inicial e apresentar a
+            plataforma: procedimentos preliminares a pedido do titular (art. 7º, V).
           </li>
           <li>
             <strong>Defesa em processos</strong> e atendimento a autoridades: exercício regular de
@@ -171,6 +179,7 @@ export function PrivacyPage() {
             identifica quem emitiu as notas guardadas; ele é apagado depois da última nota.
           </li>
           <li>Fotos enviadas e não usadas em nenhum produto: apagadas em até 24 horas.</li>
+          <li>Contatos da página inicial ("Quero conhecer"): 12 meses, depois são apagados.</li>
         </ul>
         <p>
           Quando a conta é encerrada, o acesso é cortado na hora, o proprietário recebe por e-mail o

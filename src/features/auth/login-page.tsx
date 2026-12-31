@@ -18,7 +18,10 @@ const loginSchema = z.object({
 
 type LoginForm = z.infer<typeof loginSchema>
 
-/** Formulário de login (na caixa da página inicial). `onRegister` troca para o cadastro. */
+/**
+ * Formulário de login (na caixa da página inicial). `onRegister` troca para o
+ * cadastro (ou para o "Quero conhecer" enquanto o cadastro está fechado).
+ */
 export function LoginPage({
   onForgotPassword,
   onRegister,
@@ -119,10 +122,9 @@ export function LoginPage({
         <button
           type="button"
           onClick={onRegister}
-          disabled={!REGISTRATION_ENABLED}
-          className="font-medium text-primary underline-offset-4 hover:underline disabled:cursor-not-allowed disabled:no-underline disabled:opacity-50"
+          className="font-medium text-primary underline-offset-4 hover:underline"
         >
-          Cadastre sua loja
+          {REGISTRATION_ENABLED ? 'Cadastre sua loja' : 'Quero conhecer a plataforma'}
         </button>
       </p>
     </div>
