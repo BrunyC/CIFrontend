@@ -10,6 +10,7 @@ import {
   Package,
   Plug,
   ShieldCheck,
+  Gift,
   ShoppingCart,
   Tag,
   Users,
@@ -27,6 +28,8 @@ import {
   PLAN_CATALOG,
   PLAN_SALES_CHANNELS,
   TRIAL_DAYS,
+  TRIAL_PLAN_ID,
+  TRIAL_PLAN_NAME,
 } from '@/features/plan/catalog'
 import { CycleSelector } from '@/features/plan/cycle-selector'
 import { bytesLabel, cyclePeriodText, cyclePrice } from '@/features/plan/plan'
@@ -217,8 +220,13 @@ const PAINS = [
 
 const FAQ = [
   {
+    question: 'Quando a plataforma entra em vigor?',
+    answer:
+      'A plataforma está prevista para iniciar suas funcionalidades no início de março de 2027.',
+  },
+  {
     question: 'Como funciona o teste grátis?',
-    answer: `São ${TRIAL_DAYS} dias com tudo do plano Avançado, sem cartão. Você pode assinar qualquer plano durante o teste; se ele terminar sem assinatura, os dados ficam guardados e o painel volta assim que você assinar.`,
+    answer: `São ${TRIAL_DAYS} dias com tudo do plano ${TRIAL_PLAN_NAME}, sem cartão${REGISTRATION_ENABLED ? '' : ', assim que o cadastro abrir (deixe seu contato em "Quero conhecer" para ser avisado)'}. Durante o teste dá para assinar qualquer plano; se ele terminar sem assinatura, os dados ficam guardados e o painel volta assim que você assinar.`,
   },
   {
     question: 'E se eu passar da cota de notas fiscais?',
@@ -456,6 +464,13 @@ function Hero({ onLogin, onRegister }: { onLogin: () => void; onRegister: () => 
               Já tenho conta
             </Button>
           </div>
+          <p className="flex items-start gap-2 text-sm text-white/80">
+            <Gift className="mt-0.5 size-4 shrink-0 text-mark" aria-hidden />
+            <span>
+              {TRIAL_TEXT}
+              {!REGISTRATION_ENABLED && ' Deixe seu contato para ser avisado.'}
+            </span>
+          </p>
         </div>
 
         <SaleFlow />
@@ -718,6 +733,11 @@ function Channels() {
   )
 }
 
+/** Chamada do teste grátis (com o cadastro fechado, avisa que vale quando abrir). */
+const TRIAL_TEXT = REGISTRATION_ENABLED
+  ? `Teste grátis por ${TRIAL_DAYS} dias no plano ${TRIAL_PLAN_NAME}, sem cartão.`
+  : `${TRIAL_DAYS} dias grátis no plano ${TRIAL_PLAN_NAME}, sem cartão, quando o cadastro abrir.`
+
 /** Itens de cada plano na página inicial: o que o plano não oferece fica por último. */
 function planPoints(p: PlanDefinition): Array<{ text: string; included: boolean }> {
   const { limits } = p
@@ -754,7 +774,7 @@ function Pricing({ onRegister }: { onRegister: () => void }) {
           eyebrow="Planos"
           eyebrowClass="text-purple-soft"
           title="Um plano para cada tamanho de loja"
-          description={`Todos com catálogo, estoque, anúncios, pedidos, nota fiscal, financeiro e mensagens. Comece com ${TRIAL_DAYS} dias grátis do plano Avançado.`}
+          description={`Todos com catálogo, estoque, anúncios, pedidos, nota fiscal, financeiro e mensagens. ${TRIAL_TEXT}`}
         />
         <div className="flex justify-center">
           <CycleSelector
@@ -765,15 +785,23 @@ function Pricing({ onRegister }: { onRegister: () => void }) {
           />
         </div>
         <div className="grid gap-4 md:grid-cols-3">
-          {PLAN_CATALOG.map((p, i) => {
+          {PLAN_CATALOG.map((p) => {
             const { monthly, total } = cyclePrice(p, cycle)
-            const featured = i === 1
+            const featured = p.id === TRIAL_PLAN_ID
             return (
               <div
                 key={p.id}
                 className={cn(GLASS, 'flex flex-col p-6', featured && 'bg-white/10 ring-mark/40')}
               >
-                <h3 className="text-lg font-semibold">{p.name}</h3>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-lg font-semibold">{p.name}</h3>
+                  {featured && (
+                    <span className="flex items-center gap-1 rounded-full bg-mark/20 px-2 py-0.5 text-xs font-medium text-mark">
+                      <Gift className="size-3.5" aria-hidden />
+                      {TRIAL_DAYS} dias grátis
+                    </span>
+                  )}
+                </div>
                 <p className="mt-4 flex items-baseline gap-2">
                   <span className="text-3xl font-semibold tracking-tight">
                     {formatMoney(monthly)}
