@@ -46,7 +46,7 @@ import { isSalesChannel } from '@/lib/sales-channels'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import { useCan } from '@/features/auth/permissions'
-import { CHANNEL_LABELS } from '@/features/orders/order-status'
+import { CHANNEL_LABELS, FILTER_CHANNELS } from '@/features/orders/order-status'
 import type { OrderChannel } from '@/features/orders/orders-api'
 import { PAYMENT_METHOD_LABELS } from '@/features/orders/payment'
 import { FinanceNav } from './finance-nav'
@@ -73,7 +73,7 @@ import {
 import { date } from '@/lib/dates'
 import { useUrlFilters } from '@/hooks/use-url-filters'
 
-const CHANNELS = Object.keys(CHANNEL_LABELS) as OrderChannel[]
+const CHANNELS = FILTER_CHANNELS
 const PAGE_SIZE = 20
 const CUSTOM = 'personalizado'
 const longDate = new Intl.DateTimeFormat('pt-BR', {
