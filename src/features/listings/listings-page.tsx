@@ -484,6 +484,25 @@ function MeliListings() {
             ))}
           </SelectContent>
         </Select>
+        {/* No celular a coluna Status some: o filtro dela vem para cá. */}
+        {!drafts && (
+          <Select
+            value={stateFilter ?? 'todos'}
+            onValueChange={(v) => updateParams({ estado: v === 'todos' ? null : v })}
+          >
+            <SelectTrigger className="sm:hidden" aria-label="Filtrar por status">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="todos">Todos os status</SelectItem>
+              {Object.entries(STATE_LABELS).map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         {!drafts &&
           (situationParam !== 'todos' ||
             !!data?.scopeCounts.rejected ||
@@ -820,7 +839,7 @@ function MeliListings() {
                 )}
                 <ColumnHeader
                   label="Preço"
-                  className="text-right"
+                  className="text-right max-sm:hidden"
                   align="end"
                   sort={{
                     field: 'price',
@@ -832,7 +851,7 @@ function MeliListings() {
                 />
                 <ColumnHeader
                   label="Status"
-                  className="pr-6"
+                  className="pr-6 max-sm:hidden"
                   align="end"
                   filter={
                     drafts
@@ -1042,6 +1061,47 @@ function ListingsTable({
             {rows.map((r) => {
               const ready = r.readiness?.ready ?? r.ready
               const blockers = r.readiness?.blockers ?? []
+              const badges = (
+                <>
+                  {r.status !== 'draft' && <ListingStatusBadge status={r.status} />}
+                  {r.status === 'draft' && (
+                    <ReadinessBadge
+                      ready={ready}
+                      count={r.readiness ? blockers.length : r.blockerCount}
+                    />
+                  )}
+                  {r.status !== 'draft' && r.publishError && (
+                    <Badge
+                      variant="outline"
+                      className="border-warning text-warning-foreground"
+                      title={r.publishError.message}
+                    >
+                      <TriangleAlert />
+                      Incompleto
+                    </Badge>
+                  )}
+                  {listingChangedOnMl(r.mlItems) && (
+                    <Badge
+                      variant="outline"
+                      className="border-warning text-warning-foreground"
+                      title="Preço ou situação mudou direto no Mercado Livre. Abra o anúncio para ver o que mudou."
+                    >
+                      <TriangleAlert />
+                      Alterado no ML
+                    </Badge>
+                  )}
+                  {r.mlOutdated && (
+                    <Badge
+                      variant="outline"
+                      className="border-info text-info"
+                      title="O produto ou o anúncio mudou depois do último envio. Abra o anúncio e clique em Atualizar no Mercado Livre."
+                    >
+                      <RefreshCw />
+                      Desatualizado
+                    </Badge>
+                  )}
+                </>
+              )
               return (
                 <TableRow
                   key={r.id}
@@ -1058,13 +1118,13 @@ function ListingsTable({
                       aria-label={`Selecionar ${r.title}`}
                     />
                   </TableCell>
-                  <TableCell className="max-w-96">
+                  <TableCell className="max-w-96 max-sm:w-full max-sm:max-w-0 max-sm:pr-6">
                     <div className="flex items-center gap-3">
                       <ProductThumbnail url={r.imageUrl} alt={r.title} />
                       <div className="min-w-0">
                         <Link
                           to={`/anuncios/${r.id}`}
-                          className="block truncate font-medium hover:underline"
+                          className="block truncate py-0.5 font-medium hover:underline"
                           onClick={(e) => e.stopPropagation()}
                         >
                           {r.title}
@@ -1078,6 +1138,12 @@ function ListingsTable({
                               (r.mlItems.length > 0 || r.sku ? ' · Frete grátis' : 'Frete grátis')}
                           </span>
                         </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 sm:hidden">
+                          <span className="text-sm font-medium tabular-nums">
+                            {listingPriceLabel(r)}
+                          </span>
+                          {badges}
+                        </div>
                       </div>
                     </div>
                   </TableCell>
@@ -1096,51 +1162,15 @@ function ListingsTable({
                       <PublishedAt value={r.publishedAt} />
                     </TableCell>
                   )}
-                  <TableCell className="text-right whitespace-nowrap">
+                  <TableCell className="text-right whitespace-nowrap max-sm:hidden">
                     {listingPriceLabel(r)}
                   </TableCell>
                   <TableCell
-                    className="pr-6"
+                    className="pr-6 max-sm:hidden"
                     title={blockers.map((b) => `• ${b.message}`).join('\n') || undefined}
                   >
                     <div className="flex flex-col items-start gap-1 xl:flex-row xl:items-center">
-                      {r.status !== 'draft' && <ListingStatusBadge status={r.status} />}
-                      {r.status === 'draft' && (
-                        <ReadinessBadge
-                          ready={ready}
-                          count={r.readiness ? blockers.length : r.blockerCount}
-                        />
-                      )}
-                      {r.status !== 'draft' && r.publishError && (
-                        <Badge
-                          variant="outline"
-                          className="border-warning text-warning-foreground"
-                          title={r.publishError.message}
-                        >
-                          <TriangleAlert />
-                          Incompleto
-                        </Badge>
-                      )}
-                      {listingChangedOnMl(r.mlItems) && (
-                        <Badge
-                          variant="outline"
-                          className="border-warning text-warning-foreground"
-                          title="Preço ou situação mudou direto no Mercado Livre. Abra o anúncio para ver o que mudou."
-                        >
-                          <TriangleAlert />
-                          Alterado no ML
-                        </Badge>
-                      )}
-                      {r.mlOutdated && (
-                        <Badge
-                          variant="outline"
-                          className="border-info text-info"
-                          title="O produto ou o anúncio mudou depois do último envio. Abra o anúncio e clique em Atualizar no Mercado Livre."
-                        >
-                          <RefreshCw />
-                          Desatualizado
-                        </Badge>
-                      )}
+                      {badges}
                     </div>
                   </TableCell>
                 </TableRow>

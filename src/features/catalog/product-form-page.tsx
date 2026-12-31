@@ -241,12 +241,14 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
     >
       <PageHeader
         eyebrow={backLink}
-        title={
-          <span className="flex flex-wrap items-center gap-2">
-            {title}
-            {isKit && <Badge variant="secondary">Kit</Badge>}
-            {product?.status === 'archived' && <Badge variant="outline">Arquivado</Badge>}
-          </span>
+        title={title}
+        badges={
+          (isKit || product?.status === 'archived') && (
+            <>
+              {isKit && <Badge variant="secondary">Kit</Badge>}
+              {product?.status === 'archived' && <Badge variant="outline">Arquivado</Badge>}
+            </>
+          )
         }
         description={
           product
@@ -297,7 +299,7 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
                   <Input
                     {...field}
                     id="name"
-                    placeholder={isKit ? 'Kit 3 Camisetas Básicas' : 'Camiseta Básica'}
+                    placeholder={isKit ? 'Ex.: Kit 3 Camisetas Básicas' : 'Ex.: Camiseta Básica'}
                     aria-invalid={fieldState.invalid}
                     autoFocus={!product}
                   />

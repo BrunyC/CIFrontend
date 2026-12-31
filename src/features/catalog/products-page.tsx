@@ -491,7 +491,7 @@ function ProductsTable({
                       <div className="flex items-center gap-2">
                         <Link
                           to={`/produtos/${p.id}`}
-                          className="truncate font-medium hover:underline"
+                          className="truncate py-0.5 font-medium hover:underline"
                           onClick={(e) => e.stopPropagation()}
                         >
                           {p.name}

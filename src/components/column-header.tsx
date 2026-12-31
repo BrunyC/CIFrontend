@@ -79,7 +79,7 @@ export function ColumnHeader({
       type="button"
       onClick={() => onSortChange?.(next === 'asc' ? sort.field : `-${sort.field}`)}
       className={cn(
-        'inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+        'inline-flex min-h-6 items-center gap-1 rounded-md px-2 py-1 font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
         direction && 'text-primary',
         align === 'end' && 'flex-row-reverse',
       )}
@@ -103,7 +103,7 @@ export function ColumnHeader({
         <button
           type="button"
           className={cn(
-            'inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+            'inline-flex min-h-6 items-center gap-1 rounded-md px-2 py-1 font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
             filtered && 'text-primary',
             sort && 'px-1.5',
             align === 'end' && 'flex-row-reverse',

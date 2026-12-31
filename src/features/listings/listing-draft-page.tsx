@@ -290,12 +290,12 @@ function ListingEditor({ listing, product }: { listing: ListingView; product: Pr
             </Link>
           </span>
         }
-        title={
-          <span className="flex flex-wrap items-center gap-2">
-            Rascunho de anúncio
+        title="Rascunho de anúncio"
+        badges={
+          <>
             <ChannelBadge channel="mercadolivre" className="text-sm" />
             <ListingStatusBadge status={listing.status} />
-          </span>
+          </>
         }
         description="Ainda não está no Mercado Livre: ninguém vê nem compra até você publicar. Fotos, descrição, condição, garantia e embalagem são do produto: alterá-las aqui atualiza o cadastro do produto e os demais anúncios dele."
         actions={

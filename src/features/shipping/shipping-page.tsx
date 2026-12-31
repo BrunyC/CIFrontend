@@ -383,7 +383,10 @@ export function ShippingPage() {
                       </TableCell>
                     )}
                     <TableCell className={showSelect ? '' : 'pl-4'}>
-                      <Link to={`/pedidos/${o.id}`} className="font-medium hover:underline">
+                      <Link
+                        to={`/pedidos/${o.id}`}
+                        className="inline-flex min-h-6 min-w-6 items-center font-medium hover:underline"
+                      >
                         #{o.number}
                       </Link>
                       <div className="text-sm text-muted-foreground">{o.customerName}</div>

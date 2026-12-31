@@ -140,12 +140,12 @@ export function PublishedListing({
             </Link>
           </span>
         }
-        title={
-          <span className="flex flex-wrap items-center gap-2">
-            {listing.title}
+        title={listing.title}
+        badges={
+          <>
             <ChannelBadge channel="mercadolivre" className="text-sm" />
             <ListingStatusBadge status={listing.status} />
-          </span>
+          </>
         }
         description={[
           `${itemCountLabel(listing.mlItems.length)} no Mercado Livre`,

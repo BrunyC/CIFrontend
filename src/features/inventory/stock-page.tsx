@@ -319,7 +319,7 @@ function StockTable({ rows, head, empty, stale, onMove, onHistory }: StockTableP
                         <div className="flex items-center gap-2">
                           <Link
                             to={`/produtos/${row.productId}`}
-                            className="truncate font-medium hover:underline"
+                            className="truncate py-0.5 font-medium hover:underline"
                             onClick={(e) => e.stopPropagation()}
                           >
                             {row.productName}
@@ -388,7 +388,7 @@ function KitAvailable({ row }: { row: StockRow }) {
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="inline-flex items-center gap-1.5 rounded-sm underline decoration-dotted underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="inline-flex min-h-6 items-center gap-1.5 rounded-sm underline decoration-dotted underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           aria-label={`Disponível do kit ${row.sku}: ${row.available}. Ver componentes`}
         >
           <Info className="size-3.5 text-muted-foreground" aria-hidden />
