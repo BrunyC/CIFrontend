@@ -718,11 +718,11 @@ function Channels() {
   )
 }
 
-/** Itens de cada plano na página inicial. */
+/** Itens de cada plano na página inicial: o que o plano não oferece fica por último. */
 function planPoints(p: PlanDefinition): Array<{ text: string; included: boolean }> {
   const { limits } = p
   const n = (v: number) => v.toLocaleString('pt-BR')
-  return [
+  const points = [
     { text: PLAN_SALES_CHANNELS, included: true },
     { text: `${n(limits.orders)} pedidos por mês`, included: true },
     { text: `${n(limits.invoices)} NF-e inclusas por mês`, included: true },
@@ -740,6 +740,8 @@ function planPoints(p: PlanDefinition): Array<{ text: string; included: boolean 
     { text: 'Treinamento para emissão de notas e configuração', included: true },
     { text: 'Personalização sob medida (menus, telas e recursos)', included: limits.customization },
   ]
+  // sort estável: mantém a ordem dentro dos incluídos e dos não incluídos.
+  return points.sort((a, b) => Number(b.included) - Number(a.included))
 }
 
 function Pricing({ onRegister }: { onRegister: () => void }) {

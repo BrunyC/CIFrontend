@@ -275,6 +275,9 @@ const ROWS: Row[] = [
       p.limits.accountsPerChannel === null ? 'Ilimitadas' : p.limits.accountsPerChannel,
   },
   { label: 'Usuários', value: (p) => p.limits.users },
+  { label: 'Fotos e anexos', value: (p) => bytesLabel(p.limits.storageBytes) },
+  { label: 'Suporte', value: (p) => p.support },
+  // Itens que nem todo plano tem ficam por último.
   {
     label: 'Bling (ERP)',
     value: (p) =>
@@ -284,8 +287,6 @@ const ROWS: Row[] = [
         <Minus className="mx-auto size-4 text-muted-foreground" aria-label="Não" />
       ),
   },
-  { label: 'Fotos e anexos', value: (p) => bytesLabel(p.limits.storageBytes) },
-  { label: 'Suporte', value: (p) => p.support },
   {
     label: 'Personalização sob medida',
     value: (p) =>
