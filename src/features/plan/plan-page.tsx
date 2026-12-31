@@ -23,6 +23,7 @@ import { useAuth } from '@/features/auth/use-auth'
 import { ApiError, refreshAccessToken } from '@/lib/api'
 import { formatMoney } from '@/lib/money'
 import { cn } from '@/lib/utils'
+import { PLAN_SALES_CHANNELS } from './catalog'
 import { CycleSelector } from './cycle-selector'
 import { bytesLabel, cyclePeriodText, cyclePrice, METER_LABELS, meterText, trialText } from './plan'
 import {
@@ -264,6 +265,7 @@ const ROWS: Row[] = [
     multiMonth: true,
     value: (p, c) => `${formatMoney(cyclePrice(p, c).total)} ${cyclePeriodText(c)}`,
   },
+  { label: 'Canais de venda', value: () => PLAN_SALES_CHANNELS },
   { label: 'Pedidos por mês', value: (p) => p.limits.orders.toLocaleString('pt-BR') },
   { label: 'NF-e inclusas por mês', value: (p) => p.limits.invoices.toLocaleString('pt-BR') },
   { label: 'NF-e além da cota', value: (p) => formatMoney(p.invoiceOveragePrice) },
@@ -273,6 +275,9 @@ const ROWS: Row[] = [
       p.limits.accountsPerChannel === null ? 'Ilimitadas' : p.limits.accountsPerChannel,
   },
   { label: 'Usuários', value: (p) => p.limits.users },
+  { label: 'Fotos e anexos', value: (p) => bytesLabel(p.limits.storageBytes) },
+  { label: 'Suporte', value: (p) => p.support },
+  // Itens que nem todo plano tem ficam por último.
   {
     label: 'Bling (ERP)',
     value: (p) =>
@@ -282,8 +287,6 @@ const ROWS: Row[] = [
         <Minus className="mx-auto size-4 text-muted-foreground" aria-label="Não" />
       ),
   },
-  { label: 'Fotos e anexos', value: (p) => bytesLabel(p.limits.storageBytes) },
-  { label: 'Suporte', value: (p) => p.support },
   {
     label: 'Personalização sob medida',
     value: (p) =>

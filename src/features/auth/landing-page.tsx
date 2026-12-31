@@ -10,6 +10,7 @@ import {
   Package,
   Plug,
   ShieldCheck,
+  Gift,
   ShoppingCart,
   Tag,
   Users,
@@ -22,7 +23,14 @@ import { BrandStripe } from '@/components/brand/brand-stripe'
 import { APP_NAME, Logo } from '@/components/brand/logo'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { CYCLE_CATALOG, PLAN_CATALOG, TRIAL_DAYS } from '@/features/plan/catalog'
+import {
+  CYCLE_CATALOG,
+  PLAN_CATALOG,
+  PLAN_SALES_CHANNELS,
+  TRIAL_DAYS,
+  TRIAL_PLAN_ID,
+  TRIAL_PLAN_NAME,
+} from '@/features/plan/catalog'
 import { CycleSelector } from '@/features/plan/cycle-selector'
 import { bytesLabel, cyclePeriodText, cyclePrice } from '@/features/plan/plan'
 import type { BillingCycle, PlanDefinition } from '@/features/plan/plan-api'
@@ -33,13 +41,15 @@ import { ConfirmEmailPage } from './confirm-email-page'
 import { ForgotPasswordPanel } from './forgot-password-page'
 import { LoginPage } from './login-page'
 import { RegisterPage } from './register-page'
-import { REGISTRATION_ENABLED } from './registration'
+import { ContactPanel } from './contact-panel'
+import { REGISTRATION_ENABLED, SIGNUP_CTA } from './registration'
 import type { LoginRequiredState } from './route-guards'
 import { RecoverAccountPage } from './recover-account-page'
 import { ResetPasswordPage } from './reset-password-page'
 
 /** O que a caixa da página inicial mostra. */
-export type AuthPanel = 'login' | 'register' | 'forgot' | 'reset' | 'confirm' | 'invite' | 'recover'
+export type AuthPanel =
+  'login' | 'register' | 'forgot' | 'reset' | 'confirm' | 'invite' | 'recover' | 'contact'
 
 const PANEL_TEXT: Record<AuthPanel, { title: string; description: string }> = {
   login: { title: 'Entrar', description: 'Acesse o painel da sua loja' },
@@ -51,6 +61,10 @@ const PANEL_TEXT: Record<AuthPanel, { title: string; description: string }> = {
   reset: { title: 'Criar nova senha', description: 'Defina a nova senha da sua conta' },
   confirm: { title: 'Confirmação de e-mail', description: 'Confirmação do e-mail da conta' },
   invite: { title: 'Convite', description: 'Aceite o convite para a equipe da loja' },
+  contact: {
+    title: 'Quero conhecer',
+    description: 'Deixe seu contato para conhecer a plataforma',
+  },
   recover: {
     title: 'Recuperar minha conta',
     description: 'Volte a conta para o e-mail anterior com uma senha nova',
@@ -71,7 +85,7 @@ const FEATURES: Feature[] = [
     title: 'Pedidos centralizados',
     description: 'Os pedidos dos canais chegam sozinhos, com cliente, entrega e pagamento.',
     points: [
-      'Importação automática do Mercado Livre',
+      'Importação automática do Mercado Livre e da Nuvemshop',
       'Pedidos de carrinho agrupados',
       'Pedidos de balcão e WhatsApp cadastrados na mão',
     ],
@@ -131,7 +145,7 @@ const STEPS = [
   },
   {
     title: 'Conecte seus canais',
-    description: 'Autorize o Mercado Livre e os pedidos começam a chegar sozinhos.',
+    description: 'Autorize o Mercado Livre e a Nuvemshop e os pedidos começam a chegar sozinhos.',
   },
   {
     title: 'Venda e acompanhe',
@@ -149,26 +163,38 @@ interface Channel {
 const CHANNELS: Channel[] = [
   {
     name: 'Mercado Livre',
-    description: 'Pedidos, anúncios e estoque.',
+    description: 'Pedidos, anúncios, estoque e mensagens.',
     icon: ShoppingCart,
     available: true,
+  },
+  {
+    name: 'Nuvemshop',
+    description: 'Pedidos e estoque da sua loja virtual.',
+    icon: ShoppingCart,
+    available: true,
+  },
+  {
+    name: 'Bling (ERP)',
+    description: 'Produtos e estoque sincronizados com o Bling, para quem já usa.',
+    icon: Plug,
+    available: true,
+  },
+  {
+    name: 'Financeiro',
+    description: 'Repasses e taxas de cada canal, contas a pagar e fluxo de caixa.',
+    icon: Wallet,
+    available: true,
+  },
+  {
+    name: 'Emissão de NF-e',
+    description: 'Nota emitida direto do pedido, com cancelamento e devolução.',
+    icon: FileText,
+    available: false,
   },
   {
     name: 'Shopee',
     description: 'Pedidos e estoque junto com os demais canais.',
     icon: ShoppingCart,
-    available: false,
-  },
-  {
-    name: 'Emissão de NF-e',
-    description: 'Nota emitida direto do pedido.',
-    icon: FileText,
-    available: false,
-  },
-  {
-    name: 'Financeiro',
-    description: 'Repasses e taxas de cada canal.',
-    icon: Wallet,
     available: false,
   },
 ]
@@ -194,8 +220,13 @@ const PAINS = [
 
 const FAQ = [
   {
+    question: 'Quando a plataforma entra em vigor?',
+    answer:
+      'A plataforma está prevista para iniciar suas funcionalidades no início de março de 2027.',
+  },
+  {
     question: 'Como funciona o teste grátis?',
-    answer: `São ${TRIAL_DAYS} dias com tudo do plano Avançado, sem cartão. Você pode assinar qualquer plano durante o teste; se ele terminar sem assinatura, os dados ficam guardados e o painel volta assim que você assinar.`,
+    answer: `São ${TRIAL_DAYS} dias com tudo do plano ${TRIAL_PLAN_NAME}, sem cartão${REGISTRATION_ENABLED ? '' : ', assim que o cadastro abrir (deixe seu contato em "Quero conhecer" para ser avisado)'}. Durante o teste dá para assinar qualquer plano; se ele terminar sem assinatura, os dados ficam guardados e o painel volta assim que você assinar.`,
   },
   {
     question: 'E se eu passar da cota de notas fiscais?',
@@ -205,16 +236,17 @@ const FAQ = [
   {
     question: 'Quais canais de venda estão disponíveis?',
     answer:
-      'O Mercado Livre já está disponível: pedidos, anúncios e estoque. A Shopee é a próxima. Pedidos de balcão, WhatsApp ou loja física podem ser cadastrados na mão.',
+      'Mercado Livre (pedidos, anúncios, estoque e mensagens) e Nuvemshop (pedidos e estoque) já estão disponíveis. A Shopee é a próxima. Pedidos de balcão, WhatsApp ou loja física podem ser cadastrados na mão.',
   },
   {
     question: 'Preciso ter um ERP?',
-    answer: 'Não. Produtos, estoque, pedidos e dados fiscais ficam na própria plataforma.',
+    answer:
+      'Não. Produtos, estoque, pedidos e dados fiscais ficam na própria plataforma. Se você já usa o Bling, dá para integrar e manter os dois sincronizados.',
   },
   {
     question: 'A plataforma emite a nota fiscal?',
     answer:
-      'Ainda não. Hoje ela confere os dados fiscais de cada pedido e mostra a prévia da NF-e. A emissão direto do pedido está a caminho.',
+      'A emissão da NF-e direto do pedido já está pronta na plataforma, com cancelamento, carta de correção e notas de devolução, e entra em operação junto com o provedor de notas fiscais. Enquanto isso, a plataforma já confere os dados fiscais de cada pedido e mostra a prévia da nota.',
   },
   {
     question: 'Posso importar os produtos que já tenho?',
@@ -291,7 +323,8 @@ export function LandingPage({ panel: initialPanel }: { panel?: AuthPanel }) {
     setLoginOpen(true)
   }
   const openLogin = () => openPanel('login')
-  const openRegister = () => openPanel('register')
+  // Cadastro fechado: os botões de cadastro abrem o "Quero conhecer".
+  const openRegister = () => openPanel(REGISTRATION_ENABLED ? 'register' : 'contact')
   const onOpenChange = (open: boolean) => {
     setLoginOpen(open)
     // Fechou a caixa aberta por um link: volta para o endereço da página inicial.
@@ -321,12 +354,8 @@ export function LandingPage({ panel: initialPanel }: { panel?: AuthPanel }) {
             >
               Entrar
             </Button>
-            <Button
-              className="hidden sm:inline-flex"
-              onClick={openRegister}
-              disabled={!REGISTRATION_ENABLED}
-            >
-              Criar conta
+            <Button className="hidden sm:inline-flex" onClick={openRegister}>
+              {SIGNUP_CTA}
             </Button>
           </div>
         </div>
@@ -357,7 +386,7 @@ export function LandingPage({ panel: initialPanel }: { panel?: AuthPanel }) {
                   setForgotEmail(email)
                   setPanel('forgot')
                 }}
-                onRegister={() => setPanel('register')}
+                onRegister={() => setPanel(REGISTRATION_ENABLED ? 'register' : 'contact')}
               />
             )}
             {panel === 'register' && <RegisterPage onLogin={() => setPanel('login')} />}
@@ -368,6 +397,7 @@ export function LandingPage({ panel: initialPanel }: { panel?: AuthPanel }) {
             {panel === 'confirm' && <ConfirmEmailPage />}
             {panel === 'invite' && <AcceptInvitationPage />}
             {panel === 'recover' && <RecoverAccountPage />}
+            {panel === 'contact' && <ContactPanel onClose={() => onOpenChange(false)} />}
           </div>
         </DialogContent>
       </Dialog>
@@ -409,7 +439,7 @@ function Hero({ onLogin, onRegister }: { onLogin: () => void; onRegister: () => 
           </p>
           <ul className="grid max-w-xl gap-3 sm:grid-cols-2">
             {[
-              'Pedidos do Mercado Livre importados sozinhos',
+              'Pedidos do Mercado Livre e da Nuvemshop importados sozinhos',
               'Estoque baixado a cada venda',
               'Anúncios criados a partir do produto',
               'Dados fiscais conferidos antes da nota',
@@ -421,13 +451,8 @@ function Hero({ onLogin, onRegister }: { onLogin: () => void; onRegister: () => 
             ))}
           </ul>
           <div className="flex flex-wrap gap-3 pt-2">
-            <Button
-              size="lg"
-              className="h-11 px-5 text-base"
-              onClick={onRegister}
-              disabled={!REGISTRATION_ENABLED}
-            >
-              Criar conta
+            <Button size="lg" className="h-11 px-5 text-base" onClick={onRegister}>
+              {SIGNUP_CTA}
               <ArrowRight />
             </Button>
             <Button
@@ -439,6 +464,13 @@ function Hero({ onLogin, onRegister }: { onLogin: () => void; onRegister: () => 
               Já tenho conta
             </Button>
           </div>
+          <p className="flex items-start gap-2 text-sm text-white/80">
+            <Gift className="mt-0.5 size-4 shrink-0 text-mark" aria-hidden />
+            <span>
+              {TRIAL_TEXT}
+              {!REGISTRATION_ENABLED && ' Deixe seu contato para ser avisado.'}
+            </span>
+          </p>
         </div>
 
         <SaleFlow />
@@ -672,9 +704,9 @@ function Channels() {
         <SectionHeading
           eyebrow="Canais e serviços"
           title="Conectados hoje e chegando em breve"
-          description="Começamos pelo Mercado Livre e ampliamos a cada etapa."
+          description="Mercado Livre, Nuvemshop e Bling já conectados. Novos canais a cada etapa."
         />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {CHANNELS.map(({ name, description, icon: Icon, available }) => (
             <div key={name} className={cn(GLASS, 'p-5', available && 'bg-mark/10 ring-mark/40')}>
               <div className="flex items-center justify-between gap-2">
@@ -701,11 +733,17 @@ function Channels() {
   )
 }
 
-/** Itens de cada plano na página inicial. */
+/** Chamada do teste grátis (com o cadastro fechado, avisa que vale quando abrir). */
+const TRIAL_TEXT = REGISTRATION_ENABLED
+  ? `Teste grátis por ${TRIAL_DAYS} dias no plano ${TRIAL_PLAN_NAME}, sem cartão.`
+  : `${TRIAL_DAYS} dias grátis no plano ${TRIAL_PLAN_NAME}, sem cartão, quando o cadastro abrir.`
+
+/** Itens de cada plano na página inicial: o que o plano não oferece fica por último. */
 function planPoints(p: PlanDefinition): Array<{ text: string; included: boolean }> {
   const { limits } = p
   const n = (v: number) => v.toLocaleString('pt-BR')
-  return [
+  const points = [
+    { text: PLAN_SALES_CHANNELS, included: true },
     { text: `${n(limits.orders)} pedidos por mês`, included: true },
     { text: `${n(limits.invoices)} NF-e inclusas por mês`, included: true },
     {
@@ -722,6 +760,8 @@ function planPoints(p: PlanDefinition): Array<{ text: string; included: boolean 
     { text: 'Treinamento para emissão de notas e configuração', included: true },
     { text: 'Personalização sob medida (menus, telas e recursos)', included: limits.customization },
   ]
+  // sort estável: mantém a ordem dentro dos incluídos e dos não incluídos.
+  return points.sort((a, b) => Number(b.included) - Number(a.included))
 }
 
 function Pricing({ onRegister }: { onRegister: () => void }) {
@@ -734,7 +774,7 @@ function Pricing({ onRegister }: { onRegister: () => void }) {
           eyebrow="Planos"
           eyebrowClass="text-purple-soft"
           title="Um plano para cada tamanho de loja"
-          description={`Todos com catálogo, estoque, anúncios, pedidos, nota fiscal, financeiro e mensagens. Comece com ${TRIAL_DAYS} dias grátis do plano Avançado.`}
+          description={`Todos com catálogo, estoque, anúncios, pedidos, nota fiscal, financeiro e mensagens. ${TRIAL_TEXT}`}
         />
         <div className="flex justify-center">
           <CycleSelector
@@ -745,15 +785,23 @@ function Pricing({ onRegister }: { onRegister: () => void }) {
           />
         </div>
         <div className="grid gap-4 md:grid-cols-3">
-          {PLAN_CATALOG.map((p, i) => {
+          {PLAN_CATALOG.map((p) => {
             const { monthly, total } = cyclePrice(p, cycle)
-            const featured = i === 1
+            const featured = p.id === TRIAL_PLAN_ID
             return (
               <div
                 key={p.id}
                 className={cn(GLASS, 'flex flex-col p-6', featured && 'bg-white/10 ring-mark/40')}
               >
-                <h3 className="text-lg font-semibold">{p.name}</h3>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-lg font-semibold">{p.name}</h3>
+                  {featured && (
+                    <span className="flex items-center gap-1 rounded-full bg-mark/20 px-2 py-0.5 text-xs font-medium text-mark">
+                      <Gift className="size-3.5" aria-hidden />
+                      {TRIAL_DAYS} dias grátis
+                    </span>
+                  )}
+                </div>
                 <p className="mt-4 flex items-baseline gap-2">
                   <span className="text-3xl font-semibold tracking-tight">
                     {formatMoney(monthly)}
@@ -791,9 +839,8 @@ function Pricing({ onRegister }: { onRegister: () => void }) {
                 <Button
                   className={cn('mt-6', !featured && 'bg-white/10 text-white hover:bg-white/20')}
                   onClick={onRegister}
-                  disabled={!REGISTRATION_ENABLED}
                 >
-                  Começar teste grátis
+                  {REGISTRATION_ENABLED ? 'Começar teste grátis' : 'Quero conhecer'}
                 </Button>
               </div>
             )
@@ -845,16 +892,13 @@ function CallToAction({ onRegister }: { onRegister: () => void }) {
               Pronto para organizar suas vendas?
             </h2>
             <p className="text-white/85">
-              Crie a conta da sua loja e conecte o Mercado Livre hoje mesmo.
+              {REGISTRATION_ENABLED
+                ? 'Crie a conta da sua loja e conecte seus canais hoje mesmo.'
+                : 'Deixe seu contato e mostramos a plataforma funcionando com a sua loja.'}
             </p>
           </div>
-          <Button
-            size="lg"
-            className="bg-white text-navy hover:bg-white/90"
-            onClick={onRegister}
-            disabled={!REGISTRATION_ENABLED}
-          >
-            Criar conta
+          <Button size="lg" className="bg-white text-navy hover:bg-white/90" onClick={onRegister}>
+            {SIGNUP_CTA}
             <ArrowRight />
           </Button>
         </div>

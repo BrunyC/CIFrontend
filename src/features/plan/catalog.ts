@@ -65,5 +65,14 @@ export const CYCLE_CATALOG: BillingCycleDefinition[] = [
   { id: 'anual', name: 'Anual', months: 12, discountPercent: 15 },
 ]
 
+/** Canais de venda inclusos em todos os planos (a Shopee entra aqui quando chegar). */
+export const PLAN_SALES_CHANNELS = 'Mercado Livre e Nuvemshop'
+
 /** Dias de teste grátis de uma conta nova. */
 export const TRIAL_DAYS = 30
+
+/** Plano do teste grátis (cópia de `TRIAL_PLAN` do backend). */
+export const TRIAL_PLAN_ID = 'intermediario'
+
+export const TRIAL_PLAN_NAME =
+  PLAN_CATALOG.find((p) => p.id === TRIAL_PLAN_ID)?.name ?? 'Intermediário'
