@@ -34,6 +34,7 @@ import {
   type CompanyPlan,
   type PlanDefinition,
   type UsageLevel,
+  type UsageChargeItem,
   type UsageMeter,
   PLAN_LIMIT_EXCEEDED,
   type PlanChangeBlocker,
@@ -91,7 +92,8 @@ export function PlanPage() {
         <>
           <CurrentPlanCard data={query.data} />
           <UsageCard data={query.data} />
-          <PlansCard data={query.data} />
+          {/* Plano com cobrança pelo uso é combinado com o suporte: sem tabela de troca. */}
+          {!query.data.plan.usagePricing && <PlansCard data={query.data} />}
         </>
       )}
     </div>
@@ -103,6 +105,7 @@ function CurrentPlanCard({ data }: { data: CompanyPlan }) {
   const sub = data.subscription
   const cycle = sub ? data.cycles.find((c) => c.id === sub.cycle) : undefined
   const expired = !sub && !data.trial.active
+  const usageBased = !!data.plan.usagePricing
   if (expired) {
     return (
       <Alert variant="destructive">
@@ -131,14 +134,16 @@ function CurrentPlanCard({ data }: { data: CompanyPlan }) {
         <CardTitle className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-2xl">
           {data.plan.name}
           <span className="text-base font-normal text-muted-foreground">
-            {sub && cycle
-              ? `${formatMoney(sub.amount)} ${cyclePeriodText(cycle)}`
-              : `${formatMoney(data.plan.monthlyPrice)} por mês`}
+            {usageBased
+              ? 'Cobrança pelo uso'
+              : sub && cycle
+                ? `${formatMoney(sub.amount)} ${cyclePeriodText(cycle)}`
+                : `${formatMoney(data.plan.monthlyPrice)} por mês`}
           </span>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        {sub && cycle && (
+        {sub && cycle && !usageBased && (
           <p className="flex items-center gap-2 text-sm">
             <Repeat className="size-4 shrink-0" aria-hidden />
             Assinatura {cycle.name.toLowerCase()}, renova em {DATE.format(new Date(sub.renewsAt))}.
@@ -156,9 +161,11 @@ function CurrentPlanCard({ data }: { data: CompanyPlan }) {
           </p>
         )}
         <p className="text-sm text-muted-foreground">
-          {sub
-            ? 'Você pode trocar de plano ou de período quando quiser, na tabela abaixo. Por enquanto a assinatura vale sem cobrança; o pagamento pelo sistema chega em breve.'
-            : 'Assine qualquer plano na tabela abaixo: o teste termina na hora e passa a valer o plano escolhido. Por enquanto a assinatura vale sem cobrança.'}
+          {usageBased
+            ? 'Sem limites de pedidos, notas, usuários, contas ou armazenamento, com personalização sob medida. Você paga só o que usar no mês, a preço de custo. Para mudar de plano, use "Falar com o suporte" no menu do usuário.'
+            : sub
+              ? 'Você pode trocar de plano ou de período quando quiser, na tabela abaixo. Por enquanto a assinatura vale sem cobrança; o pagamento pelo sistema chega em breve.'
+              : 'Assine qualquer plano na tabela abaixo: o teste termina na hora e passa a valer o plano escolhido. Por enquanto a assinatura vale sem cobrança.'}
         </p>
       </CardContent>
     </Card>
@@ -182,6 +189,7 @@ function UsageCard({ data }: { data: CompanyPlan }) {
             <MeterRow key={m.id} meter={m} />
           ))}
         </ul>
+        {data.usageCharges && <UsageChargesTable charges={data.usageCharges} />}
         {count > 0 && (
           <Alert>
             <CircleAlert />
@@ -191,12 +199,75 @@ function UsageCard({ data }: { data: CompanyPlan }) {
           </Alert>
         )}
         <p className="text-xs text-muted-foreground">
-          A emissão de notas nunca é bloqueada: cada NF-e além da cota custa{' '}
-          {formatMoney(data.plan.invoiceOveragePrice)} e entra na mensalidade seguinte. Os XML
-          fiscais não contam no armazenamento.
+          {data.usageCharges
+            ? 'O valor fecha no último dia do mês e é cobrado no mês seguinte. Os XML fiscais não contam no armazenamento.'
+            : `A emissão de notas nunca é bloqueada: cada NF-e além da cota custa ${formatMoney(data.plan.invoiceOveragePrice)} e entra na mensalidade seguinte. Os XML fiscais não contam no armazenamento.`}
         </p>
       </CardContent>
     </Card>
+  )
+}
+
+const CHARGE_LABELS: Record<UsageChargeItem['id'], { label: string; unit: string }> = {
+  invoices: { label: 'NF-e autorizadas', unit: 'por nota' },
+  orders: { label: 'Pedidos', unit: 'por pedido' },
+  storage: { label: 'Fotos e anexos (GB)', unit: 'por GB' },
+}
+
+/** Cobrança pelo uso do mês até agora: quantidade × preço de custo. */
+function UsageChargesTable({ charges }: { charges: NonNullable<CompanyPlan['usageCharges']> }) {
+  return (
+    <div className="overflow-x-auto rounded-lg border">
+      <table className="w-full text-sm">
+        <caption className="sr-only">Cobrança pelo uso neste mês</caption>
+        <thead className="bg-muted/50 text-xs text-muted-foreground">
+          <tr>
+            <th scope="col" className="px-3 py-2 text-left font-medium">
+              Item
+            </th>
+            <th scope="col" className="px-3 py-2 text-right font-medium">
+              Quantidade
+            </th>
+            <th scope="col" className="px-3 py-2 text-right font-medium max-sm:hidden">
+              Preço
+            </th>
+            <th scope="col" className="px-3 py-2 text-right font-medium">
+              Valor
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {charges.items.map((item) => (
+            <tr key={item.id} className="border-t">
+              <th scope="row" className="px-3 py-2 text-left font-normal">
+                {CHARGE_LABELS[item.id].label}
+                <span className="block text-xs text-muted-foreground sm:hidden">
+                  {formatMoney(item.unitPrice)} {CHARGE_LABELS[item.id].unit}
+                </span>
+              </th>
+              <td className="px-3 py-2 text-right tabular-nums">
+                {item.quantity.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}
+              </td>
+              <td className="px-3 py-2 text-right whitespace-nowrap text-muted-foreground tabular-nums max-sm:hidden">
+                {formatMoney(item.unitPrice)} {CHARGE_LABELS[item.id].unit}
+              </td>
+              <td className="px-3 py-2 text-right tabular-nums">{formatMoney(item.amount)}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr className="border-t font-medium">
+            <th scope="row" colSpan={2} className="px-3 py-2 text-left">
+              Total do mês até agora
+            </th>
+            <td className="max-sm:hidden" />
+            <td className="px-3 py-2 text-right tabular-nums">
+              {charges.total === null ? 'Contagem incompleta' : formatMoney(charges.total)}
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
   )
 }
 
@@ -209,19 +280,21 @@ function MeterRow({ meter }: { meter: UsageMeter }) {
         <span className="font-medium">{label}</span>
         <span className="text-muted-foreground tabular-nums">{meterText(meter)}</span>
       </div>
-      <div
-        className="h-2 overflow-hidden rounded-full bg-muted"
-        role="progressbar"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={meter.limit}
-        aria-valuenow={meter.used ?? undefined}
-      >
+      {meter.limit !== null && (
         <div
-          className={cn('h-full rounded-full transition-[width] duration-700', BAR[meter.level])}
-          style={{ width: `${width}%` }}
-        />
-      </div>
+          className="h-2 overflow-hidden rounded-full bg-muted"
+          role="progressbar"
+          aria-label={label}
+          aria-valuemin={0}
+          aria-valuemax={meter.limit}
+          aria-valuenow={meter.used ?? undefined}
+        >
+          <div
+            className={cn('h-full rounded-full transition-[width] duration-700', BAR[meter.level])}
+            style={{ width: `${width}%` }}
+          />
+        </div>
+      )}
       {meter.percent !== null && (
         <p
           className={cn(

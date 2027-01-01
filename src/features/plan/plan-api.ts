@@ -27,6 +27,38 @@ export interface PlanDefinition {
   limits: PlanLimits
 }
 
+/** Preços por uso, em centavos (plano sem mensalidade). */
+export interface UsagePricing {
+  invoice: number
+  order: number
+  storageGb: number
+}
+
+/**
+ * Plano da empresa. Pode ser um plano fora da tabela (combinado com o
+ * suporte): limites null = sem limite e cobrança pelo uso em `usagePricing`.
+ */
+export interface CurrentPlan extends Omit<PlanDefinition, 'id' | 'limits'> {
+  id: string
+  limits: Omit<PlanLimits, 'orders' | 'invoices' | 'storageBytes' | 'users'> & {
+    orders: number | null
+    invoices: number | null
+    storageBytes: number | null
+    users: number | null
+  }
+  usagePricing: UsagePricing | null
+}
+
+export interface UsageChargeItem {
+  id: 'invoices' | 'orders' | 'storage'
+  /** GB no armazenamento (2 casas). */
+  quantity: number
+  /** Centavos por unidade. */
+  unitPrice: number
+  /** Centavos. */
+  amount: number
+}
+
 export type BillingCycle = 'mensal' | 'trimestral' | 'semestral' | 'anual'
 
 export interface BillingCycleDefinition {
@@ -54,13 +86,14 @@ export interface UsageMeter {
   id: UsageMeterId
   /** null: o serviço que conta não respondeu agora. */
   used: number | null
-  limit: number
+  /** null = sem limite. */
+  limit: number | null
   percent: number | null
   level: UsageLevel
 }
 
 export interface CompanyPlan {
-  plan: PlanDefinition
+  plan: CurrentPlan
   trial: { active: boolean; endsAt: string | null; daysLeft: number | null }
   /** null: ainda no teste grátis. */
   subscription: PlanSubscription | null
@@ -69,6 +102,8 @@ export interface CompanyPlan {
   meters: UsageMeter[]
   /** NF-e além da cota no mês e o valor (centavos). */
   invoiceOverage: { count: number; amount: number }
+  /** Cobrança pelo uso do mês até agora (só plano com `usagePricing`); total null sem contagem. */
+  usageCharges: { items: UsageChargeItem[]; total: number | null } | null
   plans: PlanDefinition[]
   cycles: BillingCycleDefinition[]
 }

@@ -38,12 +38,14 @@ const plan = (over: Partial<CompanyPlan> = {}): CompanyPlan => ({
       bling: false,
       customization: false,
     },
+    usagePricing: null,
   },
   trial: { active: false, endsAt: null, daysLeft: null },
   subscription: null,
   period: { from: '2026-12-01T03:00:00.000Z', to: '2027-01-01T03:00:00.000Z' },
   meters: [],
   invoiceOverage: { count: 0, amount: 0 },
+  usageCharges: null,
   plans: [],
   cycles: [],
   ...over,
@@ -75,6 +77,21 @@ describe('textos do plano', () => {
       /terminou em 30\/01\/2027/,
     )
     expect(trialText({ active: false, endsAt: null, daysLeft: null })).toBeNull()
+  })
+})
+
+describe('plano sem limite', () => {
+  it('medidor mostra só o uso', () => {
+    expect(meterText(meter({ id: 'orders', used: 1200, limit: null, percent: null }))).toBe(
+      '1.200 · sem limite',
+    )
+  })
+
+  it('sem limite não gera aviso na Visão geral', () => {
+    const items = planAttentionItems(
+      plan({ meters: [meter({ id: 'orders', used: 9000, limit: null, percent: null })] }),
+    )
+    expect(items).toEqual([])
   })
 })
 

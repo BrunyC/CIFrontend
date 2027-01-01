@@ -39,6 +39,7 @@ export function meterValue(id: UsageMeterId, value: number): string {
 /** "120 de 300" (ou "—" quando a contagem não chegou). */
 export function meterText(meter: UsageMeter): string {
   if (meter.used === null) return 'Contagem indisponível agora'
+  if (meter.limit === null) return `${meterValue(meter.id, meter.used)} · sem limite`
   return `${meterValue(meter.id, meter.used)} de ${meterValue(meter.id, meter.limit)}`
 }
 
