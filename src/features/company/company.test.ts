@@ -48,6 +48,14 @@ const saved: CompanyProfile = {
   },
   nfeLastNumber: 1531,
   certificate: null,
+  automations: {
+    purchases: { costUpdate: 'average', createPayables: true },
+    stock: { alertDays: 7 },
+    accountant: { email: null, monthlyXml: false },
+    nfeNumbers: { autoVoid: false },
+    channelCancel: { autoCancelInvoice: false },
+    digest: { email: false, whatsapp: false, hour: 8 },
+  },
 }
 
 describe('company', () => {

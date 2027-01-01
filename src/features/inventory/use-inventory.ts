@@ -31,6 +31,16 @@ export function useStockHistory(variantId: string | undefined) {
   })
 }
 
+/** Estoque acabando em até `days` dias (padrão da empresa em Automações). */
+export function useRunningOut(days: number | undefined) {
+  return useQuery({
+    queryKey: [...inventoryKeys.all, 'running-out', days] as const,
+    queryFn: ({ signal }) => inventoryApi.runningOut(days as number, signal),
+    enabled: days !== undefined,
+    staleTime: 5 * 60_000,
+  })
+}
+
 /** Disponível de alguns SKUs (ex.: os itens de um pedido), por id da variação. */
 export function useAvailability(ids: string[]) {
   const sorted = [...new Set(ids)].sort()

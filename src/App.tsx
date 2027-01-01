@@ -115,6 +115,14 @@ const router = createBrowserRouter(
               lazy={page(() => import('@/features/inventory/stock-page'), 'StockPage')}
             />
             <Route
+              path="/compras"
+              lazy={page(() => import('@/features/purchases/purchases-page'), 'PurchasesPage')}
+            />
+            <Route
+              path="/automacoes"
+              lazy={page(() => import('@/features/company/automations-page'), 'AutomationsPage')}
+            />
+            <Route
               path="/nota-fiscal"
               lazy={page(() => import('@/features/fiscal/nfe-page'), 'NfePage')}
             />

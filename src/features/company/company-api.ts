@@ -31,7 +31,28 @@ export interface CompanyProfile {
   nfeLastNumber: number | null
   /** Certificado digital A1 enviado (null = nenhum). */
   certificate: NfeCertificateSummary | null
+  /** Ações automáticas (vêm com o padrão nos campos nunca salvos). */
+  automations: AutomationSettings
 }
+
+/** Ações automáticas que a empresa liga ou desliga (Configurações > Automações). */
+export interface AutomationSettings {
+  purchases: {
+    /** Como a entrada pela nota do fornecedor muda o custo do produto. */
+    costUpdate: 'average' | 'last' | 'none'
+    /** Lançar as parcelas da nota em contas a pagar. */
+    createPayables: boolean
+  }
+  /** Avisar quando o estoque dura até `alertDays` dias pelo ritmo de vendas. */
+  stock: { alertDays: number }
+  accountant: { email: string | null; monthlyXml: boolean }
+  nfeNumbers: { autoVoid: boolean }
+  channelCancel: { autoCancelInvoice: boolean }
+  digest: { email: boolean; whatsapp: boolean; hour: number }
+}
+
+export const MIN_STOCK_ALERT_DAYS = 1
+export const MAX_STOCK_ALERT_DAYS = 60
 
 /** Certificado A1 como a plataforma mostra (o arquivo e a senha nunca voltam). */
 export interface NfeCertificateSummary {
@@ -48,9 +69,10 @@ export interface NfeCertificateSummary {
 
 /** null apaga o campo; nos padrões da NF-e, campo ausente fica como está. */
 export type CompanyInput = Partial<
-  Omit<CompanyProfile, 'id' | 'fiscal' | 'nfeLastNumber' | 'certificate'>
+  Omit<CompanyProfile, 'id' | 'fiscal' | 'nfeLastNumber' | 'certificate' | 'automations'>
 > & {
   fiscal?: Partial<FiscalSettings>
+  automations?: { [K in keyof AutomationSettings]?: Partial<AutomationSettings[K]> }
 }
 
 export const companyApi = {

@@ -1,11 +1,13 @@
 import {
   Building2,
+  Bot,
   FileText,
   LayoutDashboard,
   Megaphone,
   MessagesSquare,
   Package,
   Plug,
+  ShoppingBasket,
   ShoppingCart,
   Tag,
   Truck,
@@ -53,6 +55,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Produtos', to: '/produtos', icon: Tag },
       { label: 'Estoque', to: '/estoque', icon: Package },
+      { label: 'Compras', to: '/compras', icon: ShoppingBasket },
     ],
   },
   {
@@ -64,7 +67,10 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     title: 'Configurações',
-    items: [{ label: 'Integrações', to: '/integracoes', icon: Plug }],
+    items: [
+      { label: 'Integrações', to: '/integracoes', icon: Plug },
+      { label: 'Automações', to: '/automacoes', icon: Bot },
+    ],
   },
 ]
 

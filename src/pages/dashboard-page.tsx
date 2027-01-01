@@ -46,6 +46,7 @@ import { planApi, planKeys } from '@/features/plan/plan-api'
 import { privacyApi, privacyKeys } from '@/features/privacy/privacy-api'
 import { formatMoney } from '@/lib/money'
 import { cn } from '@/lib/utils'
+import { RunningOutCard } from '@/features/inventory/running-out-card'
 
 const REFRESH_MS = 60_000
 
@@ -101,6 +102,8 @@ export function DashboardPage() {
         <SalesCard data={dashboard.data} className="xl:col-span-2" />
         <AttentionCard dashboard={dashboard.data} />
       </div>
+
+      <RunningOutCard limit={5} showLink />
 
       <UpdatesCard />
     </div>

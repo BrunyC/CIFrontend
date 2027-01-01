@@ -4,6 +4,7 @@ import {
   ibsCbsRequired,
   missingFiscalFields,
   emptyFormValues,
+  prefilledFormValues,
   isValidGtin,
   generateVariants,
   kitCost,
@@ -522,5 +523,43 @@ describe('CFOPs de venda', () => {
       cfopOutOfState: '6404',
       csosn: '500',
     })
+  })
+})
+
+describe('produto novo preenchido pela nota do fornecedor', () => {
+  it('traz nome, SKU, código de barras, NCM, CEST, origem e custo', () => {
+    const values = prefilledFormValues(
+      new URLSearchParams({
+        nome: 'Batom vermelho',
+        sku: 'FOR-1',
+        ean: '7891234567895',
+        ncm: '33041000',
+        cest: '2003700',
+        origem: '2',
+        custo: '1000',
+      }),
+    )
+    expect(values.name).toBe('Batom vermelho')
+    expect(values.ncm).toBe('3304.10.00')
+    expect(values.cest).toBe('2003700')
+    expect(values.origin).toBe('2')
+    expect(values.variants[0]).toMatchObject({
+      sku: 'FOR-1',
+      barcode: '7891234567895',
+      costPrice: '10,00',
+    })
+  })
+
+  it('o que não vale fica em branco', () => {
+    const values = prefilledFormValues(
+      new URLSearchParams({ nome: 'Item', sku: 'com espaço', ean: '123', ncm: '12', origem: '9' }),
+    )
+    expect(values.variants[0]).toMatchObject({ sku: '', barcode: '' })
+    expect(values.ncm).toBe('')
+    expect(values.origin).toBe('')
+  })
+
+  it('sem nome: formulário vazio', () => {
+    expect(prefilledFormValues(new URLSearchParams())).toEqual(emptyFormValues())
   })
 })

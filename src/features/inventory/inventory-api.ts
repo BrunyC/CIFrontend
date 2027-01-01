@@ -6,7 +6,12 @@ export type StockKind = 'standard' | 'kit'
 export type MovementType = 'entry' | 'exit' | 'count'
 /** No histórico também aparecem as movimentações geradas pelos pedidos. */
 export type HistoryMovementType =
-  MovementType | 'sale' | 'sale_reverted' | 'purchase_return' | 'purchase_return_reverted'
+  | MovementType
+  | 'sale'
+  | 'sale_reverted'
+  | 'purchase_return'
+  | 'purchase_return_reverted'
+  | 'purchase_entry'
 
 /** Componente de um kit com o disponível dele (explica o disponível do kit). */
 export interface KitComponentStock {
@@ -111,7 +116,27 @@ function queryString(params: object): string {
   return s ? `?${s}` : ''
 }
 
+/** SKU que acaba em poucos dias pelo ritmo de vendas dos últimos 30 dias. */
+export interface RunningOutItem {
+  variantId: string
+  productId: string
+  productName: string
+  label: string
+  sku: string
+  imageUrl: string | null
+  available: number
+  /** Média de unidades vendidas por dia. */
+  dailySales: number
+  /** Dias até acabar (0 = já acabou). */
+  daysLeft: number
+  /** Unidades para cobrir 30 dias de vendas. */
+  suggestedReorder: number
+}
+
 export const inventoryApi = {
+  runningOut: (days: number, signal?: AbortSignal) =>
+    api<RunningOutItem[]>(`/inventory/stock/running-out?days=${days}`, { signal }),
+
   stock: (params: ListStockParams, signal?: AbortSignal) =>
     api<StockPage>(`/inventory/stock${queryString(params)}`, { signal }),
 
