@@ -762,3 +762,32 @@ export function missingFiscalFields(
 
 /** Venda comum com tributação integral. Confirme com o contador. */
 export const SUGGESTED_IBS_CBS = { cst: '000', classTrib: '000001' } as const
+
+/**
+ * Produto novo com dados vindos de fora (ex.: item da nota do fornecedor em
+ * Compras): nome, SKU, código de barras, NCM, CEST, origem e custo em
+ * centavos pela URL. O que não for válido fica em branco para preencher.
+ */
+export function prefilledFormValues(params: URLSearchParams): ProductFormValues {
+  const values = emptyFormValues()
+  const get = (key: string) => params.get(key)?.trim() ?? ''
+  const name = get('nome')
+  if (!name) return values
+  values.name = name.slice(0, 120)
+  const ncm = onlyDigits(get('ncm'))
+  if (/^\d{8}$/.test(ncm)) values.ncm = formatNcm(ncm)
+  const cest = onlyDigits(get('cest'))
+  if (/^\d{7}$/.test(cest)) values.cest = cest
+  const origin = get('origem')
+  if (/^[0-8]$/.test(origin)) values.origin = origin
+  const variant = values.variants[0]
+  if (variant) {
+    const sku = get('sku')
+    if (sku.length <= 60 && SKU_PATTERN.test(sku)) variant.sku = sku
+    const ean = get('ean')
+    if (isValidGtin(ean)) variant.barcode = ean
+    const cost = Number(get('custo'))
+    if (Number.isInteger(cost) && cost > 0) variant.costPrice = centsToInput(cost)
+  }
+  return values
+}

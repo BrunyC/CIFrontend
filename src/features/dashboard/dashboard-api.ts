@@ -1,3 +1,4 @@
+import { dateTime } from '@/lib/dates'
 import { api } from '@/lib/api'
 import type { OrderChannel } from '@/features/orders/orders-api'
 
@@ -40,6 +41,10 @@ export interface OrdersDashboard {
     /** Contas a pagar (0 para quem não vê o financeiro). */
     expensesOverdue: number
     expensesDueToday: number
+    /** Vendas canceladas no canal com a NF-e ainda autorizada. */
+    cancelledWithInvoice: number
+    /** Prazo aberto mais próximo para cancelar uma dessas notas (ISO). */
+    cancelledInvoiceDeadline: string | null
   }
   /** Despacho pelo prazo do canal (pagos e não enviados, sem os do Full). */
   dispatch: {
@@ -162,7 +167,9 @@ export function attentionItems(s: AttentionSources): AttentionItem[] {
     },
     {
       id: 'invoice-cancel',
-      label: 'Pedidos cancelados com NF-e ativa',
+      label: s.dashboard?.cancelledInvoiceDeadline
+        ? `Pedidos cancelados com NF-e ativa (cancele até ${dateTime.format(new Date(s.dashboard.cancelledInvoiceDeadline))})`
+        : 'Pedidos cancelados com NF-e ativa',
       count: s.invoicesToCancel ?? 0,
       to: '/nota-fiscal',
       tone: 'urgent',

@@ -40,6 +40,7 @@ import { StockCheckSheet } from './stock-check-sheet'
 import { StockHistorySheet } from './stock-history-sheet'
 import { formatQuantity } from './stock-movement'
 import { StockMovementDialog } from './stock-movement-dialog'
+import { RunningOutCard } from './running-out-card'
 import { useStock } from './use-inventory'
 
 const PAGE_SIZE = 50
@@ -173,6 +174,8 @@ export function StockPage() {
           </Button>
         }
       />
+
+      <RunningOutCard showLink />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <InputGroup className="sm:max-w-sm">

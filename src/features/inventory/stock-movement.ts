@@ -15,6 +15,7 @@ export const HISTORY_LABELS: Record<HistoryMovementType, string> = {
   sale_reverted: 'Venda desfeita',
   purchase_return: 'Devolução ao fornecedor',
   purchase_return_reverted: 'Devolução ao fornecedor cancelada',
+  purchase_entry: 'Compra (nota do fornecedor)',
 }
 
 export type MovementPreview =

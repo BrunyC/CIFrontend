@@ -31,6 +31,8 @@ describe('attentionItems', () => {
         refundPending: 0,
         expensesOverdue: 0,
         expensesDueToday: 0,
+        cancelledWithInvoice: 0,
+        cancelledInvoiceDeadline: null,
       },
       outOfStock: 0,
       listingsReady: 1,
@@ -48,6 +50,8 @@ describe('attentionItems', () => {
         refundPending: 0,
         expensesOverdue: 2,
         expensesDueToday: 1,
+        cancelledWithInvoice: 0,
+        cancelledInvoiceDeadline: null,
       },
     })
     expect(items.map((i) => [i.id, i.count, i.tone, i.to])).toEqual([
@@ -87,5 +91,25 @@ describe('attentionItems', () => {
 
   it('enquanto as contagens carregam não mostra nada', () => {
     expect(attentionItems({})).toEqual([])
+  })
+})
+
+describe('aviso de venda cancelada com nota', () => {
+  it('mostra o prazo para cancelar quando há', () => {
+    const [item] = attentionItems({
+      dashboard: {
+        toShip: 0,
+        awaitingPayment: 0,
+        stockShortage: 0,
+        refundPending: 0,
+        expensesOverdue: 0,
+        expensesDueToday: 0,
+        cancelledWithInvoice: 1,
+        cancelledInvoiceDeadline: '2027-01-05T18:00:00.000Z',
+      },
+      invoicesToCancel: 1,
+    })
+    expect(item.id).toBe('invoice-cancel')
+    expect(item.label).toMatch(/^Pedidos cancelados com NF-e ativa \(cancele até /)
   })
 })

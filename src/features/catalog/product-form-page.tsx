@@ -46,7 +46,7 @@ import { NuvemshopProductCard } from '@/features/listings/nuvemshop-product-card
 import { ProductListingsCard } from '@/features/listings/product-listings-card'
 import { listingKeys, listingsApi } from '@/features/listings/listings-api'
 import {
-  emptyFormValues,
+  prefilledFormValues,
   productFormSchema,
   toFormValues,
   toProductInput,
@@ -110,7 +110,7 @@ function ProductForm({ kind, product }: { kind: ProductKind; product?: ProductDe
   const schema = useMemo(() => productFormSchema(kind), [kind])
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(schema),
-    defaultValues: product ? toFormValues(product) : emptyFormValues(),
+    defaultValues: product ? toFormValues(product) : prefilledFormValues(params),
   })
   const [staleVersion, setStaleVersion] = useState(false)
   const [uploading, setUploading] = useState(0)
