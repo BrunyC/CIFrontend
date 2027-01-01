@@ -1,7 +1,7 @@
 /**
  * Gera os ícones do app (PNG) a partir de `public/favicon.svg`, para ficarem
  * iguais ao logo: o do iPhone (180, quadrado cheio: o iOS arredonda), os do
- * manifest (192 e 512 como o favicon) e o "maskable" (512, quadrado cheio com
+ * manifest.json (192 e 512 como o favicon) e o "maskable" (512, quadrado cheio com
  * o logo dentro da área segura de 80%, para o Android recortar no formato dele).
  *
  * Uso (depois de mudar o logo): node scripts/app-icons.mjs
