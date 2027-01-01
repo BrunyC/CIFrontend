@@ -1,6 +1,7 @@
 import { LoaderCircle, Search, TriangleAlert } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Controller, useWatch, type UseFormReturn } from 'react-hook-form'
+import { Link } from 'react-router'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -23,6 +24,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
+import { useCompanyProfile } from '@/features/company/use-company'
+import { DEFAULT_FISCAL, type ProductFiscalDefaults } from '@/features/fiscal/nfe-settings'
 import type { CestOption, ClassTribOption, NcmDetail } from './catalog-api'
 import {
   CSOSN_LABELS,
@@ -42,7 +45,7 @@ import {
   type ProductFormValues,
 } from './product-form'
 import { filterClassTribs, groupClassTribs } from './class-trib'
-import { useClassTribs, useNcm, useNcmSearch } from './use-catalog'
+import { useClassTribs, useNcm, useNcmSearch, useNcmSuggestions } from './use-catalog'
 
 interface Props {
   form: UseFormReturn<ProductFormValues>
@@ -51,7 +54,12 @@ interface Props {
 interface FieldsProps extends Props {
   /** Campo obrigatório para a nota ainda vazio (destacado em vermelho). */
   missing: (field: FiscalRequiredField) => boolean
+  /** Padrão fiscal da empresa: vale para o grupo deixado em branco. */
+  defaults: ProductFiscalDefaults
 }
+
+/** Padrões da nota, onde o padrão fiscal dos produtos é editado. */
+const DEFAULTS_PATH = '/nota-fiscal?aba=padroes'
 
 interface SectionProps extends Props {
   /** Avisa e destaca o que falta para emitir (produto já salvo). */
@@ -73,6 +81,9 @@ const NO_ORIGIN = 'none'
 export function FiscalSection({ form, showMissing = false, focusMissing = false }: SectionProps) {
   const ncm = onlyDigits(useWatch({ control: form.control, name: 'ncm' }) ?? '')
   const cest = onlyDigits(useWatch({ control: form.control, name: 'cest' }) ?? '')
+  const productName = useDebouncedValue(
+    (useWatch({ control: form.control, name: 'name' }) ?? '').trim(),
+  )
   const detail = useNcm(ncm)
   const ncmDetail = /^\d{8}$/.test(ncm) ? detail.data : undefined
 
@@ -110,6 +121,8 @@ export function FiscalSection({ form, showMissing = false, focusMissing = false 
       )
     : []
   const missing = (field: FiscalRequiredField) => missingList.includes(field)
+  const company = useCompanyProfile()
+  const defaults = company.data?.fiscal.productDefaults ?? DEFAULT_FISCAL.productDefaults
 
   // Uma vez, ao abrir pelo "Corrigir": o bloco no topo e o cursor no que falta.
   const card = useRef<HTMLDivElement>(null)
@@ -130,8 +143,9 @@ export function FiscalSection({ form, showMissing = false, focusMissing = false 
       <CardHeader>
         <CardTitle>Dados fiscais</CardTitle>
         <CardDescription>
-          Usados na nota fiscal (NCM, origem, CFOP e CSOSN são obrigatórios para emitir). Na dúvida
-          sobre a classificação, confirme com seu contador.
+          Usados na nota fiscal (NCM e origem são obrigatórios para emitir; CFOP, CSOSN e IBS/CBS em
+          branco usam o padrão da empresa). Na dúvida sobre a classificação, confirme com seu
+          contador.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -165,6 +179,7 @@ export function FiscalSection({ form, showMissing = false, focusMissing = false 
                 </div>
                 <FieldError errors={[fieldState.error]} />
                 {!fieldState.invalid && <NcmDescription code={ncm} query={detail} />}
+                {!ncm && <NcmSuggestions name={productName} onSelect={pickNcm} />}
               </Field>
             )}
           />
@@ -236,8 +251,8 @@ export function FiscalSection({ form, showMissing = false, focusMissing = false 
           )}
         />
 
-        <SaleTaxFields form={form} missing={missing} />
-        <IbsCbsFields form={form} missing={missing} />
+        <SaleTaxFields form={form} missing={missing} defaults={defaults} />
+        <IbsCbsFields form={form} missing={missing} defaults={defaults} />
 
         <p className="text-xs text-muted-foreground">
           Tabelas: NCM do Siscomex; CEST do Convênio ICMS 142/2018 (dados abertos do projeto
@@ -246,6 +261,42 @@ export function FiscalSection({ form, showMissing = false, focusMissing = false 
         </p>
       </CardContent>
     </Card>
+  )
+}
+
+/** Último nível da descrição do NCM ("... > De algodão" → "De algodão"), para caber na linha. */
+function shortNcmDescription(description: string): string {
+  const levels = description.split(' > ')
+  return levels.length > 1 ? `${levels[0]} › ${levels[levels.length - 1]}` : description
+}
+
+/** NCM em branco: os mais parecidos com o nome do produto, para conferir e escolher. */
+function NcmSuggestions({ name, onSelect }: { name: string; onSelect: (code: string) => void }) {
+  const query = useNcmSuggestions(name, true)
+  if (!query.data || query.data.length === 0) return null
+  return (
+    <div className="space-y-1">
+      <p className="text-xs text-muted-foreground">
+        Parecidos com o nome do produto (confira a descrição; na dúvida, o contador):
+      </p>
+      <ul className="space-y-1">
+        {query.data.map((option) => (
+          <li key={option.code}>
+            <button
+              type="button"
+              className="w-full rounded-md border px-2 py-1 text-left text-xs hover:bg-muted"
+              title={option.description}
+              onClick={() => onSelect(option.code)}
+            >
+              <span className="font-mono">{formatNcm(option.code)}</span>{' '}
+              <span className="line-clamp-1 text-muted-foreground">
+                {shortNcmDescription(option.description)}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
@@ -406,12 +457,14 @@ const NO_CSOSN = 'none'
  * CFOP (mesmo estado e outro estado) e CSOSN do produto: obrigatórios para
  * emitir. A sugestão da venda comum só é aplicada pelo botão.
  */
-function SaleTaxFields({ form, missing }: FieldsProps) {
+function SaleTaxFields({ form, missing, defaults }: FieldsProps) {
   const [inState, outOfState, csosn] = useWatch({
     control: form.control,
     name: ['cfopInState', 'cfopOutOfState', 'csosn'],
   })
   const complete = !!inState && !!outOfState && !!csosn
+  // Todo em branco: a nota usa o padrão da empresa (aparece no campo).
+  const usesDefault = !inState && !outOfState && !csosn
 
   function applySuggestion(suggestion: typeof SUGGESTED_ITEM_TAX | typeof SUGGESTED_ST_ITEM_TAX) {
     const opts = { shouldDirty: true, shouldValidate: true }
@@ -479,8 +532,16 @@ function SaleTaxFields({ form, missing }: FieldsProps) {
         )}
       </div>
       <FieldGroup className="grid gap-4 sm:grid-cols-3">
-        {cfopField('cfopInState', 'CFOP para o mesmo estado', '5102')}
-        {cfopField('cfopOutOfState', 'CFOP para outro estado', '6102')}
+        {cfopField(
+          'cfopInState',
+          'CFOP para o mesmo estado',
+          usesDefault ? `Padrão: ${defaults.cfopInState}` : '5102',
+        )}
+        {cfopField(
+          'cfopOutOfState',
+          'CFOP para outro estado',
+          usesDefault ? `Padrão: ${defaults.cfopOutOfState}` : '6102',
+        )}
         <Controller
           name="csosn"
           control={form.control}
@@ -499,7 +560,9 @@ function SaleTaxFields({ form, missing }: FieldsProps) {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NO_CSOSN}>Não informado</SelectItem>
+                  <SelectItem value={NO_CSOSN}>
+                    {usesDefault ? `Padrão da empresa (${defaults.csosn})` : 'Não informado'}
+                  </SelectItem>
                   {(Object.keys(CSOSN_LABELS) as Csosn[]).map((c) => (
                     <SelectItem key={c} value={c}>
                       {CSOSN_LABELS[c]}
@@ -511,7 +574,21 @@ function SaleTaxFields({ form, missing }: FieldsProps) {
           )}
         />
       </FieldGroup>
+      {usesDefault && <DefaultsNote />}
     </div>
+  )
+}
+
+/** Aviso de que o grupo em branco sai com o padrão da empresa. */
+function DefaultsNote() {
+  return (
+    <p className="text-xs text-muted-foreground">
+      Em branco, a nota usa o padrão fiscal da empresa (
+      <Link to={DEFAULTS_PATH} className="text-primary hover:underline">
+        Nota fiscal → Padrões da nota
+      </Link>
+      ). Preencher um dos campos faz o produto usar só os próprios códigos.
+    </p>
   )
 }
 
@@ -519,13 +596,14 @@ function SaleTaxFields({ form, missing }: FieldsProps) {
  * CST e classificação tributária (cClassTrib) do IBS/CBS. As alíquotas não
  * ficam no produto: vêm da tabela oficial na emissão.
  */
-function IbsCbsFields({ form, missing }: FieldsProps) {
+function IbsCbsFields({ form, missing, defaults }: FieldsProps) {
   const [cst, classTrib] = useWatch({
     control: form.control,
     name: ['ibsCbsCst', 'ibsCbsClassTrib'],
   })
   const table = useClassTribs()
   const code = onlyDigits(classTrib ?? '')
+  const usesDefault = !cst && !classTrib
 
   function applySuggestion() {
     const opts = { shouldDirty: true, shouldValidate: true }
@@ -570,7 +648,7 @@ function IbsCbsFields({ form, missing }: FieldsProps) {
                 inputMode="numeric"
                 autoComplete="off"
                 maxLength={3}
-                placeholder="000"
+                placeholder={usesDefault ? defaults.ibsCbsCst : '000'}
                 aria-invalid={fieldState.invalid || missing('ibsCbsCst')}
               />
               <FieldError errors={[fieldState.error]} />
@@ -592,7 +670,7 @@ function IbsCbsFields({ form, missing }: FieldsProps) {
                   inputMode="numeric"
                   autoComplete="off"
                   maxLength={7}
-                  placeholder="000001"
+                  placeholder={usesDefault ? `Padrão: ${defaults.ibsCbsClassTrib}` : '000001'}
                   className="sm:max-w-36"
                   aria-invalid={fieldState.invalid || missing('ibsCbsClassTrib')}
                 />
@@ -609,6 +687,7 @@ function IbsCbsFields({ form, missing }: FieldsProps) {
           )}
         />
       </FieldGroup>
+      {usesDefault && <DefaultsNote />}
     </div>
   )
 }

@@ -5,7 +5,7 @@ import {
   formatZipCode,
   isBrazilState,
 } from '@/lib/brazil'
-import type { OrderDetail, PostalAddress, RecipientInput } from './orders-api'
+import type { CnpjCompany, OrderDetail, PostalAddress, RecipientInput } from './orders-api'
 
 /** Endereço como está na tela (textos digitados). */
 export interface AddressDraft {
@@ -211,4 +211,28 @@ export function addressLines(address: PostalAddress): [string, string] {
     .join(' - ')
   const second = `${address.district} - ${address.city}/${address.state} - ${formatZipCode(address.zipCode)}`
   return [first, second]
+}
+
+/**
+ * Cliente com os dados do CNPJ (o vendedor pediu a busca): nome e
+ * inscrição estadual da Receita; telefone, e-mail e endereço só onde está em
+ * branco. Sem IE informada, a escolha de contribuinte fica como está.
+ */
+export function applyCnpjCompany(draft: RecipientDraft, company: CnpjCompany): RecipientDraft {
+  const { customer } = draft
+  return {
+    ...draft,
+    customer: {
+      ...customer,
+      name: company.legalName,
+      document: formatDocument(company.document),
+      phone: customer.phone.trim() ? customer.phone : (company.phone ?? ''),
+      email: customer.email.trim() ? customer.email : (company.email ?? ''),
+      ...(company.stateRegistration
+        ? { taxpayer: 'contributor' as const, stateRegistration: company.stateRegistration }
+        : {}),
+    },
+    shipping:
+      company.address && isBlank(draft.shipping) ? toAddressDraft(company.address) : draft.shipping,
+  }
 }

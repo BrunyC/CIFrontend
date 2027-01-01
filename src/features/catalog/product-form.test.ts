@@ -484,10 +484,26 @@ describe('missingFiscalFields', () => {
     expect(missingFiscalFields({ ...complete, origin: '' }, before)).toEqual(['origin'])
   })
 
+  it('CFOP/CSOSN ou IBS/CBS todo em branco usa o padrão da empresa', () => {
+    expect(
+      missingFiscalFields(
+        {
+          ...complete,
+          cfopInState: '',
+          cfopOutOfState: '',
+          csosn: '',
+          ibsCbsCst: '',
+          ibsCbsClassTrib: '',
+        },
+        after,
+      ),
+    ).toEqual([])
+  })
+
   it('IBS/CBS só conta a partir de 01/01/2027 (horário de Brasília)', () => {
-    const noIbs = { ...complete, ibsCbsCst: '', ibsCbsClassTrib: '' }
+    const noIbs = { ...complete, ibsCbsCst: '000', ibsCbsClassTrib: '' }
     expect(missingFiscalFields(noIbs, before)).toEqual([])
-    expect(missingFiscalFields(noIbs, after)).toEqual(['ibsCbsCst', 'ibsCbsClassTrib'])
+    expect(missingFiscalFields(noIbs, after)).toEqual(['ibsCbsClassTrib'])
     expect(ibsCbsRequired(new Date('2027-01-01T02:59:59Z'))).toBe(false)
     expect(ibsCbsRequired(new Date('2027-01-01T03:00:00Z'))).toBe(true)
   })

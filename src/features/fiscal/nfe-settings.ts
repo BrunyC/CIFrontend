@@ -1,7 +1,21 @@
+import { CSOSN_LABELS, type Csosn } from '@/features/catalog/product-form'
+
 /**
- * Padrões da nota da empresa: numeração e o que vale para a nota inteira
- * (natureza da operação e informações complementares). CFOP e CSOSN são de
- * cada produto (Dados fiscais do produto).
+ * Padrão fiscal dos produtos: vale para o produto que deixou o grupo em branco
+ * (CFOPs e CSOSN; CST e cClassTrib do IBS/CBS). Igual ao backend.
+ */
+export interface ProductFiscalDefaults {
+  cfopInState: string
+  cfopOutOfState: string
+  csosn: Csosn
+  ibsCbsCst: string
+  ibsCbsClassTrib: string
+}
+
+/**
+ * Padrões da nota da empresa: numeração, o que vale para a nota inteira
+ * (natureza da operação e informações complementares) e o padrão fiscal dos
+ * produtos.
  */
 export interface FiscalSettings {
   /** Série da NF-e (0 a 999). */
@@ -12,6 +26,7 @@ export interface FiscalSettings {
   operationNature: string
   /** Informações complementares impressas na nota. */
   additionalInfo: string | null
+  productDefaults: ProductFiscalDefaults
 }
 
 export const MAX_OPERATION_NATURE = 60
@@ -23,6 +38,13 @@ export const DEFAULT_FISCAL: FiscalSettings = {
   nextNumber: 1,
   operationNature: 'Venda de mercadoria',
   additionalInfo: null,
+  productDefaults: {
+    cfopInState: '5102',
+    cfopOutOfState: '6102',
+    csosn: '102',
+    ibsCbsCst: '000',
+    ibsCbsClassTrib: '000001',
+  },
 }
 
 /** Padrões como estão na tela (números como texto digitado). */
@@ -31,6 +53,11 @@ export interface FiscalDraft {
   nextNumber: string
   operationNature: string
   additionalInfo: string
+  cfopInState: string
+  cfopOutOfState: string
+  csosn: Csosn
+  ibsCbsCst: string
+  ibsCbsClassTrib: string
 }
 
 export type FiscalErrors = Partial<Record<keyof FiscalDraft, string>>
@@ -41,6 +68,7 @@ export function toFiscalDraft(fiscal: FiscalSettings): FiscalDraft {
     nextNumber: String(fiscal.nextNumber),
     operationNature: fiscal.operationNature,
     additionalInfo: fiscal.additionalInfo ?? '',
+    ...fiscal.productDefaults,
   }
 }
 
@@ -62,5 +90,30 @@ export function buildFiscalInput(draft: FiscalDraft, errors: FiscalErrors): Fisc
   if (additionalInfo.length > MAX_ADDITIONAL_INFO) {
     errors.additionalInfo = `Até ${MAX_ADDITIONAL_INFO} caracteres`
   }
-  return { series, nextNumber, operationNature, additionalInfo: additionalInfo || null }
+  return {
+    series,
+    nextNumber,
+    operationNature,
+    additionalInfo: additionalInfo || null,
+    productDefaults: buildProductDefaults(draft, errors),
+  }
+}
+
+const digits = (text: string) => text.replace(/\D/g, '')
+
+function buildProductDefaults(draft: FiscalDraft, errors: FiscalErrors): ProductFiscalDefaults {
+  const cfopInState = digits(draft.cfopInState)
+  if (!/^5\d{3}$/.test(cfopInState)) errors.cfopInState = '4 dígitos começando com 5'
+  const cfopOutOfState = digits(draft.cfopOutOfState)
+  if (!/^6\d{3}$/.test(cfopOutOfState)) errors.cfopOutOfState = '4 dígitos começando com 6'
+  if (!(draft.csosn in CSOSN_LABELS)) errors.csosn = 'Escolha o CSOSN'
+  const ibsCbsCst = digits(draft.ibsCbsCst)
+  if (!/^\d{3}$/.test(ibsCbsCst)) errors.ibsCbsCst = 'Use os 3 dígitos. Ex.: 000'
+  const ibsCbsClassTrib = digits(draft.ibsCbsClassTrib)
+  if (!/^\d{6}$/.test(ibsCbsClassTrib)) {
+    errors.ibsCbsClassTrib = 'Use os 6 dígitos. Ex.: 000001'
+  } else if (!errors.ibsCbsCst && !ibsCbsClassTrib.startsWith(ibsCbsCst)) {
+    errors.ibsCbsClassTrib = 'Começa pelo CST do IBS/CBS'
+  }
+  return { cfopInState, cfopOutOfState, csosn: draft.csosn, ibsCbsCst, ibsCbsClassTrib }
 }

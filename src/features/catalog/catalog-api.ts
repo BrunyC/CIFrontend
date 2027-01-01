@@ -373,6 +373,9 @@ export const catalogApi = {
     api<VariantOption[]>(`/catalog/variants${queryString({ search })}`, { signal }),
 
   /** NCMs por código (inclusive parcial) ou palavras da descrição. */
+  /** NCMs prováveis pelo nome do produto (até 5). */
+  suggestNcm: (name: string, signal?: AbortSignal) =>
+    api<NcmOption[]>(`/catalog/fiscal/ncm-suggestions${queryString({ name })}`, { signal }),
   searchNcm: (search: string, signal?: AbortSignal) =>
     api<NcmOption[]>(`/catalog/fiscal/ncm${queryString({ search })}`, { signal }),
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import type { OrderDetail } from './orders-api'
+import type { CnpjCompany, OrderDetail } from './orders-api'
 import {
   addressLines,
+  applyCnpjCompany,
   buildRecipient,
   EMPTY_ADDRESS,
   EMPTY_RECIPIENT,
@@ -165,5 +166,59 @@ describe('toRecipientDraft e addressLines', () => {
       'Avenida Paulista, S/N - Sala 4',
       'Bela Vista - São Paulo/SP - 01310-100',
     ])
+  })
+})
+
+describe('applyCnpjCompany', () => {
+  const company: CnpjCompany = {
+    document: '11222333000181',
+    legalName: 'LOJA EXEMPLO LTDA',
+    tradeName: 'Loja Exemplo',
+    status: 'Ativa',
+    active: true,
+    stateRegistration: '110042490114',
+    taxRegime: 'simples_nacional',
+    phone: '1133334444',
+    email: 'contato@exemplo.com.br',
+    address: {
+      zipCode: '01310100',
+      street: 'Avenida Paulista',
+      number: '1000',
+      complement: null,
+      district: 'Bela Vista',
+      city: 'São Paulo',
+      state: 'SP',
+      cityCode: '3550308',
+    },
+  }
+
+  it('preenche nome, IE e o que está em branco', () => {
+    const draft = applyCnpjCompany(
+      { ...EMPTY_RECIPIENT, customer: { ...EMPTY_RECIPIENT.customer, phone: '11 99999-0000' } },
+      company,
+    )
+    expect(draft.customer).toEqual({
+      name: 'LOJA EXEMPLO LTDA',
+      document: '11.222.333/0001-81',
+      phone: '11 99999-0000',
+      email: 'contato@exemplo.com.br',
+      taxpayer: 'contributor',
+      stateRegistration: '110042490114',
+    })
+    expect(draft.shipping).toMatchObject({ zipCode: '01310-100', city: 'São Paulo' })
+  })
+
+  it('sem IE mantém a escolha e não troca endereço já digitado', () => {
+    const typed = { ...EMPTY_ADDRESS, zipCode: '20040-020' }
+    const draft = applyCnpjCompany(
+      {
+        ...EMPTY_RECIPIENT,
+        customer: { ...EMPTY_RECIPIENT.customer, taxpayer: 'exempt' },
+        shipping: typed,
+      },
+      { ...company, stateRegistration: null },
+    )
+    expect(draft.customer.taxpayer).toBe('exempt')
+    expect(draft.shipping).toBe(typed)
   })
 })
