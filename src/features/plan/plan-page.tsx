@@ -35,6 +35,8 @@ import {
   type PlanDefinition,
   type UsageLevel,
   type UsageMeter,
+  PLAN_LIMIT_EXCEEDED,
+  type PlanChangeBlocker,
 } from './plan-api'
 
 const DATE = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' })
@@ -307,6 +309,16 @@ function PlansCard({ data }: { data: CompanyPlan }) {
   const [choice, setChoice] = useState<PlanChoice | null>(null)
   const canChange = me?.user.role === 'owner' || me?.user.role === 'admin'
 
+  // Confere o uso contra o plano escolhido assim que a confirmação abre.
+  const check = useQuery({
+    queryKey: planKeys.check(choice?.plan.id ?? 'iniciante'),
+    queryFn: () => planApi.check(choice!.plan.id),
+    enabled: !!choice,
+    staleTime: 0,
+    gcTime: 0,
+  })
+  const blockers = choice ? (check.data?.blockers ?? []) : []
+
   const change = useMutation({
     mutationFn: (c: PlanChoice) => planApi.change({ plan: c.plan.id, cycle: c.cycle.id }),
     onSuccess: async (updated, c) => {
@@ -318,8 +330,17 @@ function PlansCard({ data }: { data: CompanyPlan }) {
       setChoice(null)
       toast.success(`Plano ${c.plan.name} (${c.cycle.name.toLowerCase()}) ativado.`)
     },
-    onError: (err) =>
-      toast.error(err instanceof ApiError ? err.message : 'Não foi possível mudar o plano.'),
+    onError: (err) => {
+      // O uso mudou entre a conferência e a confirmação: mostra a lista nova.
+      if (
+        err instanceof ApiError &&
+        (err.body as { code?: string } | null)?.code === PLAN_LIMIT_EXCEEDED
+      ) {
+        void check.refetch()
+        return
+      }
+      toast.error(err instanceof ApiError ? err.message : 'Não foi possível mudar o plano.')
+    },
   })
 
   if (!cycle) return null
@@ -432,13 +453,20 @@ function PlansCard({ data }: { data: CompanyPlan }) {
             <AlertDialogDescription asChild>
               <div className="space-y-2">
                 {choice && <ChoiceSummary choice={choice} data={data} />}
+                {choice && check.isPending && (
+                  <p className="flex items-center gap-2">
+                    <LoaderCircle className="size-4 animate-spin" aria-hidden />
+                    Conferindo o uso atual da empresa…
+                  </p>
+                )}
+                {blockers.length > 0 && <ChangeBlockers blockers={blockers} />}
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={change.isPending}>Cancelar</AlertDialogCancel>
             <AlertDialogAction
-              disabled={change.isPending}
+              disabled={change.isPending || check.isPending || blockers.length > 0}
               onClick={(e) => {
                 e.preventDefault()
                 if (choice) change.mutate(choice)
@@ -458,7 +486,6 @@ function PlansCard({ data }: { data: CompanyPlan }) {
 function ChoiceSummary({ choice, data }: { choice: PlanChoice; data: CompanyPlan }) {
   const { plan, cycle } = choice
   const { monthly, total } = cyclePrice(plan, cycle)
-  const users = data.meters.find((m) => m.id === 'users')?.used ?? null
   return (
     <>
       <p>
@@ -475,20 +502,35 @@ function ChoiceSummary({ choice, data }: { choice: PlanChoice; data: CompanyPlan
           : 'O teste grátis termina agora e passa a valer o plano escolhido.'}{' '}
         Por enquanto não há cobrança: o pagamento pelo sistema chega em breve.
       </p>
-      {users !== null && users > plan.limits.users && (
-        <p>
-          A empresa tem {users} usuários ativos e o plano {plan.name} permite {plan.limits.users}.
-          Quem já tem acesso continua entrando, mas não dá para convidar mais ninguém.
-        </p>
-      )}
-      {!plan.limits.bling && <p>O plano {plan.name} não tem a integração com o Bling.</p>}
-      {plan.limits.accountsPerChannel !== null && (
-        <p>
-          Permite {plan.limits.accountsPerChannel}{' '}
-          {plan.limits.accountsPerChannel === 1 ? 'conta' : 'contas'} por canal de venda. As que já
-          estão conectadas continuam funcionando.
-        </p>
-      )}
     </>
+  )
+}
+
+const BLOCKER_LINKS: Record<PlanChangeBlocker['kind'], { to: string; label: string }> = {
+  users: { to: '/usuarios', label: 'Abrir Usuários' },
+  mercadolivre: { to: '/integracoes', label: 'Abrir Integrações' },
+  nuvemshop: { to: '/integracoes', label: 'Abrir Integrações' },
+  bling: { to: '/integracoes', label: 'Abrir Integrações' },
+}
+
+/** O que passa do limite do plano escolhido: a troca só libera depois do ajuste. */
+function ChangeBlockers({ blockers }: { blockers: PlanChangeBlocker[] }) {
+  return (
+    <Alert variant="destructive" className="text-left">
+      <CircleAlert />
+      <AlertTitle>Antes de mudar, ajuste o uso da empresa</AlertTitle>
+      <AlertDescription>
+        <ul className="mt-1 list-disc space-y-1.5 pl-4">
+          {blockers.map((b) => (
+            <li key={b.kind}>
+              {b.message}{' '}
+              <Link to={BLOCKER_LINKS[b.kind].to} className="font-medium underline">
+                {BLOCKER_LINKS[b.kind].label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </AlertDescription>
+    </Alert>
   )
 }

@@ -76,8 +76,26 @@ export interface ChangePlanInput {
   cycle: BillingCycle
 }
 
+/** O que está em uso e passa do limite do plano escolhido. */
+export interface PlanChangeBlocker {
+  kind: 'users' | 'mercadolivre' | 'nuvemshop' | 'bling'
+  current: number
+  limit: number
+  /** O que ajustar (texto do backend). */
+  message: string
+}
+
+export interface PlanChangeCheck {
+  plan: PlanId
+  blockers: PlanChangeBlocker[]
+}
+
+/** Código da recusa da troca com uso acima do limite (409). */
+export const PLAN_LIMIT_EXCEEDED = 'PLAN_LIMIT_EXCEEDED'
+
 export const planKeys = {
   current: ['company', 'plan'] as const,
+  check: (plan: PlanId) => ['company', 'plan', 'check', plan] as const,
 }
 
 export const planApi = {
@@ -85,4 +103,7 @@ export const planApi = {
   /** Assina ou troca de plano/período (vale na hora; sem cobrança por enquanto). */
   change: (input: ChangePlanInput) =>
     api<CompanyPlan>('/company/plan', { method: 'PUT', body: input }),
+  /** O que ajustar antes de trocar (rebaixar só quando o uso couber no plano). */
+  check: (plan: PlanId) =>
+    api<PlanChangeCheck>('/company/plan/check', { method: 'POST', body: { plan } }),
 }
