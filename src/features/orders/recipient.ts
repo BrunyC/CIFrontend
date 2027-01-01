@@ -20,8 +20,19 @@ export interface AddressDraft {
   cityCode: string
 }
 
+/** Cliente na NF-e: não contribuinte, contribuinte com IE ou isento de IE. */
+export type Taxpayer = 'none' | 'contributor' | 'exempt'
+
 export interface RecipientDraft {
-  customer: { name: string; phone: string; email: string; document: string }
+  customer: {
+    name: string
+    phone: string
+    email: string
+    document: string
+    taxpayer: Taxpayer
+    /** Só com `contributor`. */
+    stateRegistration: string
+  }
   shipping: AddressDraft
   /** Nota com endereço diferente do de entrega. */
   billingDifferent: boolean
@@ -40,7 +51,14 @@ export const EMPTY_ADDRESS: AddressDraft = {
 }
 
 export const EMPTY_RECIPIENT: RecipientDraft = {
-  customer: { name: '', phone: '', email: '', document: '' },
+  customer: {
+    name: '',
+    phone: '',
+    email: '',
+    document: '',
+    taxpayer: 'none',
+    stateRegistration: '',
+  },
   shipping: EMPTY_ADDRESS,
   billingDifferent: false,
   billing: EMPTY_ADDRESS,
@@ -98,6 +116,22 @@ export function buildAddress(
   }
 }
 
+/** IE como a API guarda: números, "ISENTO" ou nada (não contribuinte). */
+function buildStateRegistration(
+  customer: RecipientDraft['customer'],
+  errors: RecipientErrors,
+): string | null {
+  if (customer.taxpayer === 'exempt') return 'ISENTO'
+  if (customer.taxpayer !== 'contributor') return null
+  const digits = customer.stateRegistration.replace(/[\s./-]/g, '')
+  if (!/^\d{2,14}$/.test(digits)) {
+    errors['customer.stateRegistration'] = digits
+      ? 'Use só os números da inscrição (até 14)'
+      : 'Informe a inscrição estadual'
+  }
+  return digits || null
+}
+
 /** Confere cliente e endereços (as mesmas regras do backend). */
 export function buildRecipient(draft: RecipientDraft, errors: RecipientErrors): RecipientInput {
   const name = draft.customer.name.trim()
@@ -108,6 +142,10 @@ export function buildRecipient(draft: RecipientDraft, errors: RecipientErrors): 
   if (docError) errors['customer.document'] = docError
   const document = cleanDocument(draft.customer.document)
   const phone = draft.customer.phone.trim()
+  const stateRegistration = buildStateRegistration(draft.customer, errors)
+  if (stateRegistration && !document && !docError) {
+    errors['customer.document'] = 'Informe o CPF ou CNPJ junto com a inscrição estadual'
+  }
 
   const shippingAddress = buildAddress(draft.shipping, 'shipping', errors)
   let billingAddress: PostalAddress | null = null
@@ -121,6 +159,7 @@ export function buildRecipient(draft: RecipientDraft, errors: RecipientErrors): 
       ...(phone && { phone }),
       ...(email && { email }),
       ...(document && { document }),
+      ...(stateRegistration && { stateRegistration }),
     },
     shippingAddress,
     billingAddress,
@@ -141,6 +180,14 @@ export function toAddressDraft(address: PostalAddress | null): AddressDraft {
   }
 }
 
+function taxpayerDraft(
+  stateRegistration: string | null | undefined,
+): Pick<RecipientDraft['customer'], 'taxpayer' | 'stateRegistration'> {
+  if (!stateRegistration) return { taxpayer: 'none', stateRegistration: '' }
+  if (stateRegistration === 'ISENTO') return { taxpayer: 'exempt', stateRegistration: '' }
+  return { taxpayer: 'contributor', stateRegistration }
+}
+
 /** Rascunho com os dados do pedido (para corrigir). */
 export function toRecipientDraft(order: OrderDetail): RecipientDraft {
   return {
@@ -149,6 +196,7 @@ export function toRecipientDraft(order: OrderDetail): RecipientDraft {
       phone: order.customer.phone ?? '',
       email: order.customer.email ?? '',
       document: order.customer.document ? formatDocument(order.customer.document) : '',
+      ...taxpayerDraft(order.customer.stateRegistration),
     },
     shipping: toAddressDraft(order.shippingAddress),
     billingDifferent: !!order.billingAddress,

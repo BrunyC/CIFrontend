@@ -32,6 +32,50 @@ const build = (d: RecipientDraft) => {
   return { input: buildRecipient(d, errors), errors }
 }
 
+describe('inscrição estadual', () => {
+  const cnpj = '11.222.333/0001-81'
+  const customer = (over: Partial<RecipientDraft['customer']>) =>
+    draft({ customer: { ...draft().customer, document: cnpj, ...over } })
+
+  it('contribuinte manda só os números; isento manda ISENTO; não contribuinte, nada', () => {
+    expect(
+      build(customer({ taxpayer: 'contributor', stateRegistration: '110.042.490.114' })).input
+        .customer.stateRegistration,
+    ).toBe('110042490114')
+    expect(build(customer({ taxpayer: 'exempt' })).input.customer.stateRegistration).toBe('ISENTO')
+    expect(
+      build(customer({ taxpayer: 'none', stateRegistration: '123' })).input.customer,
+    ).not.toHaveProperty('stateRegistration')
+  })
+
+  it('contribuinte sem IE ou com letras dá erro; IE sem CPF/CNPJ também', () => {
+    expect(build(customer({ taxpayer: 'contributor' })).errors).toEqual({
+      'customer.stateRegistration': 'Informe a inscrição estadual',
+    })
+    expect(build(customer({ taxpayer: 'contributor', stateRegistration: '12AB' })).errors).toEqual({
+      'customer.stateRegistration': 'Use só os números da inscrição (até 14)',
+    })
+    expect(build(customer({ taxpayer: 'exempt', document: '' })).errors).toEqual({
+      'customer.document': 'Informe o CPF ou CNPJ junto com a inscrição estadual',
+    })
+  })
+
+  it('volta para o rascunho pela IE do pedido', () => {
+    const d = (stateRegistration: string | null) =>
+      toRecipientDraft({
+        customer: { name: 'Loja', phone: null, email: null, document: null, stateRegistration },
+        shippingAddress: null,
+        billingAddress: null,
+      } as unknown as OrderDetail).customer
+    expect(d('110042490114')).toMatchObject({
+      taxpayer: 'contributor',
+      stateRegistration: '110042490114',
+    })
+    expect(d('ISENTO')).toMatchObject({ taxpayer: 'exempt', stateRegistration: '' })
+    expect(d(null)).toMatchObject({ taxpayer: 'none' })
+  })
+})
+
 describe('buildRecipient', () => {
   it('sem endereço', () => {
     expect(build(draft())).toEqual({
