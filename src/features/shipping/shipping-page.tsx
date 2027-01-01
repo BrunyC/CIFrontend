@@ -36,6 +36,8 @@ import {
   type OrderSummary,
 } from '@/features/orders/orders-api'
 import { orderKeys, useOrders } from '@/features/orders/use-orders'
+import { ChannelFilterSelect } from '@/features/orders/channel-filter'
+import { channelFromParams } from '@/features/orders/channel-params'
 import { DispatchDialog } from '@/features/orders/dispatch-dialog'
 import {
   commonShipmentSteps,
@@ -86,8 +88,11 @@ export function ShippingPage() {
   const [params, setParams] = useSearchParams()
   const step = STEPS.find((s) => s.param === params.get('etapa')) ?? STEPS[0]
   const shipped = step.status === 'shipped'
+  const { channel, account } = channelFromParams(params)
   const query = useOrders({
     status: step.status,
+    channel,
+    account,
     dispatch: true,
     sort: shipped ? '-number' : 'deadline',
     pageSize: PAGE_SIZE,
@@ -123,6 +128,21 @@ export function ShippingPage() {
         const next = new URLSearchParams(prev)
         if (param === STEPS[0].param) next.delete('etapa')
         else next.set('etapa', param)
+        return next
+      },
+      { replace: true },
+    )
+  }
+
+  function changeChannel(values: { canal: string | null; conta: string | null }) {
+    setSelected(new Map())
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        for (const [key, value] of Object.entries(values)) {
+          if (value) next.set(key, value)
+          else next.delete(key)
+        }
         return next
       },
       { replace: true },
@@ -220,16 +240,24 @@ export function ShippingPage() {
         description="Pedidos para separar, embalar e despachar, do prazo mais curto ao mais longo. Pedidos do Full ficam de fora: o Mercado Livre envia do armazém dele."
       />
 
-      <Tabs value={step.param} onValueChange={changeStep}>
-        <TabsList>
-          {STEPS.map((s) => (
-            <TabsTrigger key={s.param} value={s.param}>
-              {s.label}
-              {query.data && ` (${query.data.counts[s.status]})`}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Tabs value={step.param} onValueChange={changeStep} className="min-w-0">
+          <TabsList>
+            {STEPS.map((s) => (
+              <TabsTrigger key={s.param} value={s.param}>
+                {s.label}
+                {query.data && ` (${query.data.counts[s.status]})`}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+        <ChannelFilterSelect
+          channel={channel}
+          account={account}
+          onChange={changeChannel}
+          className="w-full sm:w-56"
+        />
+      </div>
 
       {waitingInvoice > 0 && (
         <Alert variant="warning">
@@ -331,9 +359,11 @@ export function ShippingPage() {
         </Card>
       ) : rows.length === 0 ? (
         <EmptyState icon={Truck} title={`Nenhum pedido em "${step.label}"`}>
-          {shipped
-            ? 'Os pedidos despachados aparecem aqui até serem entregues.'
-            : 'Quando houver vendas para despachar, elas aparecem aqui pelo prazo.'}
+          {channel
+            ? 'Nenhum pedido deste canal nesta etapa. Escolha "Todos os canais" para ver os demais.'
+            : shipped
+              ? 'Os pedidos despachados aparecem aqui até serem entregues.'
+              : 'Quando houver vendas para despachar, elas aparecem aqui pelo prazo.'}
         </EmptyState>
       ) : (
         <Card className="py-0">
