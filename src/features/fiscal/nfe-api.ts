@@ -60,6 +60,8 @@ export interface NfePreview {
   recipient: {
     name: string
     document: string | null
+    /** Números, "ISENTO" ou null (não contribuinte). */
+    stateRegistration?: string | null
     email: string | null
     phone: string | null
     address: PostalAddress | null

@@ -62,6 +62,7 @@ import {
   type NfePreview,
 } from './nfe-api'
 import { NfeIssueList } from './nfe-issue-list'
+import { ItemDiscountLine } from './item-discount-line'
 import { PaymentMethodLine } from './payment-method-line'
 import { InvoiceCorrectionSection } from './invoice-correction-section'
 import { ReturnInvoiceSection } from './return-invoice-section'
@@ -248,6 +249,10 @@ export function NfePreviewCard({ order }: { order: OrderDetail }) {
             <Warnings issues={preview.warnings} />
             <SummaryLine preview={preview} />
             <PaymentMethodLine
+              order={order}
+              canChange={canIssue && invoice?.status !== 'processing'}
+            />
+            <ItemDiscountLine
               order={order}
               canChange={canIssue && invoice?.status !== 'processing'}
             />
@@ -478,6 +483,12 @@ function SummaryLine({ preview }: { preview: NfePreview }) {
 const originLabel = (origin: number | null) =>
   origin === null ? '—' : (ORIGINS.find((o) => o.value === String(origin))?.label ?? origin)
 
+/** "IE 123..." ou "Isento de IE"; nada para não contribuinte. */
+function recipientIe(stateRegistration: string | null | undefined): string | null {
+  if (!stateRegistration) return null
+  return stateRegistration === 'ISENTO' ? 'Isento de IE' : `IE ${stateRegistration}`
+}
+
 function NfePreviewDialog({
   preview,
   open,
@@ -537,7 +548,9 @@ function NfePreviewDialog({
               title="Destinatário"
               name={preview.recipient.name}
               document={preview.recipient.document}
-              extra={preview.recipient.email}
+              extra={[recipientIe(preview.recipient.stateRegistration), preview.recipient.email]
+                .filter(Boolean)
+                .join(' · ')}
               address={preview.recipient.address}
             />
           </div>

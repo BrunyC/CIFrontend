@@ -82,6 +82,8 @@ export interface OrderItem {
   /** Centavos. */
   unitPrice: number
   total: number
+  /** Parte do desconto do pedido indicada neste item (centavos). */
+  discount?: number
   /** Ligado a uma variação do catálogo. */
   linked: boolean
   /** Ligado depois do pagamento: este item não baixou estoque. */
@@ -312,6 +314,12 @@ export const ordersApi = {
     api<OrderDetail>(`/orders/${encodeURIComponent(id)}/customer`, { method: 'PUT', body: input }),
 
   /** Troca a forma de pagamento antes de emitir a nota (vai para o tPag). */
+  /** Indica em quais produtos fica o desconto do pedido (centavos, na ordem dos itens). */
+  updateItemDiscounts: (id: string, input: { discounts: number[]; version: number }) =>
+    api<OrderDetail>(`/orders/${encodeURIComponent(id)}/item-discounts`, {
+      method: 'PUT',
+      body: input,
+    }),
   updatePaymentMethod: (id: string, input: { paymentMethod: PaymentMethod; version: number }) =>
     api<OrderDetail>(`/orders/${encodeURIComponent(id)}/payment-method`, {
       method: 'PUT',
