@@ -22,6 +22,8 @@ export interface PlanDefinition {
   /** Centavos por NF-e além da cota. */
   invoiceOveragePrice: number
   support: string
+  /** Atendimento na frente da fila. */
+  prioritySupport: boolean
   limits: PlanLimits
 }
 

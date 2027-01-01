@@ -14,6 +14,7 @@ export const PLAN_CATALOG: PlanDefinition[] = [
     monthlyPrice: 6900,
     invoiceOveragePrice: 25,
     support: 'E-mail e WhatsApp',
+    prioritySupport: false,
     limits: {
       orders: 300,
       invoices: 100,
@@ -30,6 +31,7 @@ export const PLAN_CATALOG: PlanDefinition[] = [
     monthlyPrice: 16900,
     invoiceOveragePrice: 25,
     support: 'E-mail e WhatsApp',
+    prioritySupport: false,
     limits: {
       orders: 1500,
       invoices: 500,
@@ -46,6 +48,7 @@ export const PLAN_CATALOG: PlanDefinition[] = [
     monthlyPrice: 44900,
     invoiceOveragePrice: 25,
     support: 'Prioritário por e-mail e WhatsApp',
+    prioritySupport: true,
     limits: {
       orders: 6000,
       invoices: 1500,

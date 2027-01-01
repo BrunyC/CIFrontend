@@ -28,6 +28,7 @@ const plan = (over: Partial<CompanyPlan> = {}): CompanyPlan => ({
     monthlyPrice: 6900,
     invoiceOveragePrice: 25,
     support: 'E-mail e WhatsApp',
+    prioritySupport: false,
     limits: {
       orders: 300,
       invoices: 100,
