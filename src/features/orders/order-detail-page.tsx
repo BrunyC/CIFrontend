@@ -392,6 +392,13 @@ function OrderView({ order }: { order: OrderDetail }) {
                     {formatDocument(order.customer.document)}
                   </p>
                 )}
+                {order.customer.stateRegistration && (
+                  <p className="text-muted-foreground">
+                    {order.customer.stateRegistration === 'ISENTO'
+                      ? 'Contribuinte isento de IE'
+                      : `IE ${order.customer.stateRegistration}`}
+                  </p>
+                )}
                 {order.customer.phone && <p>{order.customer.phone}</p>}
                 {order.customer.email && <p className="break-all">{order.customer.email}</p>}
               </div>

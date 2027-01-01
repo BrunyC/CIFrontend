@@ -25,9 +25,16 @@ import {
   type AddressDraft,
   type RecipientDraft,
   type RecipientErrors,
+  type Taxpayer,
 } from './recipient'
 import type { PostalCodeAddress } from './orders-api'
 import { usePostalCode } from './use-orders'
+
+const TAXPAYER_OPTIONS: ReadonlyArray<[Taxpayer, string]> = [
+  ['none', 'Não contribuinte (consumidor)'],
+  ['contributor', 'Contribuinte (tem IE)'],
+  ['exempt', 'Contribuinte isento de IE'],
+]
 
 const CORREIOS_SEARCH = 'https://buscacepinter.correios.com.br/app/endereco/index.php'
 
@@ -44,6 +51,7 @@ export function RecipientFields({ value, onChange, errors, idPrefix }: Props) {
   const id = (name: string) => `${idPrefix}-${name}`
   const customer = (field: keyof RecipientDraft['customer'], text: string) =>
     onChange({ ...value, customer: { ...value.customer, [field]: text } })
+  const contributor = value.customer.taxpayer === 'contributor'
 
   return (
     <div className="space-y-6">
@@ -96,6 +104,39 @@ export function RecipientFields({ value, onChange, errors, idPrefix }: Props) {
           />
           <FieldError>{errors['customer.email']}</FieldError>
         </Field>
+        <Field>
+          <FieldLabel htmlFor={id('taxpayer')}>Contribuinte do ICMS</FieldLabel>
+          <Select value={value.customer.taxpayer} onValueChange={(v) => customer('taxpayer', v)}>
+            <SelectTrigger id={id('taxpayer')} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {TAXPAYER_OPTIONS.map(([option, label]) => (
+                <SelectItem key={option} value={option}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <FieldDescription>
+            Para empresa com inscrição estadual, escolha Contribuinte.
+          </FieldDescription>
+        </Field>
+        {contributor && (
+          <Field data-invalid={!!errors['customer.stateRegistration']}>
+            <FieldLabel htmlFor={id('stateRegistration')}>Inscrição estadual</FieldLabel>
+            <Input
+              id={id('stateRegistration')}
+              autoComplete="off"
+              inputMode="numeric"
+              maxLength={20}
+              value={value.customer.stateRegistration}
+              aria-invalid={!!errors['customer.stateRegistration']}
+              onChange={(e) => customer('stateRegistration', e.target.value)}
+            />
+            <FieldError>{errors['customer.stateRegistration']}</FieldError>
+          </Field>
+        )}
       </FieldGroup>
 
       <FieldSet>

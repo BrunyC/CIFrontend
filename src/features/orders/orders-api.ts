@@ -96,6 +96,8 @@ export interface OrderCustomer {
   phone: string | null
   email: string | null
   document: string | null
+  /** Números (contribuinte), "ISENTO" ou null (não contribuinte). */
+  stateRegistration?: string | null
 }
 
 /** Endereço no formato da NF-e. */
@@ -126,7 +128,13 @@ export interface PostalCodeAddress {
 
 /** Cliente e endereços: no cadastro e na correção do pedido. */
 export interface RecipientInput {
-  customer: { name: string; phone?: string; email?: string; document?: string }
+  customer: {
+    name: string
+    phone?: string
+    email?: string
+    document?: string
+    stateRegistration?: string
+  }
   /** null: sem endereço de entrega. */
   shippingAddress: PostalAddress | null
   /** null: a nota usa o endereço de entrega. */

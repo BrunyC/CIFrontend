@@ -51,6 +51,7 @@ describe('buildOrderInput', () => {
       buildOrderInput(
         draft({
           customer: {
+            ...EMPTY_DRAFT.customer,
             name: ' Maria ',
             phone: '',
             email: 'maria@x.com',
@@ -79,7 +80,7 @@ describe('buildOrderInput', () => {
   it('aponta os erros por campo', () => {
     const result = buildOrderInput(
       draft({
-        customer: { name: '', phone: '', email: 'abc', document: '123' },
+        customer: { ...EMPTY_DRAFT.customer, name: '', email: 'abc', document: '123' },
         items: [item({ quantity: '0', unitPrice: '' })],
         discount: '1,2,3',
       }),
