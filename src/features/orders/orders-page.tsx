@@ -45,15 +45,11 @@ import {
   MAX_BATCH_ISSUE,
   type InvoiceTone,
 } from './order-invoice'
-import type {
-  OrderChannel,
-  OrderInvoiceFilter,
-  OrderSort,
-  OrderStatus,
-  OrderSummary,
-} from './orders-api'
+import type { OrderInvoiceFilter, OrderSort, OrderStatus, OrderSummary } from './orders-api'
 import { OrderStatusBadge } from './order-status-badge'
-import { CHANNEL_LABELS, FILTER_CHANNELS, STATUS_LABELS, STATUS_TABS } from './order-status'
+import { CHANNEL_LABELS, STATUS_LABELS, STATUS_TABS } from './order-status'
+import { ChannelFilterSelect } from './channel-filter'
+import { channelFromParams, channelParamsFor } from './channel-params'
 import {
   channelFilterOptions,
   MELI_ACCOUNT_PREFIX,
@@ -76,8 +72,6 @@ const ORDER_SORTS: readonly string[] = [
   'total',
   '-total',
 ]
-const CHANNELS = FILTER_CHANNELS
-
 const NO_SELECTION: ReadonlyMap<string, OrderSummary> = new Map()
 
 const INVOICE_TONES: Record<InvoiceTone, string> = {
@@ -94,14 +88,7 @@ export function OrdersPage() {
   const status = statusParam && STATUS_TABS.includes(statusParam) ? statusParam : undefined
   const from = params.get('de') ?? ''
   const to = params.get('ate') ?? ''
-  const channelParam = params.get('canal') as OrderChannel | null
-  const channel = channelParam && CHANNELS.includes(channelParam) ? channelParam : undefined
-  // Conta do canal (?conta=<user_id do ML>): só junto com o canal Mercado Livre.
-  const accountParam = params.get('conta')
-  const account =
-    channel === 'mercadolivre' && accountParam && /^\d{1,20}$/.test(accountParam)
-      ? accountParam
-      : undefined
+  const { channel, account } = channelFromParams(params)
   const accounts = useChannelAccounts()
   const sortParam = params.get('ordem')
   const sort: OrderSort =
@@ -208,10 +195,7 @@ export function OrdersPage() {
         filter={{
           options: channelFilterOptions(accounts),
           value: account ? MELI_ACCOUNT_PREFIX + account : (channel ?? null),
-          onChange: (v) =>
-            v?.startsWith(MELI_ACCOUNT_PREFIX)
-              ? updateParams({ canal: 'mercadolivre', conta: v.slice(MELI_ACCOUNT_PREFIX.length) })
-              : updateParams({ canal: v, conta: null }),
+          onChange: (v) => updateParams(channelParamsFor(v ?? 'todos')),
           allLabel: 'Todos os canais',
         }}
       />
@@ -309,29 +293,13 @@ export function OrdersPage() {
             <Label htmlFor="orders-channel" className="text-xs text-muted-foreground">
               Canal
             </Label>
-            <Select
-              value={account ? MELI_ACCOUNT_PREFIX + account : (channel ?? 'todos')}
-              onValueChange={(v) =>
-                v.startsWith(MELI_ACCOUNT_PREFIX)
-                  ? updateParams({
-                      canal: 'mercadolivre',
-                      conta: v.slice(MELI_ACCOUNT_PREFIX.length),
-                    })
-                  : updateParams({ canal: v === 'todos' ? null : v, conta: null })
-              }
-            >
-              <SelectTrigger id="orders-channel" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todos">Todos os canais</SelectItem>
-                {channelFilterOptions(accounts).map((o) => (
-                  <SelectItem key={o.value} value={o.value}>
-                    {o.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <ChannelFilterSelect
+              id="orders-channel"
+              channel={channel}
+              account={account}
+              onChange={updateParams}
+              className="w-full"
+            />
           </div>
           <div className="grid gap-1 sm:hidden max-sm:min-w-0 max-sm:basis-[calc(50%-0.25rem)] max-sm:grow">
             <Label htmlFor="orders-invoice" className="text-xs text-muted-foreground">

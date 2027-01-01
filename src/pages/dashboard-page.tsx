@@ -40,7 +40,7 @@ import { nfeApi } from '@/features/fiscal/nfe-api'
 import { cancellableCount } from '@/features/fiscal/invoice'
 import { inventoryApi } from '@/features/inventory/inventory-api'
 import { listingsApi } from '@/features/listings/listings-api'
-import { CHANNEL_LABELS } from '@/features/orders/order-status'
+import { CHANNEL_LABELS, FILTER_CHANNELS } from '@/features/orders/order-status'
 import { planAttentionItems } from '@/features/plan/plan'
 import { planApi, planKeys } from '@/features/plan/plan-api'
 import { privacyApi, privacyKeys } from '@/features/privacy/privacy-api'
@@ -184,12 +184,31 @@ function SalesCard({ data, className }: { data?: OrdersDashboard; className?: st
         {data ? <SalesChart days={data.daily} /> : <Skeleton className="h-56 w-full" />}
         {data && data.byChannel.length > 0 && (
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            {data.byChannel.map((c) => (
-              <li key={c.channel}>
-                <span className="font-medium text-foreground">{CHANNEL_LABELS[c.channel]}</span>{' '}
-                {formatMoney(c.revenue)} · {total > 0 ? Math.round((c.revenue / total) * 100) : 0}%
-              </li>
-            ))}
+            {data.byChannel.map((c) => {
+              const label = (
+                <>
+                  <span className="font-medium text-foreground">{CHANNEL_LABELS[c.channel]}</span>{' '}
+                  {formatMoney(c.revenue)} · {total > 0 ? Math.round((c.revenue / total) * 100) : 0}
+                  %
+                </>
+              )
+              const days = data.daily
+              return (
+                <li key={c.channel}>
+                  {FILTER_CHANNELS.includes(c.channel) && days.length > 0 ? (
+                    <Link
+                      to={`/pedidos?${new URLSearchParams({ canal: c.channel, de: days[0].date, ate: days[days.length - 1].date })}`}
+                      className="inline-flex min-h-6 items-center rounded-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      title={`Ver os pedidos de ${CHANNEL_LABELS[c.channel]} nos últimos 30 dias`}
+                    >
+                      {label}
+                    </Link>
+                  ) : (
+                    label
+                  )}
+                </li>
+              )
+            })}
           </ul>
         )}
       </CardContent>
