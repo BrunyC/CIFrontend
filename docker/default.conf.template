@@ -9,9 +9,10 @@ server {
   gzip on;
   gzip_types text/css application/javascript application/json image/svg+xml text/csv;
 
-  # O nginx só herda add_header quando o bloco não declara nenhum; por isso os
-  # blocos que acrescentam Cache-Control repetem o include.
-  include /etc/nginx/app/security-headers.conf;
+  # Cabeçalhos de segurança da página: em cada location que serve o app ou
+  # arquivos (o nginx só herda add_header quando o bloco não declara nenhum).
+  # O /api não recebe: o gateway já manda os dele (helmet), e repetir faria
+  # cada cabeçalho sair duas vezes.
 
   # Os destinos (gateway, armazenamento) são resolvidos a cada poucos segundos
   # pelo DNS do Docker, e não só ao subir: recriar um serviço muda o IP dele, e

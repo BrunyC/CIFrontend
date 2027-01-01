@@ -24,6 +24,7 @@ cat > "$out" <<EOF
 # default.conf); por isso o caminho é reescrito antes (/storage/x -> /x).
 location = /storage/${bucket} {
   limit_except POST { deny all; }
+  include /etc/nginx/app/security-headers.conf;
   set \$storage_upstream ${upstream};
   rewrite ^/storage(/.*)\$ \$1 break;
   proxy_pass \$storage_upstream;
@@ -35,6 +36,7 @@ location = /storage/${bucket} {
 # Fotos: só leitura (GET inclui HEAD).
 location /storage/${bucket}/ {
   limit_except GET { deny all; }
+  include /etc/nginx/app/security-headers.conf;
   set \$storage_upstream ${upstream};
   rewrite ^/storage(/.*)\$ \$1 break;
   proxy_pass \$storage_upstream;
@@ -43,6 +45,7 @@ location /storage/${bucket}/ {
 
 # Qualquer outro bucket: 404 (e não a página do app).
 location /storage/ {
+  include /etc/nginx/app/security-headers.conf;
   return 404;
 }
 EOF
