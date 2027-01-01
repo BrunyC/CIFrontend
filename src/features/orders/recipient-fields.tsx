@@ -20,7 +20,9 @@ import {
 } from '@/components/ui/select'
 import { BRAZIL_STATES, formatZipCode } from '@/lib/brazil'
 import { ApiError } from '@/lib/api'
+import { CnpjLookupButton } from './cnpj-lookup-button'
 import {
+  applyCnpjCompany,
   MAX_ADDRESS_FIELD,
   type AddressDraft,
   type RecipientDraft,
@@ -70,14 +72,20 @@ export function RecipientFields({ value, onChange, errors, idPrefix }: Props) {
         </Field>
         <Field data-invalid={!!errors['customer.document']}>
           <FieldLabel htmlFor={id('document')}>CPF ou CNPJ (opcional)</FieldLabel>
-          <Input
-            id={id('document')}
-            autoComplete="off"
-            maxLength={20}
-            value={value.customer.document}
-            aria-invalid={!!errors['customer.document']}
-            onChange={(e) => customer('document', e.target.value)}
-          />
+          <div className="flex gap-2">
+            <Input
+              id={id('document')}
+              autoComplete="off"
+              maxLength={20}
+              value={value.customer.document}
+              aria-invalid={!!errors['customer.document']}
+              onChange={(e) => customer('document', e.target.value)}
+            />
+            <CnpjLookupButton
+              document={value.customer.document}
+              onFound={(company) => onChange(applyCnpjCompany(value, company))}
+            />
+          </div>
           <FieldError>{errors['customer.document']}</FieldError>
         </Field>
         <Field>

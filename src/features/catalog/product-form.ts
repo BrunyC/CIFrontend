@@ -732,20 +732,31 @@ export const FISCAL_REQUIRED_LABELS = {
 } as const
 export type FiscalRequiredField = keyof typeof FISCAL_REQUIRED_LABELS
 
+/** Grupos que o padrão fiscal da empresa completa quando ficam em branco. */
+export const FISCAL_DEFAULT_GROUPS: FiscalRequiredField[][] = [
+  ['cfopInState', 'cfopOutOfState', 'csosn'],
+  ['ibsCbsCst', 'ibsCbsClassTrib'],
+]
+
 /**
  * O que falta preencher para emitir a nota, na ordem da tela. Igual ao filtro
- * `fiscal=pending` do catálogo: IBS/CBS só conta a partir de 01/01/2027.
+ * `fiscal=pending` do catálogo: grupo (CFOP/CSOSN ou IBS/CBS) todo em branco
+ * usa o padrão da empresa; pela metade, falta o resto. IBS/CBS só conta a
+ * partir de 01/01/2027.
  */
 export function missingFiscalFields(
   values: Pick<ProductFormValues, FiscalRequiredField>,
   now: Date = new Date(),
 ): FiscalRequiredField[] {
+  const empty = (field: FiscalRequiredField) => !(values[field] ?? '').trim()
   const fields = Object.keys(FISCAL_REQUIRED_LABELS) as FiscalRequiredField[]
   return fields.filter((field) => {
     if ((field === 'ibsCbsCst' || field === 'ibsCbsClassTrib') && !ibsCbsRequired(now)) {
       return false
     }
-    return !(values[field] ?? '').trim()
+    const group = FISCAL_DEFAULT_GROUPS.find((g) => g.includes(field))
+    if (group?.every(empty)) return false
+    return empty(field)
   })
 }
 

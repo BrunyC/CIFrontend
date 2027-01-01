@@ -9,11 +9,19 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { ApiError } from '@/lib/api'
 import { useCan } from '@/features/auth/permissions'
 import { companyApi, type CompanyProfile, type TaxRegime } from '@/features/company/company-api'
+import { CSOSN_LABELS, saleCfops, type Csosn } from '@/features/catalog/product-form'
 import {
   buildFiscalInput,
   MAX_ADDITIONAL_INFO,
@@ -56,6 +64,21 @@ export function NfeSettingsForm() {
   return <SettingsForm key={JSON.stringify(query.data.fiscal)} company={query.data} />
 }
 
+type ProductDefaultText = 'cfopInState' | 'cfopOutOfState' | 'ibsCbsCst' | 'ibsCbsClassTrib'
+
+/** Sugestões de CFOP de venda no campo (o vendedor pode digitar outro). */
+function CfopOptions({ id, scope }: { id: string; scope: 'in_state' | 'out_of_state' }) {
+  return (
+    <datalist id={id}>
+      {saleCfops(scope).map((c) => (
+        <option key={c.code} value={c.code}>
+          {c.label}
+        </option>
+      ))}
+    </datalist>
+  )
+}
+
 function SettingsForm({ company }: { company: CompanyProfile }) {
   const queryClient = useQueryClient()
   const canEdit = useCan('company.edit')
@@ -90,9 +113,15 @@ function SettingsForm({ company }: { company: CompanyProfile }) {
   }
 
   const field = (
-    name: 'series' | 'nextNumber' | 'operationNature',
+    name: 'series' | 'nextNumber' | 'operationNature' | ProductDefaultText,
     label: string,
-    props: { maxLength: number; description?: string; numeric?: boolean; className?: string },
+    props: {
+      maxLength: number
+      description?: string
+      numeric?: boolean
+      className?: string
+      list?: string
+    },
   ) => (
     <Field data-invalid={!!errors[name]} className={props.className}>
       <FieldLabel htmlFor={`nfe-${name}`}>{label}</FieldLabel>
@@ -101,6 +130,7 @@ function SettingsForm({ company }: { company: CompanyProfile }) {
         autoComplete="off"
         inputMode={props.numeric ? 'numeric' : undefined}
         maxLength={props.maxLength}
+        list={props.list}
         value={draft[name]}
         aria-invalid={!!errors[name]}
         onChange={(e) => set(name, e.target.value)}
@@ -173,14 +203,63 @@ function SettingsForm({ company }: { company: CompanyProfile }) {
 
         <Card>
           <CardHeader>
-            <CardTitle>Texto da nota</CardTitle>
+            <CardTitle>Padrão fiscal dos produtos</CardTitle>
             <CardDescription>
-              Valem para a nota inteira. CFOP e CSOSN são de cada produto e ficam nos{' '}
+              Vale para o produto que deixou CFOP e CSOSN (ou o IBS/CBS) em branco nos{' '}
               <Link to="/produtos" className="text-primary hover:underline">
                 Dados fiscais do produto
               </Link>
-              .
+              . Produto com ICMS por substituição tributária ou outra tributação precisa dos
+              próprios códigos. Confirme com o contador.
             </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <FieldGroup className="grid gap-4 sm:grid-cols-3">
+              {field('cfopInState', 'CFOP para o mesmo estado', {
+                maxLength: 5,
+                numeric: true,
+                list: 'nfe-cfop-in-state',
+              })}
+              {field('cfopOutOfState', 'CFOP para outro estado', {
+                maxLength: 5,
+                numeric: true,
+                list: 'nfe-cfop-out-of-state',
+              })}
+              <Field data-invalid={!!errors.csosn}>
+                <FieldLabel htmlFor="nfe-csosn">CSOSN</FieldLabel>
+                <Select value={draft.csosn} onValueChange={(v) => set('csosn', v as Csosn)}>
+                  <SelectTrigger id="nfe-csosn" className="w-full min-w-0">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(Object.keys(CSOSN_LABELS) as Csosn[]).map((c) => (
+                      <SelectItem key={c} value={c}>
+                        {CSOSN_LABELS[c]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FieldError>{errors.csosn}</FieldError>
+              </Field>
+            </FieldGroup>
+            <CfopOptions id="nfe-cfop-in-state" scope="in_state" />
+            <CfopOptions id="nfe-cfop-out-of-state" scope="out_of_state" />
+            <FieldGroup className="grid gap-4 sm:grid-cols-3">
+              {field('ibsCbsCst', 'CST do IBS/CBS', { maxLength: 3, numeric: true })}
+              {field('ibsCbsClassTrib', 'Classificação tributária (cClassTrib)', {
+                maxLength: 7,
+                numeric: true,
+                className: 'sm:col-span-2',
+                description: 'Venda comum com tributação integral: CST 000 e classificação 000001.',
+              })}
+            </FieldGroup>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Texto da nota</CardTitle>
+            <CardDescription>Valem para a nota inteira.</CardDescription>
           </CardHeader>
           <CardContent>
             <FieldGroup className="grid gap-4 sm:grid-cols-2">

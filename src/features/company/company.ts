@@ -6,6 +6,7 @@ import {
   type AddressDraft,
   type RecipientErrors,
 } from '@/features/orders/recipient'
+import type { CnpjCompany } from '@/features/orders/orders-api'
 import type { CompanyInput, CompanyProfile, DataExport, TaxRegime } from './company-api'
 
 /** Limite da razão social na NF-e (igual ao backend). */
@@ -54,6 +55,30 @@ export function toCompanyDraft(company: CompanyProfile): CompanyDraft {
     phone: company.phone ? formatPhone(company.phone) : '',
     email: company.email ?? '',
     address: toAddressDraft(company.address),
+  }
+}
+
+const blankAddress = (address: AddressDraft) => Object.values(address).every((v) => !v.trim())
+
+/**
+ * Formulário com os dados do CNPJ (o vendedor pediu a busca): razão social,
+ * inscrição estadual e regime da Receita quando ela informa; nome da loja,
+ * telefone, e-mail e endereço só onde está em branco.
+ */
+export function applyCnpjToCompany(draft: CompanyDraft, company: CnpjCompany): CompanyDraft {
+  return {
+    ...draft,
+    name: draft.name.trim() ? draft.name : (company.tradeName ?? company.legalName),
+    legalName: company.legalName.slice(0, MAX_LEGAL_NAME),
+    document: formatDocument(company.document),
+    stateRegistration: company.stateRegistration ?? draft.stateRegistration,
+    taxRegime: company.taxRegime ?? draft.taxRegime,
+    phone: draft.phone.trim() ? draft.phone : formatPhone(company.phone ?? ''),
+    email: draft.email.trim() ? draft.email : (company.email ?? ''),
+    address:
+      company.address && blankAddress(draft.address)
+        ? toAddressDraft(company.address)
+        : draft.address,
   }
 }
 

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import type { CnpjCompany } from '@/features/orders/orders-api'
 import {
+  applyCnpjToCompany,
   buildCompanyInput,
   confirmsCompanyName,
   deletionDateLabel,
@@ -36,6 +38,13 @@ const saved: CompanyProfile = {
     nextNumber: 1532,
     operationNature: 'Venda de mercadoria',
     additionalInfo: 'Linha 1\nLinha 2',
+    productDefaults: {
+      cfopInState: '5102',
+      cfopOutOfState: '6102',
+      csosn: '102',
+      ibsCbsCst: '000',
+      ibsCbsClassTrib: '000001',
+    },
   },
   nfeLastNumber: 1531,
   certificate: null,
@@ -134,5 +143,51 @@ describe('exportação dos dados', () => {
     expect(exportSizeLabel(300)).toBe('1 KB')
     expect(exportSizeLabel(850 * 1024)).toBe('850 KB')
     expect(exportSizeLabel(13_002_342)).toBe('12,4 MB')
+  })
+})
+
+describe('applyCnpjToCompany', () => {
+  const company: CnpjCompany = {
+    document: '11222333000181',
+    legalName: 'LOJA EXEMPLO LTDA',
+    tradeName: 'Loja Exemplo',
+    status: 'Ativa',
+    active: true,
+    stateRegistration: '110042490114',
+    taxRegime: 'simples_nacional',
+    phone: '1133334444',
+    email: 'contato@exemplo.com.br',
+    address: {
+      zipCode: '01310100',
+      street: 'Avenida Paulista',
+      number: '1000',
+      complement: null,
+      district: 'Bela Vista',
+      city: 'São Paulo',
+      state: 'SP',
+      cityCode: '3550308',
+    },
+  }
+
+  it('usa a Receita na razão social, IE e regime; o resto só em branco', () => {
+    const draft = applyCnpjToCompany({ ...EMPTY_COMPANY, name: 'Minha loja' }, company)
+    expect(draft).toMatchObject({
+      name: 'Minha loja',
+      legalName: 'LOJA EXEMPLO LTDA',
+      document: '11.222.333/0001-81',
+      stateRegistration: '110042490114',
+      taxRegime: 'simples_nacional',
+      phone: '(11) 3333-4444',
+      email: 'contato@exemplo.com.br',
+    })
+    expect(draft.address.street).toBe('Avenida Paulista')
+  })
+
+  it('sem nome da loja usa o nome fantasia; sem regime mantém o escolhido', () => {
+    const draft = applyCnpjToCompany(
+      { ...EMPTY_COMPANY, taxRegime: 'mei' },
+      { ...company, taxRegime: null, stateRegistration: null },
+    )
+    expect(draft).toMatchObject({ name: 'Loja Exemplo', taxRegime: 'mei', stateRegistration: '' })
   })
 })

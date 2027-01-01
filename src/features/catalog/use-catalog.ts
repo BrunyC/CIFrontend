@@ -10,6 +10,7 @@ export const catalogKeys = {
   variantOptions: (search: string) => [...catalogKeys.all, 'variant-options', search] as const,
   ncmSearch: (search: string) => [...catalogKeys.all, 'ncm-search', search] as const,
   ncm: (code: string) => [...catalogKeys.all, 'ncm', code] as const,
+  ncmSuggestions: (name: string) => [...catalogKeys.all, 'ncm-suggestions', name] as const,
   classTribs: () => [...catalogKeys.all, 'class-tribs'] as const,
 }
 
@@ -47,6 +48,16 @@ export function useNcmSearch(search: string, enabled: boolean) {
     enabled: enabled && search.length >= 2,
     placeholderData: keepPreviousData,
     // As tabelas mudam no máximo uma vez por dia.
+    staleTime: 60 * 60_000,
+  })
+}
+
+/** NCMs prováveis pelo nome do produto (só com o NCM em branco). */
+export function useNcmSuggestions(name: string, enabled: boolean) {
+  return useQuery({
+    queryKey: catalogKeys.ncmSuggestions(name),
+    queryFn: ({ signal }) => catalogApi.suggestNcm(name, signal),
+    enabled: enabled && name.length >= 3,
     staleTime: 60 * 60_000,
   })
 }

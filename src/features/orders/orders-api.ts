@@ -128,6 +128,22 @@ export interface PostalCodeAddress {
   cityCode: string | null
 }
 
+/** Empresa pelo CNPJ (dados públicos da Receita Federal). */
+export interface CnpjCompany {
+  document: string
+  legalName: string
+  tradeName: string | null
+  /** Situação na Receita ("Ativa", "Baixada"...). */
+  status: string
+  active: boolean
+  /** Inscrição estadual ativa na UF do endereço (só dígitos), quando o serviço informa. */
+  stateRegistration: string | null
+  taxRegime: 'mei' | 'simples_nacional' | null
+  phone: string | null
+  email: string | null
+  address: PostalAddress | null
+}
+
 /** Cliente e endereços: no cadastro e na correção do pedido. */
 export interface RecipientInput {
   customer: {
@@ -325,6 +341,9 @@ export const ordersApi = {
       method: 'PUT',
       body: input,
     }),
+
+  /** Empresa pelo CNPJ (14 dígitos). */
+  lookupCnpj: (cnpj: string) => api<CnpjCompany>(`/orders/cnpj/${cnpj}`),
 
   /** Endereço pelo CEP (8 dígitos). */
   lookupPostalCode: (zipCode: string, signal?: AbortSignal) =>

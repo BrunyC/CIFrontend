@@ -29,8 +29,10 @@ import { ApiError } from '@/lib/api'
 import { formatDocument, cleanDocument } from '@/lib/brazil'
 import { useAuth } from '@/features/auth/use-auth'
 import { AddressFields } from '@/features/orders/recipient-fields'
+import { CnpjLookupButton } from '@/features/orders/cnpj-lookup-button'
 import type { RecipientErrors } from '@/features/orders/recipient'
 import {
+  applyCnpjToCompany,
   buildCompanyInput,
   formatPhone,
   MAX_LEGAL_NAME,
@@ -193,18 +195,30 @@ function CompanyForm({ company }: { company: CompanyProfile }) {
               </div>
               <Field data-invalid={!!errors.document}>
                 <FieldLabel htmlFor="company-document">CNPJ ou CPF</FieldLabel>
-                <Input
-                  id="company-document"
-                  autoComplete="off"
-                  maxLength={20}
-                  value={draft.document}
-                  aria-invalid={!!errors.document}
-                  onChange={(e) => set('document', e.target.value)}
-                  onBlur={() => {
-                    const clean = cleanDocument(draft.document)
-                    if (clean) set('document', formatDocument(clean))
-                  }}
-                />
+                <div className="flex gap-2">
+                  <Input
+                    id="company-document"
+                    autoComplete="off"
+                    maxLength={20}
+                    value={draft.document}
+                    aria-invalid={!!errors.document}
+                    onChange={(e) => set('document', e.target.value)}
+                    onBlur={() => {
+                      const clean = cleanDocument(draft.document)
+                      if (clean) set('document', formatDocument(clean))
+                    }}
+                  />
+                  <CnpjLookupButton
+                    document={draft.document}
+                    disabled={!canEdit}
+                    onFound={(found) => setDraft((d) => applyCnpjToCompany(d, found))}
+                  />
+                </div>
+                {!errors.document && (
+                  <FieldDescription>
+                    Com o CNPJ, &quot;Buscar CNPJ&quot; preenche os dados da Receita Federal.
+                  </FieldDescription>
+                )}
                 <FieldError>{errors.document}</FieldError>
               </Field>
               {textField('stateRegistration', 'Inscrição estadual', {
