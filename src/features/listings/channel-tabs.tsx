@@ -1,5 +1,11 @@
 import { useNavigate } from 'react-router'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { SALES_CHANNEL_ORDER, SALES_CHANNELS, type SalesChannel } from '@/lib/sales-channels'
 
 /** Endereço da aba Anúncios de cada canal (o Mercado Livre é o padrão). */
@@ -7,31 +13,32 @@ function channelListingsPath(channel: SalesChannel): string {
   return channel === 'mercadolivre' ? '/anuncios' : `/anuncios?canal=${channel}`
 }
 
-/** Canal da aba Anúncios: trocar de canal abre a lista dele, sem os filtros do outro. */
+/**
+ * Canal da aba Anúncios: trocar de canal abre a lista dele, sem os filtros do outro.
+ * Seletor no mesmo estilo dos outros filtros, para não crescer com a lista de canais.
+ */
 export function ChannelTabs({ value }: { value: SalesChannel }) {
   const navigate = useNavigate()
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div className="flex items-center gap-2">
       <span className="text-sm text-muted-foreground">Canal</span>
-      <Tabs
-        className="min-w-0"
-        value={value}
-        onValueChange={(v) => navigate(channelListingsPath(v as SalesChannel))}
-      >
-        {/* No celular os canais rolam para o lado em vez de cortar o último. */}
-        <TabsList aria-label="Canal" className="max-w-full justify-start overflow-x-auto">
+      <Select value={value} onValueChange={(v) => navigate(channelListingsPath(v as SalesChannel))}>
+        <SelectTrigger className="w-48" aria-label="Canal">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
           {SALES_CHANNEL_ORDER.map((id) => {
             const info = SALES_CHANNELS[id]
             return (
-              <TabsTrigger key={id} value={id} disabled={!info.available}>
+              <SelectItem key={id} value={id} disabled={!info.available}>
                 <span className={`size-2 rounded-full ${info.colorClass}`} aria-hidden />
                 {info.label}
                 {!info.available && <SoonTag />}
-              </TabsTrigger>
+              </SelectItem>
             )
           })}
-        </TabsList>
-      </Tabs>
+        </SelectContent>
+      </Select>
     </div>
   )
 }
