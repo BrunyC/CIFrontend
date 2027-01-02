@@ -113,3 +113,15 @@ describe('aviso de venda cancelada com nota', () => {
     expect(item.label).toMatch(/^Pedidos cancelados com NF-e ativa \(cancele até /)
   })
 })
+
+describe('perguntas paradas', () => {
+  it('entram como urgentes e levam às Mensagens', () => {
+    const [item] = attentionItems({ staleQuestions: 2 })
+    expect(item).toMatchObject({
+      id: 'questions-stale',
+      count: 2,
+      tone: 'urgent',
+      to: '/mensagens',
+    })
+  })
+})

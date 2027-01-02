@@ -107,6 +107,8 @@ export interface AttentionSources {
   listingsChanged?: number
   /** Pedidos de dados de comprador (LGPD) a entregar (só quem altera a empresa vê). */
   privacyPending?: number
+  /** Perguntas do ML sem resposta há 1 h ou mais (o ML conta na reputação). */
+  staleQuestions?: number
 }
 
 /**
@@ -121,6 +123,13 @@ export function attentionItems(s: AttentionSources): AttentionItem[] {
       label: 'Pedidos de dados de comprador (LGPD) para entregar',
       count: s.privacyPending ?? 0,
       to: '/privacidade-dos-compradores',
+      tone: 'urgent',
+    },
+    {
+      id: 'questions-stale',
+      label: 'Perguntas do Mercado Livre paradas há mais de 1 h',
+      count: s.staleQuestions ?? 0,
+      to: '/mensagens',
       tone: 'urgent',
     },
     {

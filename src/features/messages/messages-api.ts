@@ -45,6 +45,10 @@ export interface QuestionsPage {
 
 export interface QuestionsSummary {
   unanswered: number
+  /** Dessas, as paradas há 1 h ou mais (o ML já conta como demora). */
+  stale: number
+  /** Quando foi feita a mais antiga sem resposta (ISO); null sem nenhuma. */
+  oldestUnansweredAt: string | null
 }
 
 export interface QuestionsQuery {

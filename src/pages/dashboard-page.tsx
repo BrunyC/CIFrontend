@@ -47,6 +47,7 @@ import { privacyApi, privacyKeys } from '@/features/privacy/privacy-api'
 import { formatMoney } from '@/lib/money'
 import { cn } from '@/lib/utils'
 import { RunningOutCard } from '@/features/inventory/running-out-card'
+import { useQuestionsSummary } from '@/features/messages/use-messages'
 
 const REFRESH_MS = 60_000
 
@@ -272,6 +273,7 @@ function AttentionCard({ dashboard }: { dashboard?: OrdersDashboard }) {
     queryFn: ({ signal }) => listingsApi.list({ pageSize: 1 }, signal),
   })
   const canEditCompany = useCan('company.edit')
+  const questions = useQuestionsSummary()
   const privacy = useQuery({
     queryKey: privacyKeys.all,
     queryFn: ({ signal }) => privacyApi.list(signal),
@@ -302,6 +304,7 @@ function AttentionCard({ dashboard }: { dashboard?: OrdersDashboard }) {
       listingsRejected: listings.data?.scopeCounts.rejected,
       listingsChanged: listings.data?.scopeCounts.changed,
       privacyPending: privacy.data?.pending,
+      staleQuestions: questions.data?.stale,
     }),
     // Plano: cota perto do fim e teste acabando (por último: informativo).
     ...planAttentionItems(plan.data),

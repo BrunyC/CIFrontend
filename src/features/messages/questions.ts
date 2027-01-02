@@ -26,6 +26,18 @@ export function waitTone(dateCreated: string, now: Date): WaitTone {
   return 'ok'
 }
 
+/**
+ * Selo da pergunta parada ("Parada há 3 h", "Parada há 2 dias"); null
+ * enquanto ainda não passou de 1 h.
+ */
+export function staleLabel(dateCreated: string, now: Date): string | null {
+  const hours = Math.floor((now.getTime() - new Date(dateCreated).getTime()) / 3_600_000)
+  if (hours < 1) return null
+  if (hours < 24) return `Parada há ${hours} h`
+  const days = Math.floor(hours / 24)
+  return `Parada há ${days} ${days === 1 ? 'dia' : 'dias'}`
+}
+
 /** Problema na resposta antes de enviar; null quando dá para enviar. */
 export function answerProblem(text: string): string | null {
   const trimmed = text.trim()

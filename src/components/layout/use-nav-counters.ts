@@ -40,6 +40,7 @@ export function useNavCounters(): Record<string, NavCounter | undefined> {
   const toShip = orders.data ? orders.data.counts.paid + orders.data.counts.ready_to_ship : 0
   const invoice = nfe.data?.orders.length ?? 0
   const unanswered = questions.data?.unanswered ?? 0
+  const stale = questions.data?.stale ?? 0
   const unread = conversations.data?.unread ?? 0
   const openClaims = claims.data?.open ?? 0
   const messages = unanswered + unread + openClaims
@@ -51,7 +52,8 @@ export function useNavCounters(): Record<string, NavCounter | undefined> {
       ? {
           count: messages,
           label: [
-            unanswered && `${unanswered} pergunta(s) sem resposta`,
+            unanswered &&
+              `${unanswered} pergunta(s) sem resposta${stale ? ` (${stale} parada(s) há mais de 1 h)` : ''}`,
             unread && `${unread} conversa(s) não lida(s)`,
             openClaims && `${openClaims} reclamação(ões) aberta(s)`,
           ]

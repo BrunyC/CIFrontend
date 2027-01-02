@@ -30,6 +30,7 @@ import {
   ANSWER_MAX_LENGTH,
   QUESTION_STATUS_LABELS,
   answerProblem,
+  staleLabel,
   waitTone,
   type WaitTone,
 } from './questions'
@@ -69,6 +70,7 @@ export function QuestionsPanel() {
   const totalPages = query.data ? Math.max(1, Math.ceil(query.data.total / PAGE_SIZE)) : 1
   const showAccount = accounts.meli.length > 1
   const unanswered = summary.data?.unanswered
+  const stale = summary.data?.stale ?? 0
 
   return (
     <div className="space-y-4">
@@ -81,7 +83,9 @@ export function QuestionsPanel() {
             {FILTERS.map((f) => (
               <TabsTrigger key={f.param} value={f.param}>
                 {f.label}
-                {f.value === 'pending' && unanswered !== undefined && ` (${unanswered})`}
+                {f.value === 'pending' &&
+                  unanswered !== undefined &&
+                  ` (${unanswered}${stale ? `, ${stale} ${stale === 1 ? 'parada' : 'paradas'}` : ''})`}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -174,8 +178,16 @@ function QuestionCard({
   const now = new Date()
   const pending = q.status === 'UNANSWERED'
   const title = q.itemTitle ?? q.mlItemId
+  const tone = pending ? waitTone(q.dateCreated, now) : 'ok'
+  const stale = pending ? staleLabel(q.dateCreated, now) : null
   return (
-    <Card className="py-0">
+    <Card
+      className={cn(
+        'py-0',
+        tone === 'soon' && 'border-warning',
+        tone === 'late' && 'border-destructive',
+      )}
+    >
       <CardContent className="space-y-3 p-4">
         <div className="flex items-start gap-3">
           <ProductThumbnail url={q.itemThumbnail} alt={title} />
@@ -193,6 +205,14 @@ function QuestionCard({
                 </a>
               ) : (
                 <span className="truncate font-medium">{title}</span>
+              )}
+              {stale && (
+                <Badge
+                  variant={tone === 'late' ? 'destructive' : 'outline'}
+                  className={cn(tone === 'soon' && 'border-warning text-warning-foreground')}
+                >
+                  {stale}
+                </Badge>
               )}
               {!pending && (
                 <Badge variant="outline" className="text-muted-foreground">
